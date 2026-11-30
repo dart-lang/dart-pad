@@ -386,7 +386,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
       minWidth: 36.px,
       padding: .only(top: 8.px),
       border: .only(
-        right: .solid(color: colorBorder, width: 1.px),
+        right: .solid(color: colorBorder, width: 2.px),
       ),
       flexDirection: .column,
       alignItems: .center,
@@ -410,7 +410,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
         minHeight: 38.px,
         padding: .symmetric(horizontal: 10.px),
         border: .only(
-          bottom: .solid(color: colorBorder, width: 1.px),
+          bottom: .solid(color: colorBorder, width: 2.px),
         ),
         justifyContent: .spaceBetween,
         alignItems: .center,

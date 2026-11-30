@@ -63,7 +63,7 @@ final class EditorBreadcrumbs extends StatelessComponent {
         minHeight: 24.px,
         padding: .symmetric(horizontal: 12.px),
         border: .only(
-          bottom: .solid(color: colorBorder, width: 1.px),
+          bottom: .solid(color: colorBorder, width: 2.px),
         ),
         overflow: const .only(x: .auto, y: .hidden),
         userSelect: .none,

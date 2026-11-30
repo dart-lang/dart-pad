@@ -82,8 +82,8 @@ void main() {
 
     expect(newButtonLeft - shellLeft, fileTreeWidth);
     expect(newButtonLeft, fileTreeRight);
-    // `.drag-handle.horizontal` has a -2px left margin and renders its visible bar at left: 2px.
-    expect(newButtonLeft, dragHandleLeft + 2);
+    // `.drag-handle.horizontal` has a -3px left margin and renders its visible bar at left: 3px.
+    expect(newButtonLeft, dragHandleLeft + 3);
   });
 
   testClient('renders pure white buttons in dark mode', (tester) {

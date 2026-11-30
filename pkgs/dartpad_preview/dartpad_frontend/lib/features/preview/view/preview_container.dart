@@ -326,9 +326,15 @@ final class _PreviewContainerState extends State<PreviewContainer> {
       css('.preview-toolbar', [
         css('&').styles(
           display: .flex,
-          padding: .symmetric(vertical: 6.px, horizontal: 4.px),
+          // The toolbar is always exactly 40px tall, including its bottom
+          // border. Content is centered vertically rather than sizing it.
+          height: 40.px,
+          minHeight: 40.px,
+          maxHeight: 40.px,
+          padding: .symmetric(horizontal: 4.px),
+          boxSizing: .borderBox,
           border: .only(
-            bottom: .solid(color: colorBorder, width: 1.px),
+            bottom: .solid(color: colorBorder, width: 2.px),
           ),
           justifyContent: .spaceBetween,
           alignItems: .center,

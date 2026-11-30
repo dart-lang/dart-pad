@@ -16,7 +16,6 @@ import 'package:dartpad_frontend/features/preview/models/run_mode.dart';
 import 'package:dartpad_frontend/features/preview/view/preview_container.dart';
 import 'package:dartpad_frontend/features/preview/view_models/preview_view_model.dart';
 import 'package:dartpad_frontend/features/shared/app_event_bus.dart';
-import 'package:dartpad_frontend/features/shared/components/app_bar.dart';
 import 'package:dartpad_frontend/features/shared/components/button_group.dart';
 import 'package:dartpad_frontend/features/shared/components/icon_button.dart' as dp;
 import 'package:dartpad_frontend/features/shared/components/split_panel.dart';
@@ -538,7 +537,7 @@ void main() {
     expect(buttons[2].textContent, contains('stop'));
   });
 
-  testClient('styles preview toolbar buttons with toolbar background, app-bar hairline border, and icon colors', (
+  testClient('styles preview toolbar buttons with toolbar background, border color, and icon colors', (
     tester,
   ) async {
     final previousTheme = web.document.documentElement!.getAttribute('data-theme');
@@ -555,7 +554,6 @@ void main() {
         Style(
           styles: [
             ...appStyles,
-            ...AppBar.styles,
             ...ButtonGroup.styles,
             ...DeviceModeDropdown.styles,
             ...dp.IconButton.styles,
@@ -563,13 +561,11 @@ void main() {
             ...RuntimeButton.styles,
           ],
         ),
-        const AppBar(),
         buildContainer(),
       ]),
     );
     await pumpEventQueue();
 
-    final appBar = web.document.querySelector('.app-bar')! as web.HTMLElement;
     final toolbar = web.document.querySelector('.preview-toolbar')! as web.HTMLElement;
     final buttonGroups = web.document.querySelectorAll('.preview-toolbar .button-group');
     expect(buttonGroups.length, 2);
@@ -579,23 +575,22 @@ void main() {
       ('light', 'rgb(68, 95, 145)'),
     ]) {
       web.document.documentElement!.setAttribute('data-theme', theme);
-      final appBarBorderColor = web.window.getComputedStyle(appBar).borderBottomColor;
       final toolbarBg = web.window.getComputedStyle(toolbar).backgroundColor;
-      if (theme == 'dark') {
-        expect(appBarBorderColor, 'rgb(57, 76, 96)');
-      }
+      // The toolbar's bottom border uses the plain border color, which the
+      // button group outline and separators share in both themes.
+      final borderColor = web.window.getComputedStyle(toolbar).borderBottomColor;
 
       for (var i = 0; i < buttonGroups.length; i++) {
         final group = buttonGroups.item(i)! as web.HTMLElement;
         final groupStyle = web.window.getComputedStyle(group);
         expect(groupStyle.backgroundColor, toolbarBg);
-        expect(groupStyle.borderTopColor, appBarBorderColor);
-        expect(groupStyle.borderRightColor, appBarBorderColor);
-        expect(groupStyle.borderBottomColor, appBarBorderColor);
-        expect(groupStyle.borderLeftColor, appBarBorderColor);
+        expect(groupStyle.borderTopColor, borderColor);
+        expect(groupStyle.borderRightColor, borderColor);
+        expect(groupStyle.borderBottomColor, borderColor);
+        expect(groupStyle.borderLeftColor, borderColor);
 
         final firstChild = group.firstElementChild! as web.HTMLElement;
-        expect(web.window.getComputedStyle(firstChild).borderRightColor, appBarBorderColor);
+        expect(web.window.getComputedStyle(firstChild).borderRightColor, borderColor);
       }
 
       // Running state: Reload (golden orange-yellow), Restart (default on-surface), Stop (dark red).
@@ -629,10 +624,15 @@ void main() {
       );
     }
 
-    // Toolbar retains its 39px total height with 6px top/bottom padding around 26px button groups (24px buttons).
-    expect(toolbar.getBoundingClientRect().height, 39);
+    // Toolbar is always 40px tall (including its bottom border), with the 28px button groups (24px buttons plus a
+    // 2px outline) centered vertically in the 38px above the 2px border.
+    final toolbarRect = toolbar.getBoundingClientRect();
+    expect(toolbarRect.height, 40);
     for (var i = 0; i < buttonGroups.length; i++) {
-      expect((buttonGroups.item(i)! as web.HTMLElement).getBoundingClientRect().height, 26);
+      final groupRect = (buttonGroups.item(i)! as web.HTMLElement).getBoundingClientRect();
+      expect(groupRect.height, 28);
+      expect(groupRect.top - toolbarRect.top, 5);
+      expect(toolbarRect.bottom - 2 - groupRect.bottom, 5);
     }
 
     // Device mode and rotate icons are sized down optically relative to runtime icons.

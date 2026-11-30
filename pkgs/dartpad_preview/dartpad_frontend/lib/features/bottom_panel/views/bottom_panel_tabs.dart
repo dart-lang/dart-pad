@@ -185,7 +185,7 @@ final class BottomPanelTabs extends StatelessComponent {
     css('.bottom-panel-tabs').styles(
       display: .flex,
       border: .only(
-        bottom: .solid(color: colorBorder, width: 1.px),
+        bottom: .solid(color: colorBorder, width: 2.px),
       ),
       alignItems: .stretch,
       flex: const .shrink(0),

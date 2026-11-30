@@ -192,7 +192,7 @@ final class AppBar extends StatelessComponent {
       minHeight: 52.px,
       padding: .symmetric(horizontal: _horizontalPadding.px),
       border: .only(
-        bottom: .solid(color: colorAppBarBorder, width: 1.px),
+        bottom: .solid(color: colorBorder, width: 2.px),
       ),
       alignItems: .center,
       gap: Gap.all(_sectionGap.px),

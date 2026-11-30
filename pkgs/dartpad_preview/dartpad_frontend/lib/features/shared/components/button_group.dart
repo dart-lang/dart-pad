@@ -41,7 +41,7 @@ class ButtonGroup extends StatelessComponent {
       css('&').styles(
         display: .inlineFlex,
         margin: .symmetric(horizontal: 4.px),
-        border: .all(color: colorAppBarBorder, width: 1.px),
+        border: .all(color: colorBorder, width: 2.px),
         radius: .circular(6.px),
         alignItems: .center,
         backgroundColor: colorSurface,
@@ -53,16 +53,16 @@ class ButtonGroup extends StatelessComponent {
       css(
         '& > *:first-child, & > *:first-child .icon-button, & > *:first-child .text-button, & > *:first-child .device-dropdown-trigger, & > *:first-child .runtime-button',
       ).styles(
-        radius: .only(topLeft: .circular(5.px), bottomLeft: .circular(5.px)),
+        radius: .only(topLeft: .circular(4.px), bottomLeft: .circular(4.px)),
       ),
       css(
         '& > *:last-child, & > *:last-child .icon-button, & > *:last-child .text-button, & > *:last-child .device-dropdown-trigger, & > *:last-child .runtime-button',
       ).styles(
-        radius: .only(topRight: .circular(5.px), bottomRight: .circular(5.px)),
+        radius: .only(topRight: .circular(4.px), bottomRight: .circular(4.px)),
       ),
       css('& > *:not(:last-child)').styles(
         border: .only(
-          right: .solid(color: colorAppBarBorder, width: 1.px),
+          right: .solid(color: colorBorder, width: 1.px),
         ),
       ),
       css('& .text-button').styles(
