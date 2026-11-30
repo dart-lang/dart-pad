@@ -35,7 +35,7 @@ class DeviceModeDropdown extends StatelessComponent {
           if (disabled) 'disabled': 'true',
         },
         [
-          Icon(mode.icon, size: 18.0),
+          Icon(mode.icon, size: 15.0),
           span(classes: 'device-dropdown-label', [.text(mode.title)]),
           const Icon('keyboard_arrow_down', size: 16.0),
         ],

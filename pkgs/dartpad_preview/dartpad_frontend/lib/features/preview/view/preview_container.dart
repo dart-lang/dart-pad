@@ -222,6 +222,7 @@ final class _PreviewContainerState extends State<PreviewContainer> {
                   if (mode.size != null)
                     IconButton(
                       icon: 'screen_rotation',
+                      iconSize: 15.0,
                       tooltip: 'Rotate orientation',
                       disabled: !isRunning,
                       onClick: (_) {

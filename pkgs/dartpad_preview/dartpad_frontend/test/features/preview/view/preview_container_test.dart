@@ -628,6 +628,12 @@ void main() {
         'rgb(76, 175, 80)',
       );
     }
+
+    // Device mode and rotate icons are sized down optically relative to runtime icons.
+    final deviceIcon = findDropdownTrigger().querySelector('.material-symbols-outlined')!;
+    expect(web.window.getComputedStyle(deviceIcon).fontSize, '15px');
+    final rotateIcon = findRotateButton()!.querySelector('.material-symbols-outlined')!;
+    expect(web.window.getComputedStyle(rotateIcon).fontSize, '15px');
   });
 
   testClient('hides all button and dropdown labels in narrow Flutter toolbar (< 270px)', (tester) async {
