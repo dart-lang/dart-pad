@@ -153,7 +153,7 @@ final class _BottomPanelState extends State<BottomPanel> {
       flexDirection: .column,
       flex: const Flex(grow: 1, basis: .zero),
     ),
-    css('.bottom-panel .debug-console-panel, .bottom-panel .problems-panel').styles(
+    css('.bottom-panel .problems-panel').styles(
       height: 100.percent,
       minHeight: .zero,
       maxHeight: 100.percent,
