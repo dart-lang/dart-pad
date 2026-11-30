@@ -14,6 +14,8 @@ final colorOnContainer = const ColorToken('on-container', Color('#000000'), dark
 
 final colorBorder = colorSurface.highlight(colorOnSurface, 0.05);
 const colorBackdrop = Color.rgba(0, 0, 0, 0.55);
+const colorDartDarkBlue = Color('#01579B');
+const colorDartLightBlue = Color('#29B6F6');
 
 extension ColorHighlight on Color {
   Color highlight(Color overlay, double amount) {

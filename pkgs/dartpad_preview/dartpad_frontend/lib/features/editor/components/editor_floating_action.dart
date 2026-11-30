@@ -26,7 +26,6 @@ final class EditorFloatingAction extends StatelessComponent {
   /// Interactive control displayed inside the floating container.
   final Component child;
 
-  static const _buttonBackground = Color('#01579B');
   static const _buttonForeground = Color('#FFFFFF');
 
   @override
@@ -53,11 +52,11 @@ final class EditorFloatingAction extends StatelessComponent {
           color: const Color.rgba(0, 0, 0, 0.20),
         ),
         color: _buttonForeground,
-        backgroundColor: _buttonBackground,
+        backgroundColor: colorDartDarkBlue,
       ),
       css('.dp-button:not(:disabled):hover').styles(
         color: _buttonForeground,
-        backgroundColor: _buttonBackground.highlight(_buttonForeground, 0.1),
+        backgroundColor: colorDartDarkBlue.highlight(_buttonForeground, 0.1),
       ),
     ]),
     css('.editor-shell-small .editor-floating-action').styles(
