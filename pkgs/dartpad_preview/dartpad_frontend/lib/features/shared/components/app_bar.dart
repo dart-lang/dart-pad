@@ -251,7 +251,7 @@ final class AppBar extends StatelessComponent {
         css('.app-bar-text-button:hover').styles(backgroundColor: const Color('#253446')),
         css('.icon-button').styles(color: const Color('#ffffff')),
         css('.icon-button:not(:disabled):hover').styles(
-          color: const Color('#40c4ff'),
+          color: colorDartLightBlue,
           backgroundColor: const Color.rgba(255, 255, 255, 0.06),
         ),
       ]),

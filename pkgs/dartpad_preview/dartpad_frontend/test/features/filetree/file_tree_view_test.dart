@@ -1107,6 +1107,47 @@ void main() {
     expect(web.document.querySelector('.file-tree-item.folder[title="lib"]'), isNotNull);
     expect(web.document.querySelector('.file-tree-item.file[title="pubspec.yaml"]'), isNotNull);
   });
+
+  testClient('renders real Dart SVG logo for .dart files', (tester) {
+    tester.pumpComponent(
+      FileTreeView(
+        state: FileTreeState(
+          root: FileTreeFolderNode(
+            WorkspaceFolder(workspace: workspace, path: ''),
+            children: [
+              FileTreeFileNode(
+                WorkspaceFile(workspace: workspace, path: 'main.dart'),
+                openable: true,
+              ),
+              FileTreeFileNode(
+                WorkspaceFile(workspace: workspace, path: 'pubspec.yaml'),
+                openable: true,
+              ),
+            ],
+          ),
+          activeFile: 'main.dart',
+          operationError: null,
+          busy: false,
+          dirtyEntries: const {},
+          focusedPath: '',
+        ),
+        actions: _actions(),
+      ),
+    );
+
+    final dartIcon =
+        web.document.querySelector('.file-tree-item.file[title="main.dart"] .file-tree-icon.file-icon-dart')
+            as web.HTMLImageElement?;
+    expect(dartIcon, isNotNull);
+    expect(dartIcon!.getAttribute('src'), 'images/dart-192.svg');
+    expect(dartIcon.getAttribute('draggable'), 'false');
+
+    final yamlIcon = web.document.querySelector(
+      '.file-tree-item.file[title="pubspec.yaml"] .file-tree-icon.file-icon-yaml',
+    );
+    expect(yamlIcon, isNotNull);
+    expect(yamlIcon!.tagName.toLowerCase(), 'svg');
+  });
 }
 
 /// Opens the header "New file or folder" menu, picks [itemIndex], and confirms

@@ -560,7 +560,6 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
         color: colorOnSurface,
         raw: const {'vertical-align': 'middle'},
       ),
-      css('.file-tree-icon.file-icon-dart').styles(color: colorPrimary),
       css('.file-tree-icon.file-icon-yaml').styles(color: const Color('#c586c0')),
       css('.file-tree-name').styles(
         minWidth: .zero,

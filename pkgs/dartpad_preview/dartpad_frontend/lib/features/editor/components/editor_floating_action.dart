@@ -5,8 +5,6 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
-import '../../../app_styles.dart';
-
 /// Shared positioning and presentation for an action floating over the editor.
 final class EditorFloatingAction extends StatelessComponent {
   /// Creates a consistently positioned action over the editor.
@@ -25,8 +23,6 @@ final class EditorFloatingAction extends StatelessComponent {
 
   /// Interactive control displayed inside the floating container.
   final Component child;
-
-  static const _buttonForeground = Color('#FFFFFF');
 
   @override
   Component build(BuildContext context) => div(
@@ -51,12 +47,6 @@ final class EditorFloatingAction extends StatelessComponent {
           blur: 6.px,
           color: const Color.rgba(0, 0, 0, 0.20),
         ),
-        color: _buttonForeground,
-        backgroundColor: colorDartDarkBlue,
-      ),
-      css('.dp-button:not(:disabled):hover').styles(
-        color: _buttonForeground,
-        backgroundColor: colorDartDarkBlue.highlight(_buttonForeground, 0.1),
       ),
     ]),
     css('.editor-shell-small .editor-floating-action').styles(
