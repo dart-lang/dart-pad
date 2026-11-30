@@ -56,7 +56,7 @@ class DeviceModeDropdown extends StatelessComponent {
   static List<StyleRule> get styles => [
     css('.device-dropdown-trigger').styles(
       display: .flex,
-      height: 28.px,
+      height: 24.px,
       padding: .symmetric(horizontal: 8.px),
       border: .none,
       radius: .circular(4.px),

@@ -128,8 +128,8 @@ final class RuntimeButton extends StatelessComponent {
       css('&').styles(
         display: .flex,
         position: const .relative(),
-        width: 28.px,
-        height: 28.px,
+        width: 24.px,
+        height: 24.px,
         padding: .zero,
         border: .none,
         radius: .circular(4.px),

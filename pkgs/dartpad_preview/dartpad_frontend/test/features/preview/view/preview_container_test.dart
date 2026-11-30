@@ -629,6 +629,12 @@ void main() {
       );
     }
 
+    // Toolbar retains its 39px total height with 6px top/bottom padding around 26px button groups (24px buttons).
+    expect(toolbar.getBoundingClientRect().height, 39);
+    for (var i = 0; i < buttonGroups.length; i++) {
+      expect((buttonGroups.item(i)! as web.HTMLElement).getBoundingClientRect().height, 26);
+    }
+
     // Device mode and rotate icons are sized down optically relative to runtime icons.
     final deviceIcon = findDropdownTrigger().querySelector('.material-symbols-outlined')!;
     expect(web.window.getComputedStyle(deviceIcon).fontSize, '15px');

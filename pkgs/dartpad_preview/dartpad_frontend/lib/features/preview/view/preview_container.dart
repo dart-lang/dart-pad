@@ -326,7 +326,7 @@ final class _PreviewContainerState extends State<PreviewContainer> {
       css('.preview-toolbar', [
         css('&').styles(
           display: .flex,
-          padding: .symmetric(vertical: 4.px, horizontal: 4.px),
+          padding: .symmetric(vertical: 6.px, horizontal: 4.px),
           border: .only(
             bottom: .solid(color: colorBorder, width: 1.px),
           ),
@@ -337,6 +337,10 @@ final class _PreviewContainerState extends State<PreviewContainer> {
         ),
         css('&.hidden').styles(
           display: .none,
+        ),
+        css('.icon-button').styles(
+          width: 24.px,
+          height: 24.px,
         ),
         css('.preview-controls').styles(
           display: .flex,
