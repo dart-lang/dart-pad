@@ -245,21 +245,13 @@ final class AppBar extends StatelessComponent {
         ),
         css('.app-bar-title').styles(color: const Color('#f3f4f6')),
         css('.app-bar-text-button').styles(color: const Color('#ffffff')),
-        css('.app-bar-text-button:hover').styles(backgroundColor: const Color('#253446')),
         css('.icon-button').styles(color: const Color('#ffffff')),
-        css('.icon-button:not(:disabled):hover').styles(
-          color: const Color('#40c4ff'),
-          backgroundColor: const Color.rgba(255, 255, 255, 0.06),
-        ),
       ]),
     ]),
     css('.app-bar .icon-button').styles(
       width: 36.px,
       height: 36.px,
       radius: .circular(50.percent),
-    ),
-    css('.app-bar .icon-button:not(:disabled):hover').styles(
-      backgroundColor: const Color.rgba(0, 0, 0, 0.06),
     ),
     css('.app-bar-left').styles(
       display: .flex,
@@ -325,7 +317,7 @@ final class AppBar extends StatelessComponent {
       justifyContent: .center,
     ),
     css('.app-bar-text-button:hover').styles(
-      backgroundColor: colorBorder,
+      backgroundColor: colorButtonHover,
     ),
     css('.app-bar-text-button:disabled').styles(
       opacity: 0.5,

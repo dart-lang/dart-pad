@@ -70,7 +70,7 @@ class DeviceModeDropdown extends StatelessComponent {
       backgroundColor: Colors.transparent,
     ),
     css('.device-dropdown-trigger:not(.disabled):hover').styles(
-      backgroundColor: colorSurface.highlight(colorOnSurface, 0.1),
+      backgroundColor: colorButtonHover,
     ),
     css('.device-dropdown-trigger.disabled').styles(
       opacity: 0.5,

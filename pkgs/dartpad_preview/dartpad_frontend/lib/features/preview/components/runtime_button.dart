@@ -145,7 +145,7 @@ final class RuntimeButton extends StatelessComponent {
         raw: {'flex-shrink': '0'},
       ),
       css('&:not(:disabled):hover').styles(
-        backgroundColor: colorSurface.highlight(colorOnSurface, 0.1),
+        backgroundColor: colorButtonHover,
       ),
       css('&:disabled').styles(
         cursor: .notAllowed,

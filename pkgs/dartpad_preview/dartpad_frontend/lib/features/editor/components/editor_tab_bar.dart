@@ -282,7 +282,7 @@ final class EditorTabBar extends StatelessComponent {
             backgroundColor: Colors.transparent,
           ),
           css('&:hover').styles(
-            backgroundColor: colorContainer.highlight(colorOnContainer, 0.2),
+            backgroundColor: colorButtonHover,
           ),
         ]),
         css('&.dirty:not(:hover) .editor-tab-action .material-symbols-outlined').styles(

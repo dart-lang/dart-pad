@@ -572,7 +572,7 @@ void main() {
 
     for (final (theme, expectedOnSurface) in [
       ('dark', 'rgb(255, 255, 255)'),
-      ('light', 'rgb(68, 95, 145)'),
+      ('light', 'rgb(0, 0, 0)'),
     ]) {
       web.document.documentElement!.setAttribute('data-theme', theme);
       final toolbarBg = web.window.getComputedStyle(toolbar).backgroundColor;
