@@ -7,6 +7,7 @@ library;
 
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import 'package:codemirror_dart/codemirror_dart.dart';
@@ -114,6 +115,7 @@ void main() {
       workspaceResourceApi: workspace,
       adapters: [
         CodeMirrorTabAdapter(
+          projectRoot: '',
           readSystemFile: (uri) async {
             await systemReadGate?.future;
             return systemFiles[uri]!;
@@ -134,7 +136,8 @@ void main() {
     await workspace.changes.close();
   });
 
-  void mountEditors(ClientTester tester) {
+  void mountEditors(ClientTester tester, {TabsViewModel? viewModel}) {
+    final editorTabs = viewModel ?? tabs!;
     addTearDown(() async {
       tester.binding.detachRootComponent();
       await pumpEventQueue();
@@ -146,10 +149,10 @@ void main() {
           styles: dom.Styles(display: .flex, width: 600.px, height: 240.px, flexDirection: .column),
           [
             ListenableBuilder(
-              listenable: tabs!,
+              listenable: editorTabs,
               builder: (_) => EditorStack(
-                openTabs: tabs!.openTabs,
-                activeFile: tabs!.activeFile,
+                openTabs: editorTabs.openTabs,
+                activeFile: editorTabs.activeFile,
                 overlay: const Component.fragment([]),
               ),
             ),
@@ -235,6 +238,96 @@ void main() {
     );
     expect(tabs!.activeFile, 'lib/main.dart');
     expect((tabs!.activeTab! as WorkspaceCodeMirrorTab).isMarkdown, isFalse);
+  });
+
+  testClient('a relative Markdown link opens a new workspace tab', (tester) async {
+    const readme = 'docs/README.md';
+    const guide = 'docs/Guide one.md';
+    workspace.files[readme] = '[**Guide**](Guide%20one.md#setup)';
+    workspace.files[guide] = '# Setup';
+    await tabs!.openWorkspaceFile(readme);
+    mountEditors(tester);
+    await pumpEventQueue();
+
+    final click = web.MouseEvent('click', web.MouseEventInit(bubbles: true, cancelable: true));
+    web.document.querySelector('.markdown-preview a strong')!.dispatchEvent(click);
+    expect(click.defaultPrevented, isTrue);
+    await pumpEventQueue();
+    expect(tabs!.activeFile, guide);
+    expect(web.document.querySelector('.editor-tab-slot.active .markdown-preview h1')?.textContent, 'Setup');
+  });
+
+  testClient('a root-relative Markdown link activates an existing workspace tab', (tester) async {
+    const readme = 'example/docs/README.md';
+    const entrypoint = 'example/lib/main.dart';
+    final projectTabs = TabsViewModel(
+      workspaceResourceApi: workspace,
+      adapters: [CodeMirrorTabAdapter(projectRoot: 'example')],
+    );
+    addTearDown(projectTabs.dispose);
+    workspace.files[readme] = '[Entrypoint](/lib/main.dart)';
+    workspace.files[entrypoint] = 'void main() {}';
+    await projectTabs.openWorkspaceFile(entrypoint);
+    final entrypointTab = projectTabs.activeTab;
+    await projectTabs.openWorkspaceFile(readme);
+    mountEditors(tester, viewModel: projectTabs);
+    await pumpEventQueue();
+
+    final click = web.MouseEvent('click', web.MouseEventInit(bubbles: true, cancelable: true));
+    web.document.querySelector('.markdown-preview a')!.dispatchEvent(click);
+    expect(click.defaultPrevented, isTrue);
+    await pumpEventQueue();
+    expect(projectTabs.activeTab, same(entrypointTab));
+    expect(projectTabs.openTabs.map((tab) => tab.path), [entrypoint, readme]);
+  });
+
+  testClient('a missing Markdown project link leaves the Markdown tab active and reports the error', (tester) async {
+    const readme = 'docs/README.md';
+    workspace.files[readme] = '[Missing](../missing.md)';
+    await tabs!.openWorkspaceFile(readme);
+    mountEditors(tester);
+    await pumpEventQueue();
+
+    final click = web.MouseEvent('click', web.MouseEventInit(bubbles: true, cancelable: true));
+    web.document.querySelector('.markdown-preview a')!.dispatchEvent(click);
+    expect(click.defaultPrevented, isTrue);
+    await pumpEventQueue();
+    expect(tabs!.activeFile, readme);
+    expect(tabs!.openTabs.map((tab) => tab.path), ['lib/main.dart', readme]);
+    expect(tabs!.errorMessage, 'Could not open missing.md.');
+  });
+
+  testClient('Markdown preview opens HTTP and HTTPS links in new browser tabs', (tester) async {
+    const urls = ['http://example.com/', 'https://example.com/'];
+    final open = 'open'.toJS;
+    final originalOpen = web.window.getProperty<JSFunction>(open);
+    final opened = <(String, String, String)>[];
+    web.window.setProperty(
+      open,
+      ((JSString url, JSString target, JSString features) {
+        opened.add((url.toDart, target.toDart, features.toDart));
+      }).toJS,
+    );
+    addTearDown(() => web.window.setProperty(open, originalOpen));
+
+    workspace.files['README.md'] = urls.map((url) => '[External]($url)').join('\n\n');
+    await tabs!.openWorkspaceFile('README.md');
+    mountEditors(tester);
+    await pumpEventQueue();
+
+    for (final url in urls) {
+      // A generic event exercises the handler without triggering native navigation.
+      final click = web.Event('click', web.EventInit(bubbles: true, cancelable: true));
+      web.document.querySelector('.markdown-preview a[href="$url"]')!.dispatchEvent(click);
+      expect(click.defaultPrevented, isTrue);
+    }
+    expect([for (final (url, target, _) in opened) (url, target)], [for (final url in urls) (url, '_blank')]);
+    for (final (_, _, features) in opened) {
+      expect(features.split(',').map((feature) => feature.trim()).toSet(), {'noopener', 'noreferrer'});
+    }
+    await pumpEventQueue();
+    expect(tabs!.activeFile, 'README.md');
+    expect(tabs!.errorMessage, isNull);
   });
 
   testClient('Markdown opens in preview and switches modes with a floating action', (tester) async {

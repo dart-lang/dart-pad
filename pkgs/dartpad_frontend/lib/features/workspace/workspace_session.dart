@@ -60,6 +60,7 @@ final class WorkspaceSession {
     final contextMenu = ContextMenuController();
     late final WorkspaceSession session;
     final codemirrorAdapter = CodeMirrorTabAdapter(
+      projectRoot: initialProject.root,
       contextMenu: contextMenu,
       analyzerEnabled: analyzerEnabled,
       events: repository.events,

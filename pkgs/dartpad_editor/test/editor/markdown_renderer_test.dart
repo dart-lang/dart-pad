@@ -116,8 +116,6 @@ Multiline fenced comment
   });
 
   test('does not strip relative link and image attributes during sanitization', () {
-    // Known limitation: the preview does not yet resolve URLs against the
-    // virtual workspace. This checks sanitization, not navigation or loading.
     final root = _render('''
 [Guide](guide.md)
 
