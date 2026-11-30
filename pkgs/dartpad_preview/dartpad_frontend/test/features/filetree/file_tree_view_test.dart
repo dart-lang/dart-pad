@@ -1209,9 +1209,7 @@ void main() {
     final unselectedBg = web.window.getComputedStyle(pubspecFileRow).backgroundColor;
     expect(activeBg, isNot(unselectedBg));
 
-    pubspecFileRow
-      ..focus()
-      ..click();
+    pubspecFileRow.click();
     await pumpEventQueue();
     expect(pubspecFileRow.classList.contains('selected'), isTrue);
     final selectedStyle = web.window.getComputedStyle(pubspecFileRow);
@@ -1221,6 +1219,27 @@ void main() {
     expect(selectedStyle.borderBottomLeftRadius, '6px');
     expect(selectedStyle.borderBottomRightRadius, '6px');
     expect(selectedStyle.backgroundColor, activeBg);
+
+    // Keyboard focus indicator (:focus-visible) renders a 1px inset outline in
+    // the darkest DartPad logo blue (#01579B).
+    pubspecFileRow.focus();
+    await pumpEventQueue();
+    expect(pubspecFileRow.matches(':focus-visible'), isTrue);
+    final focusedFileStyle = web.window.getComputedStyle(pubspecFileRow);
+    expect(focusedFileStyle.outlineStyle, 'solid');
+    expect(focusedFileStyle.outlineWidth, '1px');
+    expect(focusedFileStyle.outlineOffset, '-1px');
+    expect(focusedFileStyle.outlineColor, 'rgb(1, 87, 155)');
+
+    libFolderRow.focus();
+    await pumpEventQueue();
+    expect(libFolderRow.matches(':focus-visible'), isTrue);
+    final focusedFolderStyle = web.window.getComputedStyle(libFolderRow);
+    expect(focusedFolderStyle.outlineStyle, 'solid');
+    expect(focusedFolderStyle.outlineWidth, '1px');
+    expect(focusedFolderStyle.outlineOffset, '-1px');
+    expect(focusedFolderStyle.outlineColor, 'rgb(1, 87, 155)');
+    libFolderRow.blur();
 
     // No vertical indent-guide hairline pseudo-element inside expanded folders.
     final folderContainer = libFolderRow.closest('.file-tree-folder')!;

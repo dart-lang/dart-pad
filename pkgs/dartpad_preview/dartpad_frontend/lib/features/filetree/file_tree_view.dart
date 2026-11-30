@@ -491,6 +491,14 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
         css('&:hover').styles(
           backgroundColor: colorContainer.highlight(colorOnContainer, 0.05),
         ),
+        css('&:focus-visible').styles(
+          outline: Outline(
+            color: const Color('#01579B'),
+            style: .solid,
+            width: OutlineWidth(1.px),
+            offset: (-1).px,
+          ),
+        ),
         css('&.active, &.selected').styles(
           color: colorOnContainer,
           backgroundColor: colorContainer.highlight(colorOnContainer, 0.1),
