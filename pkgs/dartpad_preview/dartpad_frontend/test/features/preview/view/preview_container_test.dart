@@ -6,7 +6,9 @@
 library;
 
 import 'package:dartpad_editor/dartpad_editor.dart';
+import 'package:dartpad_frontend/app_styles.dart';
 import 'package:dartpad_frontend/features/bottom_panel/models/console_entry.dart';
+import 'package:dartpad_frontend/features/preview/components/device_mode_dropdown.dart';
 import 'package:dartpad_frontend/features/preview/components/runtime_button.dart';
 import 'package:dartpad_frontend/features/preview/models/device_mode.dart';
 import 'package:dartpad_frontend/features/preview/models/preview_state.dart';
@@ -14,6 +16,9 @@ import 'package:dartpad_frontend/features/preview/models/run_mode.dart';
 import 'package:dartpad_frontend/features/preview/view/preview_container.dart';
 import 'package:dartpad_frontend/features/preview/view_models/preview_view_model.dart';
 import 'package:dartpad_frontend/features/shared/app_event_bus.dart';
+import 'package:dartpad_frontend/features/shared/components/app_bar.dart';
+import 'package:dartpad_frontend/features/shared/components/button_group.dart';
+import 'package:dartpad_frontend/features/shared/components/icon_button.dart' as dp;
 import 'package:dartpad_frontend/features/shared/components/split_panel.dart';
 import 'package:dartpad_frontend/features/shared/task_status.dart';
 import 'package:dartpad_frontend/features/workspace/data/workspace_repository.dart';
@@ -531,6 +536,98 @@ void main() {
 
     expect(buttons[2].querySelector('.runtime-button-label')?.textContent, 'Stop');
     expect(buttons[2].textContent, contains('stop'));
+  });
+
+  testClient('styles preview toolbar buttons with toolbar background, app-bar hairline border, and icon colors', (
+    tester,
+  ) async {
+    final previousTheme = web.document.documentElement!.getAttribute('data-theme');
+    addTearDown(() {
+      if (previousTheme == null) {
+        web.document.documentElement!.removeAttribute('data-theme');
+      } else {
+        web.document.documentElement!.setAttribute('data-theme', previousTheme);
+      }
+    });
+
+    tester.pumpComponent(
+      div([
+        Style(
+          styles: [
+            ...appStyles,
+            ...AppBar.styles,
+            ...ButtonGroup.styles,
+            ...DeviceModeDropdown.styles,
+            ...dp.IconButton.styles,
+            ...PreviewContainer.styles,
+            ...RuntimeButton.styles,
+          ],
+        ),
+        const AppBar(),
+        buildContainer(),
+      ]),
+    );
+    await pumpEventQueue();
+
+    final appBar = web.document.querySelector('.app-bar')! as web.HTMLElement;
+    final toolbar = web.document.querySelector('.preview-toolbar')! as web.HTMLElement;
+    final buttonGroups = web.document.querySelectorAll('.preview-toolbar .button-group');
+    expect(buttonGroups.length, 2);
+
+    for (final (theme, expectedOnSurface) in [
+      ('dark', 'rgb(255, 255, 255)'),
+      ('light', 'rgb(68, 95, 145)'),
+    ]) {
+      web.document.documentElement!.setAttribute('data-theme', theme);
+      final appBarBorderColor = web.window.getComputedStyle(appBar).borderBottomColor;
+      final toolbarBg = web.window.getComputedStyle(toolbar).backgroundColor;
+      if (theme == 'dark') {
+        expect(appBarBorderColor, 'rgb(57, 76, 96)');
+      }
+
+      for (var i = 0; i < buttonGroups.length; i++) {
+        final group = buttonGroups.item(i)! as web.HTMLElement;
+        final groupStyle = web.window.getComputedStyle(group);
+        expect(groupStyle.backgroundColor, toolbarBg);
+        expect(groupStyle.borderTopColor, appBarBorderColor);
+        expect(groupStyle.borderRightColor, appBarBorderColor);
+        expect(groupStyle.borderBottomColor, appBarBorderColor);
+        expect(groupStyle.borderLeftColor, appBarBorderColor);
+
+        final firstChild = group.firstElementChild! as web.HTMLElement;
+        expect(web.window.getComputedStyle(firstChild).borderRightColor, appBarBorderColor);
+      }
+
+      // Running state: Reload (golden orange-yellow), Restart (default on-surface), Stop (dark red).
+      preview.setRunning(value: true);
+      await pumpEventQueue();
+      final runningButtons = findRuntimeButtons();
+      expect(
+        web.window.getComputedStyle(runningButtons[0].querySelector('.runtime-button-icon')!).color,
+        'rgb(229, 165, 10)',
+      );
+      expect(
+        web.window.getComputedStyle(runningButtons[1].querySelector('.runtime-button-icon')!).color,
+        expectedOnSurface,
+      );
+      expect(
+        web.window.getComputedStyle(runningButtons[2].querySelector('.runtime-button-icon')!).color,
+        'rgb(211, 47, 47)',
+      );
+      expect(
+        web.window.getComputedStyle(runningButtons[0].querySelector('.runtime-button-label')!).color,
+        expectedOnSurface,
+      );
+
+      // Stopped state: Run/play (green).
+      preview.setRunning(value: false);
+      await pumpEventQueue();
+      final stoppedButtons = findRuntimeButtons();
+      expect(
+        web.window.getComputedStyle(stoppedButtons[0].querySelector('.runtime-button-icon')!).color,
+        'rgb(76, 175, 80)',
+      );
+    }
   });
 
   testClient('hides all button and dropdown labels in narrow Flutter toolbar (< 270px)', (tester) async {

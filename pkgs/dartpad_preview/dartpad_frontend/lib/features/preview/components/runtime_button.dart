@@ -21,6 +21,7 @@ final class RuntimeButton extends StatelessComponent {
     required this.isEnabled,
     required this.onClick,
     this.tooltip,
+    this.iconClass,
     super.key,
   });
 
@@ -35,6 +36,7 @@ final class RuntimeButton extends StatelessComponent {
       isEnabled: previewViewModel.canStart,
       onClick: previewViewModel.runCurrent,
       tooltip: entrypoint == null ? null : 'Run $entrypoint',
+      iconClass: 'runtime-button-icon-run',
     );
   }
 
@@ -61,6 +63,7 @@ final class RuntimeButton extends StatelessComponent {
       isEnabled: previewViewModel.canHotReload,
       onClick: () => previewViewModel.hotReloadCode(),
       tooltip: 'Reload preview${entrypoint == null ? '' : ' from $entrypoint'}',
+      iconClass: 'runtime-button-icon-reload',
     );
   }
 
@@ -73,6 +76,7 @@ final class RuntimeButton extends StatelessComponent {
       isEnabled: previewViewModel.canStop,
       onClick: () => previewViewModel.stopCode(),
       tooltip: 'Stop preview',
+      iconClass: 'runtime-button-icon-stop',
     );
   }
 
@@ -91,6 +95,9 @@ final class RuntimeButton extends StatelessComponent {
   /// The `title` tooltip. Defaults to [title] when null.
   final String? tooltip;
 
+  /// Optional CSS class applied to the icon for semantic coloring.
+  final String? iconClass;
+
   @override
   Component build(BuildContext context) {
     return button(
@@ -105,7 +112,11 @@ final class RuntimeButton extends StatelessComponent {
       },
       onClick: isEnabled ? () => unawaited(onClick()) : null,
       [
-        Icon(icon, size: 18.0),
+        Icon(
+          icon,
+          size: 18.0,
+          classes: ['runtime-button-icon', ?iconClass].join(' '),
+        ),
         span(classes: 'runtime-button-label', [.text(title)]),
       ],
     );
@@ -137,8 +148,19 @@ final class RuntimeButton extends StatelessComponent {
         backgroundColor: colorSurface.highlight(colorOnSurface, 0.1),
       ),
       css('&:disabled').styles(
-        opacity: 0.5,
         cursor: .notAllowed,
+      ),
+      css('&:disabled > *').styles(
+        opacity: 0.5,
+      ),
+      css('.runtime-button-icon-run').styles(
+        color: colorSuccess,
+      ),
+      css('.runtime-button-icon-reload').styles(
+        color: const Color('#E5A50A'),
+      ),
+      css('.runtime-button-icon-stop').styles(
+        color: const Color('#D32F2F'),
       ),
       css('.runtime-button-label').styles(
         display: .none,

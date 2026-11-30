@@ -41,10 +41,10 @@ class ButtonGroup extends StatelessComponent {
       css('&').styles(
         display: .inlineFlex,
         margin: .symmetric(horizontal: 4.px),
-        border: .all(color: colorBorder, width: 1.px),
+        border: .all(color: colorAppBarBorder, width: 1.px),
         radius: .circular(6.px),
         alignItems: .center,
-        backgroundColor: colorContainer,
+        backgroundColor: colorSurface,
       ),
       css('& > *, & .icon-button, & .text-button, & .device-dropdown-trigger, & .runtime-button').styles(
         border: .none,
@@ -62,7 +62,7 @@ class ButtonGroup extends StatelessComponent {
       ),
       css('& > *:not(:last-child)').styles(
         border: .only(
-          right: .solid(color: colorBorder, width: 1.px),
+          right: .solid(color: colorAppBarBorder, width: 1.px),
         ),
       ),
       css('& .text-button').styles(
