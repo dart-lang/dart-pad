@@ -101,10 +101,6 @@ final class CodeMirrorEditor {
           cm.dartpadTheme,
           cm.lintGutter(),
           cm.linter(null),
-          cm.syntaxHighlighting(
-            cm.defaultHighlightStyle,
-            cm.SyntaxHighlightingOptions(fallback: true),
-          ),
           cm.EditorView.updateListener.of(
             ((cm.ViewUpdate update) {
               if (update.docChanged && onUpdate != null) {

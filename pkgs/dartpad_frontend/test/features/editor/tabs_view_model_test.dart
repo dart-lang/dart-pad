@@ -7,6 +7,7 @@ library;
 
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import 'package:codemirror_dart/codemirror_dart.dart';
@@ -1068,7 +1069,7 @@ void main() {
           web.MouseEventInit(
             bubbles: true,
             cancelable: true,
-            clientX: ((coords.left + coords.right) / 2).round(),
+            clientX: ((coords.left + coords.getProperty<JSNumber>('right'.toJS).toDartDouble) / 2).round(),
             clientY: ((coords.top + coords.bottom) / 2).round(),
           ),
         ),
@@ -1096,7 +1097,7 @@ void main() {
           web.MouseEventInit(
             bubbles: true,
             cancelable: true,
-            clientX: ((coords.left + coords.right) / 2).round(),
+            clientX: ((coords.left + coords.getProperty<JSNumber>('right'.toJS).toDartDouble) / 2).round(),
             clientY: ((coords.top + coords.bottom) / 2).round(),
           ),
         ),
