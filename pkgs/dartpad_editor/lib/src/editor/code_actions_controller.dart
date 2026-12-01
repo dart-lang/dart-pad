@@ -75,8 +75,6 @@ class CodeActionsController {
   /// Requests quick fixes from the LSP server for the specified range, or for
   /// the current editor selection when no explicit range is provided.
   ///
-  /// Results are displayed in the floating panel so the user can choose one.
-  ///
   /// - [from]: The optional 0-based character offset at the start of the range
   ///   in the document.
   /// - [to]: The optional 0-based character offset at the end of the range in
@@ -100,18 +98,15 @@ class CodeActionsController {
   /// Unlike [triggerQuickFixes], this does not filter by kind and is intended
   /// for the Cmd/Ctrl+. shortcut.
   Future<void> triggerCodeActions() => _triggerActions(
-    loader: (plugin, rangeFrom, rangeTo) => _loadActions(
-      plugin,
-      rangeFrom,
-      rangeTo,
-      cache: _allActionsCache,
-    ),
+    loader: (plugin, rangeFrom, rangeTo) =>
+        _loadActions(plugin, rangeFrom, rangeTo, cache: _allActionsCache),
   );
 
   Future<void> _triggerActions({
     int? from,
     int? to,
-    required Future<List<cm.LSPCodeAction>> Function(cm.LSPPlugin, int, int) loader,
+    required Future<List<cm.LSPCodeAction>> Function(cm.LSPPlugin, int, int)
+    loader,
   }) async {
     if (_disposed) {
       return;
@@ -124,8 +119,14 @@ class CodeActionsController {
     }
 
     final selection = codeEditor.view.state.selection.main;
-    final rangeFrom = (from ?? selection.from).clamp(0, codeEditor.view.state.doc.length);
-    final rangeTo = (to ?? selection.to).clamp(rangeFrom, codeEditor.view.state.doc.length);
+    final rangeFrom = (from ?? selection.from).clamp(
+      0,
+      codeEditor.view.state.doc.length,
+    );
+    final rangeTo = (to ?? selection.to).clamp(
+      rangeFrom,
+      codeEditor.view.state.doc.length,
+    );
 
     final rect = codeEditor.view.coordsAtPos(rangeFrom);
     panelLeft = rect?.left ?? 100;
@@ -173,7 +174,9 @@ class CodeActionsController {
     final loadSerial = ++_loadSerial;
     final overlappingDiagnostics = <Object?>[];
     for (final diagnostic
-        in getDiagnostics().where((entry) => entry.fileName == file).map((entry) => entry.diagnostic)) {
+        in getDiagnostics()
+            .where((entry) => entry.fileName == file)
+            .map((entry) => entry.diagnostic)) {
       final rawRange = diagnostic.raw?['range'] as Map?;
       final start = rawRange?['start'] as Map?;
       final end = rawRange?['end'] as Map?;
@@ -196,13 +199,12 @@ class CodeActionsController {
     }
     final params = {
       'textDocument': {'uri': plugin.uri.toDart},
-      'range': {
-        'start': plugin.toPosition(from),
-        'end': plugin.toPosition(to),
-      },
+      'range': {'start': plugin.toPosition(from), 'end': plugin.toPosition(to)},
       'context': context,
     };
-    final result = await plugin.client.request('textDocument/codeAction'.toJS, params.jsify() as JSObject).toDart;
+    final result = await plugin.client
+        .request('textDocument/codeAction'.toJS, params.jsify() as JSObject)
+        .toDart;
     if (_disposed || document != codeEditor.view.state.doc) {
       return [];
     }
@@ -243,7 +245,10 @@ class CodeActionsController {
       final commandMap = (command.dartify() as Map).cast<String, Object?>();
       final commandStr = commandMap['command'] as String;
       final arguments = commandMap['arguments'] as List<Object?>?;
-      await codeEditor.languageServerClient?.executeCommand(commandStr, arguments);
+      await codeEditor.languageServerClient?.executeCommand(
+        commandStr,
+        arguments,
+      );
     }
 
     _clearCache();
