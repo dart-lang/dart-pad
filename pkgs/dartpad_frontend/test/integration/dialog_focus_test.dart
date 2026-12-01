@@ -55,10 +55,9 @@ void main() {
       web.KeyboardEvent(
         'keydown',
         web.KeyboardEventInit(
-          key: 'p',
+          key: 'k',
           ctrlKey: !isMac,
           metaKey: isMac,
-          shiftKey: true,
           bubbles: true,
           cancelable: true,
         ),

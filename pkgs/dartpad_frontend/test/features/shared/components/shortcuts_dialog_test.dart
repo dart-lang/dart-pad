@@ -146,7 +146,7 @@ void main() {
     expect(commandPaletteRow, isNotNull);
     final commandPaletteKeys = commandPaletteRow!.querySelectorAll('.shortcuts-dialog-key');
     expect(commandPaletteKeys.length, 1);
-    expect(commandPaletteKeys.item(0)?.textContent, resolveDisplayKey('Mod + Shift + P'));
+    expect(commandPaletteKeys.item(0)?.textContent, resolveDisplayKey('Mod + K'));
     final commandPaletteSeparator = commandPaletteRow.querySelectorAll('.shortcuts-dialog-separator');
     expect(commandPaletteSeparator.length, 0);
   });

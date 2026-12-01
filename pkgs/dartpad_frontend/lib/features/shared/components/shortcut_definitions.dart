@@ -344,7 +344,7 @@ final class ShortcutDefinition {
   // ── Global & palette commands ───────────────────────────────────────────
   static const commandPalette = ShortcutDefinition(
     label: 'Open command palette',
-    displayKey: 'Mod + Shift + P',
+    displayKey: 'Mod + K',
     category: ShortcutCategory.view,
   );
 }
