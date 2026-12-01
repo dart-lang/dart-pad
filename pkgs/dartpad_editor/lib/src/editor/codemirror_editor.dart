@@ -242,9 +242,6 @@ final class CodeMirrorEditor {
     view.focus();
   }
 
-  /// Whether the editor currently has focus.
-  bool get hasFocus => view.hasFocus;
-
   /// Destroys the editor view.
   void destroy() {
     view.destroy();
@@ -359,7 +356,7 @@ final class CodeMirrorEditor {
 bool _isDartFile(String filePath) => filePath.endsWith('.dart');
 
 /// Returns the CodeMirror language extension for Dart or non-Dart files, or null.
-JSAny _languageExtension(String filePath, [LanguageServerClient? languageServerClient]) {
+JSAny _languageExtension(String filePath, LanguageServerClient? languageServerClient) {
   final extension = filePath.split('.').last.toLowerCase();
   return switch (extension) {
     'dart' => [

@@ -13,23 +13,8 @@ import '../workspace/workspace_path.dart';
 import 'diagnostic.dart';
 import 'diagnostic_uri_resolver.dart';
 
-/// Base class for analyzer activity notifications.
-sealed class AnalyzerActivity {
-  /// Creates an [AnalyzerActivity].
-  const AnalyzerActivity();
-}
-
-/// Indicates that diagnostics were published for a specific file.
-final class AnalyzerDiagnosticsActivity extends AnalyzerActivity {
-  /// Creates an [AnalyzerDiagnosticsActivity] for the given [path].
-  const AnalyzerDiagnosticsActivity({required this.path});
-
-  /// The workspace-relative path of the file that received new diagnostics.
-  final String path;
-}
-
 /// Indicates a change in the analyzer's busy/idle status.
-final class AnalyzerStatusActivity extends AnalyzerActivity {
+final class AnalyzerStatusActivity {
   /// Creates an [AnalyzerStatusActivity] with the given [isAnalyzing] flag.
   const AnalyzerStatusActivity({required this.isAnalyzing});
 
@@ -55,9 +40,6 @@ class _AnalyzerNotificationQueue {
       processStatus?.call();
     });
   }
-
-  /// A [Future] that completes when all currently enqueued notifications have been processed.
-  Future<void> get drained => _tail;
 }
 
 /// Coordinates communication with the Dart Language Server Protocol (LSP) worker,
@@ -116,7 +98,7 @@ interface class LanguageServerClient {
       if (event.type == WorkspaceChangeEventType.move) {
         _handleFileMoved(event.oldPath!);
       } else if (event.type == WorkspaceChangeEventType.remove) {
-        _handleFileDeleted([event.path]);
+        _diagnostics.remove(event.path);
       }
     });
   }
@@ -134,13 +116,9 @@ interface class LanguageServerClient {
   late final StreamSubscription<WorkspaceChangeEvent> _workspaceSubscription;
   final Map<String, List<Diagnostic>> _diagnostics = {};
   final _AnalyzerNotificationQueue _analyzerNotificationQueue = _AnalyzerNotificationQueue();
-  bool _isAnalyzing = false;
 
   /// All current diagnostics across all files, sorted by severity, file, and position.
   List<DiagnosticEntry> get allDiagnostics => sortedDiagnosticEntries(_diagnostics);
-
-  /// Whether the language server is currently performing analysis.
-  bool get isAnalyzing => _isAnalyzing;
 
   late final CodeMirrorLspClient _codeMirrorLspClient;
 
@@ -156,35 +134,16 @@ interface class LanguageServerClient {
   /// Read [allDiagnostics] for the current state after each update.
   Stream<Map<String, Object?>> get diagnosticsStream => _diagnosticsController.stream;
 
-  final StreamController<AnalyzerActivity> _analyzerActivityController = StreamController<AnalyzerActivity>.broadcast();
+  final StreamController<AnalyzerStatusActivity> _analyzerActivityController =
+      StreamController<AnalyzerStatusActivity>.broadcast();
 
-  /// A broadcast stream of [AnalyzerActivity] events (diagnostics and status changes).
-  Stream<AnalyzerActivity> get analyzerActivityStream => _analyzerActivityController.stream;
+  /// A broadcast stream of analyzer busy/idle status changes.
+  Stream<AnalyzerStatusActivity> get analyzerActivityStream => _analyzerActivityController.stream;
 
   /// A handler registered by the editor tab/view model to intercept edits
   /// and apply them in-memory/in-state if the file is currently open in CodeMirror.
   final Future<void> Function(String file, List<Object?> edits)? _documentEditsHandler;
   final Future<void> Function(Uri uri)? _displayFileHandler;
-
-  bool Function(String file, String content)? _externalDocumentWriteHandler;
-
-  /// Registers the editor hook used to synchronously mirror external writes
-  /// into open CodeMirror documents before analyzer validation begins.
-  void setExternalDocumentWriteHandler(
-    bool Function(String file, String content)? externalDocumentWriteHandler,
-  ) {
-    _externalDocumentWriteHandler = externalDocumentWriteHandler;
-  }
-
-  /// Mirrors an agent file write into an open editor document.
-  bool synchronizeExternalDocument(String file, String content) {
-    return _externalDocumentWriteHandler?.call(file, content) ?? false;
-  }
-
-  /// Removes cached diagnostics that predate a new mutation of [file].
-  void invalidateDiagnostics(String file) {
-    _diagnostics.remove(file);
-  }
 
   // CodeMirror uses positive request IDs on the same LSP connection. Keep
   // application-owned requests negative so responses cannot collide.
@@ -416,13 +375,9 @@ interface class LanguageServerClient {
     final prefix = lines[startLine].substring(0, startChar);
     final suffix = lines[endLine].substring(endChar);
 
-    if (newLines.isEmpty) {
-      lines.replaceRange(startLine, endLine + 1, [prefix + suffix]);
-    } else {
-      newLines[0] = prefix + newLines[0];
-      newLines[newLines.length - 1] = newLines[newLines.length - 1] + suffix;
-      lines.replaceRange(startLine, endLine + 1, newLines);
-    }
+    newLines[0] = prefix + newLines[0];
+    newLines[newLines.length - 1] = newLines[newLines.length - 1] + suffix;
+    lines.replaceRange(startLine, endLine + 1, newLines);
   }
 
   void _handleFileMoved(String oldPath) {
@@ -430,12 +385,6 @@ interface class LanguageServerClient {
     final diagnostics = _diagnostics.remove(oldPath);
     if (diagnostics != null) {
       _diagnosticsController.add({'uri': rootWorkspaceUri.resolve(oldPath).toString(), 'diagnostics': []});
-    }
-  }
-
-  void _handleFileDeleted(List<String> deletedFiles) {
-    for (final fileName in deletedFiles) {
-      _diagnostics.remove(fileName);
     }
   }
 
@@ -471,7 +420,6 @@ interface class LanguageServerClient {
         _diagnostics[fileName] = diagnostics;
       }
       _diagnosticsController.add(map);
-      _analyzerActivityController.add(AnalyzerDiagnosticsActivity(path: fileName));
     } catch (_) {
       // Ignore malformed diagnostics payloads.
     }
@@ -481,7 +429,6 @@ interface class LanguageServerClient {
     if (_isDisposed) {
       return;
     }
-    _isAnalyzing = isAnalyzing;
     _analyzerActivityController.add(
       AnalyzerStatusActivity(isAnalyzing: isAnalyzing),
     );

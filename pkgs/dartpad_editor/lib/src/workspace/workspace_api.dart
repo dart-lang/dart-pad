@@ -2,7 +2,6 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
-import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:analyzer/file_system/file_system.dart';
@@ -145,7 +144,7 @@ class MemoryWorkspaceResourceApi with WorkspaceResourceEventsMixin implements Wo
     return switch (e.type) {
       .ADD => FileAddedEvent(relativePath),
       .REMOVE => FileRemovedEvent(relativePath),
-      .MODIFY || _ => FileModifiedEvent(relativePath),
+      _ => FileModifiedEvent(relativePath),
     };
   });
 
