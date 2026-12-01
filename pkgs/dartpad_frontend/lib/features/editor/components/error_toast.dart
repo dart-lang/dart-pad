@@ -84,7 +84,7 @@ final class _ErrorToastState extends State<ErrorToast> {
     // Keep the stateful component's root render object stable. Replacing an
     // empty component with a keyed element while the context menu closes can
     // otherwise make Jaspr detach the old fragment from the wrong parent.
-    return div(classes: 'editor-error-toast-host', [
+    return div([
       if (message != null)
         div(
           key: ValueKey(_toastId),

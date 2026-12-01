@@ -10,6 +10,9 @@ import 'package:dartpad_frontend/features/shared/components/shortcuts_dialog.dar
 import 'package:jaspr_test/client_test.dart';
 import 'package:web/web.dart' as web;
 
+final primaryShortcutCount = shortcutDefinitions.where((s) => s.isPrimary).length;
+final allShortcutCount = shortcutDefinitions.length;
+
 void main() {
   testClient('triggers onClose on Escape keydown', (tester) async {
     var closed = false;

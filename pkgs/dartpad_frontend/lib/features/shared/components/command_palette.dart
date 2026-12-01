@@ -128,9 +128,6 @@ class _CommandPaletteState extends State<CommandPalette> {
 
   List<CommandPaletteAction> get _filteredActions {
     return component.actions.where((action) {
-      if (action.isEnabled != null && !action.isEnabled!(component.context)) {
-        return false;
-      }
       return CommandPalette.matchesCommand(action, _query);
     }).toList();
   }

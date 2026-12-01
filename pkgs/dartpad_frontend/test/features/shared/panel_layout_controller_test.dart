@@ -6,6 +6,7 @@ import 'package:dartpad_frontend/features/bottom_panel/bottom_panel_state.dart';
 import 'package:dartpad_frontend/features/shared/components/split_panel.dart';
 import 'package:dartpad_frontend/features/shared/panel_layout_controller.dart';
 import 'package:dartpad_frontend/features/shared/panel_layout_state.dart';
+import 'package:dartpad_frontend/features/shared/panel_presentation_state.dart';
 import 'package:dartpad_frontend/features/shared/workspace_mode.dart';
 import 'package:test/test.dart';
 
@@ -19,7 +20,7 @@ void main() {
       addTearDown(panels.dispose);
       expect(panels.layout, PanelLayout.smallScreen);
       expect(panels.fileTree, const LeftHidden(200));
-      expect(panels.showEditorTabs, !embed);
+      expect(panels.editorNavigationListenable.value == PanelPresentationState.expanded, !embed);
       expect(panels.bottom, const BottomPanelCollapsed(BottomPanelTab.problems, editorFraction: 0.75));
 
       panels.toggleFileTree();
@@ -134,8 +135,7 @@ void main() {
       addTearDown(panels.dispose);
       expect(panels.preview, const Split(0.7));
       expect(panels.fileTree, embed ? const LeftHidden(200) : const Split(200));
-      expect(panels.showEditorTabs, !embed);
-      expect(panels.showBreadcrumbs, !embed);
+      expect(panels.editorNavigationListenable.value == PanelPresentationState.expanded, !embed);
       expect(panels.bottom.isExpanded, !embed);
       expect(panels.bottom.selectedTab, BottomPanelTab.problems);
       expect(panels.bottom.editorFraction, 0.75);
@@ -154,16 +154,13 @@ void main() {
       test('navigation uses the supplied visibility: visible=$visible, embed=$embed', () {
         final panels = PanelLayoutController(mode: mode, showEditorNavigation: visible);
         addTearDown(panels.dispose);
-        expect(panels.showEditorTabs, visible);
-        expect(panels.showBreadcrumbs, visible);
+        expect(panels.editorNavigationListenable.value == PanelPresentationState.expanded, visible);
         expect(panels.fileTree, embed ? const LeftHidden(200) : const Split(200));
 
         panels.applyInitialDefaults(previewRatio: 0.7);
-        expect(panels.showEditorTabs, !embed);
-        expect(panels.showBreadcrumbs, !embed);
+        expect(panels.editorNavigationListenable.value == PanelPresentationState.expanded, !embed);
         panels.applyInitialDefaults(previewRatio: 0.7, showEditorNavigation: visible);
-        expect(panels.showEditorTabs, visible);
-        expect(panels.showBreadcrumbs, visible);
+        expect(panels.editorNavigationListenable.value == PanelPresentationState.expanded, visible);
       });
     }
   }
