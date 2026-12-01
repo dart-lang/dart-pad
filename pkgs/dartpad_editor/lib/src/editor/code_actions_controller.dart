@@ -2,7 +2,6 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
-import 'dart:async';
 import 'dart:js_interop';
 
 import 'package:codemirror_dart/codemirror_dart.dart' as cm;
@@ -76,8 +75,7 @@ class CodeActionsController {
   /// Requests quick fixes from the LSP server for the specified range, or for
   /// the current editor selection when no explicit range is provided.
   ///
-  /// A single result is applied immediately. Multiple results are displayed in
-  /// the floating panel so the user can choose one.
+  /// Results are displayed in the floating panel so the user can choose one.
   ///
   /// - [from]: The optional 0-based character offset at the start of the range
   ///   in the document.
@@ -86,7 +84,6 @@ class CodeActionsController {
   Future<void> triggerQuickFixes({int? from, int? to}) => _triggerActions(
     from: from,
     to: to,
-    autoApplySingle: false,
     loader: (plugin, rangeFrom, rangeTo) => _loadActions(
       plugin,
       rangeFrom,
@@ -114,7 +111,6 @@ class CodeActionsController {
   Future<void> _triggerActions({
     int? from,
     int? to,
-    bool autoApplySingle = false,
     required Future<List<cm.LSPCodeAction>> Function(cm.LSPPlugin, int, int) loader,
   }) async {
     if (_disposed) {
@@ -146,10 +142,6 @@ class CodeActionsController {
         return;
       }
 
-      if (autoApplySingle && actions.length == 1) {
-        await applyCodeAction(actions.single);
-        return;
-      }
       codeActions = actions;
       showFloatingPanel = true;
       onStateChanged();
@@ -190,7 +182,7 @@ class CodeActionsController {
       }
       final startOffset = plugin.fromPosition(start.jsify() as JSObject);
       final endOffset = plugin.fromPosition(end.jsify() as JSObject);
-      if (startOffset <= to && endOffset >= from && diagnostic.raw != null) {
+      if (startOffset <= to && endOffset >= from) {
         overlappingDiagnostics.add(diagnostic.raw);
       }
     }
@@ -274,8 +266,6 @@ class CodeActionsController {
   /// Cancels pending UI updates when the owning editor tab is destroyed.
   void dispose() {
     _disposed = true;
-    _requestSerial++;
-    _loadSerial++;
     showFloatingPanel = false;
     codeActions = null;
     _clearCache();

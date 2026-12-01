@@ -176,7 +176,7 @@ final class WorkspaceSession {
 
   LanguageServer? _languageServer;
   LanguageServerClient? _languageServerClient;
-  StreamSubscription<AnalyzerActivity>? _analyzerSubscription;
+  StreamSubscription<AnalyzerStatusActivity>? _analyzerSubscription;
   bool _disposed = false;
 
   /// Invalidates pending Pub/LSP initialization when the runtime is suspended.
@@ -230,8 +230,8 @@ final class WorkspaceSession {
     _codemirrorAdapter.attachLanguageServerClient(client);
   }
 
-  void _onAnalyzerActivity(AnalyzerActivity activity) {
-    if (_disposed || activity is! AnalyzerStatusActivity) {
+  void _onAnalyzerActivity(AnalyzerStatusActivity activity) {
+    if (_disposed) {
       return;
     }
     analyzerStatus.update(isAnalyzing: activity.isAnalyzing);

@@ -45,24 +45,6 @@ class FakeWorkspaceEventsApi with WorkspaceResourceEventsMixin implements Worksp
 }
 
 void main() {
-  group('RenameCache', () {
-    test('tracks, overwrites, and consumes move intentions independently', () {
-      final api = FakeWorkspaceEventsApi(rawFileChanges: const Stream.empty());
-
-      api.addMoveIntention('a.dart', 'target.dart');
-      api.addMoveIntention('replacement.dart', 'target.dart');
-      api.addMoveIntention('x.dart', 'y.dart');
-
-      expect(api.pendingMoves, {
-        'target.dart': 'replacement.dart',
-        'y.dart': 'x.dart',
-      });
-      expect(api.pendingMoves.remove('target.dart'), 'replacement.dart');
-      expect(api.pendingMoves.remove('target.dart'), isNull);
-      expect(api.pendingMoves.remove('y.dart'), 'x.dart');
-    });
-  });
-
   group('WorkspaceResourceApi Event Reconciliation', () {
     late FakeWorkspaceChangeStream stream;
     late FakeWorkspaceEventsApi api;
@@ -77,6 +59,24 @@ void main() {
 
     tearDown(() async {
       await stream.close();
+    });
+
+    test('overwrites and consumes move intentions independently', () async {
+      final delivered = api.changeEvents.take(3).toList();
+
+      api.addMoveIntention('a.dart', 'target.dart');
+      api.addMoveIntention('replacement.dart', 'target.dart');
+      api.addMoveIntention('x.dart', 'y.dart');
+      stream
+        ..emitAdd('target.dart')
+        ..emitAdd('target.dart')
+        ..emitAdd('y.dart');
+
+      expect((await delivered).map(_eventTuple), [
+        (WorkspaceChangeEventType.move, 'target.dart', 'replacement.dart'),
+        (WorkspaceChangeEventType.add, 'target.dart', null),
+        (WorkspaceChangeEventType.move, 'y.dart', 'x.dart'),
+      ]);
     });
 
     test('forwards raw add, remove, and modify events', () async {

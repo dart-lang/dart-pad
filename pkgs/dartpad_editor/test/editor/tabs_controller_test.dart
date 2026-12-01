@@ -65,14 +65,12 @@ class TestTab extends EditorTab<String> {
     this.dirty = false,
     this.saveError,
     this.eventLog,
-    this.onDiscard,
   });
 
   final bool testKeepAlive;
   bool dirty;
   final Error? saveError;
   final List<String>? eventLog;
-  final void Function()? onDiscard;
 
   final List<String> lifecycleLog = [];
   final StreamController<void> updates = StreamController<void>.broadcast(sync: true);
@@ -119,13 +117,6 @@ class TestTab extends EditorTab<String> {
     }
   }
 
-  @override
-  void discardUnsavedChanges() {
-    _record('discardUnsavedChanges');
-    onDiscard?.call();
-    dirty = false;
-  }
-
   void _record(String event) {
     lifecycleLog.add(event);
     eventLog?.add('$path:$event');
@@ -143,14 +134,12 @@ class TestTabAdapter extends EditorTabAdapter<String> {
     this.dirty = false,
     this.saveError,
     this.creationGate,
-    this.onDiscard,
   });
 
   bool keepAlive;
   bool dirty;
   Error? saveError;
   Completer<void>? creationGate;
-  void Function(String path)? onDiscard;
   int creationCount = 0;
   final Completer<void> creationStarted = Completer<void>();
   final List<String> eventLog = [];
@@ -172,7 +161,6 @@ class TestTabAdapter extends EditorTabAdapter<String> {
       dirty: dirty,
       saveError: saveError,
       eventLog: eventLog,
-      onDiscard: () => onDiscard?.call(path),
     );
     createdTabs[path] = tab;
     _allCreatedTabs.add(tab);
@@ -194,7 +182,6 @@ class TestTabAdapter extends EditorTabAdapter<String> {
       dirty: dirty,
       saveError: saveError,
       eventLog: eventLog,
-      onDiscard: () => onDiscard?.call(path),
     );
     createdTabs[path] = tab;
     _allCreatedTabs.add(tab);
@@ -616,7 +603,7 @@ void main() {
     });
   });
 
-  test('tracks and discards only dirty tabs', () async {
+  test('tracks only dirty tabs', () async {
     adapter.dirty = true;
     await openExisting('dirty.dart');
     await openExisting('clean.dart');
@@ -624,36 +611,6 @@ void main() {
 
     expect(tabs.hasUnsavedChanges, isTrue);
     expect(tabs.dirtyFiles, ['dirty.dart']);
-
-    tabs.discardUnsavedChanges();
-
-    expect(
-      adapter.createdTabs['dirty.dart']!.lifecycleLog,
-      contains('discardUnsavedChanges'),
-    );
-    expect(
-      adapter.createdTabs['clean.dart']!.lifecycleLog,
-      isNot(contains('discardUnsavedChanges')),
-    );
-    expect(tabs.hasUnsavedChanges, isFalse);
-  });
-
-  test('discard snapshots dirty tabs before callbacks can mutate the tab list', () async {
-    adapter
-      ..dirty = true
-      ..onDiscard = (path) {
-        if (path == 'dirty.dart') {
-          tabs.closeTab('clean.dart');
-        }
-      };
-    await openExisting('dirty.dart');
-    await openExisting('clean.dart');
-    adapter.createdTabs['clean.dart']!.dirty = false;
-
-    expect(tabs.discardUnsavedChanges, returnsNormally);
-
-    expect(tabs.openTabs.map((tab) => tab.path), ['dirty.dart']);
-    expect(adapter.createdTabs['dirty.dart']!.dirty, isFalse);
   });
 
   test('tab update events notify the controller', () async {
