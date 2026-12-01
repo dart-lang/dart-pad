@@ -2,7 +2,7 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 // Third-party licenses are listed in THIRD_PARTY_NOTICES.txt.
-(function (exports) {
+(function () {
     'use strict';
 
     /**
@@ -39737,24 +39737,7 @@ ${text}</tr>
                 dom.addEventListener("click", () => {
                     view.dispatch({ effects: renameTooltipEffect.of(null) });
                 });
-                const attachClass = () => {
-                    if (dom.parentElement) {
-                        dom.parentElement.classList.add("cm-rename-message-tooltip-wrapper");
-                    }
-                };
-                if (typeof queueMicrotask === "function") {
-                    queueMicrotask(attachClass);
-                }
-                setTimeout(attachClass, 0);
-                return {
-                    dom,
-                    mount() {
-                        attachClass();
-                    },
-                    positioned() {
-                        attachClass();
-                    },
-                };
+                return { dom };
             },
         };
     }
@@ -39882,7 +39865,7 @@ ${text}</tr>
                     showRenameMessage(view, pos, "The element can't be renamed.");
                     return true;
                 }
-                if (typeof prepareResult === "object" && prepareResult !== null) {
+                if (typeof prepareResult === "object") {
                     if ("placeholder" in prepareResult &&
                         typeof prepareResult.placeholder === "string") {
                         initialName = prepareResult.placeholder;
@@ -39962,8 +39945,8 @@ ${text}</tr>
     // for details. All rights reserved. Use of this source code is governed by a
     // BSD-style license that can be found in the LICENSE file.
     /** Creates hover support that stays hidden while rename UI is active. */
-    function lspHoverTooltips(config = {}) {
-        return hoverTooltip((view, pos, _side) => __awaiter(this, void 0, void 0, function* () {
+    function lspHoverTooltips() {
+        return hoverTooltip((view, pos) => __awaiter(this, void 0, void 0, function* () {
             var _a, _b;
             if (view.state.field(renameTooltipField, false) ||
                 getDialog(view, "cm-lsp-rename-panel")) {
@@ -40003,7 +39986,7 @@ ${text}</tr>
             }
         }), {
             hideOn: (tr) => tr.docChanged,
-            hoverTime: config.hoverTime,
+            hoverTime: 300,
         });
     }
     /**
@@ -40012,7 +39995,7 @@ ${text}</tr>
      * `onWorkspaceEdit` is awaited for editor-initiated workspace operations so
      * callers can update open views and persist edits to files without editors.
      */
-    function createLspClient(sendToServer, rootUri, onInitialized, onDisplayFile, onWorkspaceEdit, notificationHandlers, language) {
+    function createLspClient(sendToServer, rootUri, onDisplayFile, onWorkspaceEdit, notificationHandlers, language) {
         let handlers = [];
         let disposed = false;
         const transport = {
@@ -40078,7 +40061,7 @@ ${text}</tr>
                     },
                 },
                 serverCompletion(),
-                [lspHoverTooltips({ hoverTime: 300 })],
+                [lspHoverTooltips()],
                 [
                     keymap.of([
                         ...formatKeymap,
@@ -40091,7 +40074,6 @@ ${text}</tr>
                 serverDiagnostics(),
             ],
         }).connect(transport);
-        client.initializing.then(() => onInitialized());
         return {
             createExtension: (uri) => [
                 client.plugin(uri, "dart"),
@@ -40383,12 +40365,9 @@ ${text}</tr>
                 }
                 const keyListener = (e) => {
                     if (e.key === "Meta" || e.key === "Control") {
-                        if (e.type === "keyup") {
-                            clear();
-                        }
+                        clear();
                     }
                 };
-                window.addEventListener("keydown", keyListener);
                 window.addEventListener("keyup", keyListener);
                 window.addEventListener("blur", clear);
                 return {
@@ -40396,7 +40375,6 @@ ${text}</tr>
                     clear,
                     destroy() {
                         clear();
-                        window.removeEventListener("keydown", keyListener);
                         window.removeEventListener("keyup", keyListener);
                         window.removeEventListener("blur", clear);
                     },
@@ -40441,7 +40419,7 @@ ${text}</tr>
             tr.changes.touchesRange(line.from, Math.max(line.to, to)));
     }
     function diagnosticHoverToolbar(actions) {
-        return hoverTooltip((view, pos, side) => {
+        return hoverTooltip((view, pos) => {
             if (view.state.field(renameTooltipField, false) ||
                 getDialog(view, "cm-lsp-rename-panel")) {
                 return null;
@@ -40478,8 +40456,6 @@ ${text}</tr>
                             action.run(view, from, to, activeDiagnostics.map((d) => d.diagnostic));
                         });
                         const showButton = () => {
-                            if (button.parentElement === dom)
-                                return;
                             dom.appendChild(button);
                             dom.classList.add("cm-diagnostic-hover-toolbar-available");
                             dom.style.display = "flex";
@@ -40621,117 +40597,6 @@ ${text}</tr>
     // Copyright (c) 2026, the Dart project authors.  Please see the AUTHORS file
     // for details. All rights reserved. Use of this source code is governed by a
     // BSD-style license that can be found in the LICENSE file.
-    /**
-     * Creates a CodeMirror extension that displays a tooltip button above the
-     * selected text, allowing users to trigger a custom action.
-     *
-     * The action can also be triggered via the configured keyboard shortcut.
-     *
-     * @param config - The configuration options for the selection action.
-     * @param config.key - The keyboard shortcut key sequence (e.g., 'Mod-/').
-     * @param config.label - The text label to display on the tooltip button.
-     * @param config.run - A callback function executed when the action is triggered.
-     * Receives the 1-based start line, 1-based end line, and the selected text.
-     *
-     * @returns A list of CodeMirror extensions containing the tooltip StateField
-     * and the keymap configuration.
-     */
-    function selectionAction(config) {
-        /**
-         * Executes the custom run callback with details about the current selection
-         * and collapses the selection to the end of the selected range.
-         *
-         * @param view - The active editor view.
-         * @param from - The selection start character offset.
-         * @param to - The selection end character offset.
-         */
-        const runAction = (view, from, to) => {
-            const text = view.state.sliceDoc(from, to);
-            const lineFrom = view.state.doc.lineAt(from).number;
-            const lineTo = view.state.doc.lineAt(to).number;
-            config.run(lineFrom, lineTo, text);
-            view.dispatch({
-                selection: { anchor: to },
-            });
-        };
-        /**
-         * CodeMirror StateField that tracks the text selection and manages showing
-         * or hiding the custom tooltip action button.
-         */
-        const selectionTooltipField = StateField.define({
-            create() {
-                return null;
-            },
-            update(value, tr) {
-                if (tr.docChanged || tr.selection) {
-                    const { main } = tr.state.selection;
-                    if (main.empty) {
-                        return null;
-                    }
-                    return {
-                        pos: main.from,
-                        end: main.to,
-                        above: true,
-                        strictSide: true,
-                        create(view) {
-                            const dom = document.createElement("div");
-                            dom.className = "cm-selection-action-tooltip";
-                            const button = document.createElement("button");
-                            button.className = "cm-selection-action-btn";
-                            button.type = "button";
-                            const labelEl = document.createElement("span");
-                            labelEl.className = "cm-selection-action-label";
-                            labelEl.textContent = config.label;
-                            const shortcutEl = document.createElement("span");
-                            shortcutEl.className = "cm-selection-action-shortcut";
-                            const userAgentData = navigator.userAgentData;
-                            const isMac = userAgentData
-                                ? /Mac|iPhone|iPad|iPod/i.test(userAgentData.platform)
-                                : /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
-                            let keyText = config.key;
-                            if (keyText.toLowerCase().startsWith("mod-")) {
-                                keyText =
-                                    (isMac ? "⌘" : "Ctrl+") + keyText.slice(4).toUpperCase();
-                            }
-                            else {
-                                keyText = keyText.replace(/Mod/gi, isMac ? "⌘" : "Ctrl");
-                            }
-                            shortcutEl.textContent = keyText;
-                            button.appendChild(labelEl);
-                            button.appendChild(shortcutEl);
-                            button.addEventListener("click", () => {
-                                runAction(view, main.from, main.to);
-                            });
-                            dom.appendChild(button);
-                            return { dom };
-                        },
-                    };
-                }
-                return value;
-            },
-            provide: (f) => showTooltip.from(f),
-        });
-        return [
-            selectionTooltipField,
-            keymap.of([
-                {
-                    key: config.key,
-                    run: (view) => {
-                        const { main } = view.state.selection;
-                        if (main.empty) {
-                            return false;
-                        }
-                        runAction(view, main.from, main.to);
-                        return true;
-                    },
-                },
-            ]),
-        ];
-    }
-
-    // Copyright (c) 2026, the Dart project authors.  Please see the AUTHORS file
-    // for details. All rights reserved. Use of this source code is governed by a
-    // BSD-style license that can be found in the LICENSE file.
     const extraKeymap = [
         { key: "Mod-Shift-l", run: selectAllOccurrences, preventDefault: true },
         { key: "Mod-Shift-L", run: selectAllOccurrences, preventDefault: true },
@@ -40788,7 +40653,6 @@ ${text}</tr>
         EditorView,
         // codemirror extensions
         basicSetup,
-        defaultHighlightStyle,
         indentUnit,
         indentWithTab,
         keymap,
@@ -40798,8 +40662,6 @@ ${text}</tr>
         LSPPlugin,
         formatDocumentAsync,
         dartpadTheme: dartpad,
-        showPanel,
-        syntaxHighlighting,
         // custom extensions
         dartLanguage,
         yaml,
@@ -40813,12 +40675,8 @@ ${text}</tr>
         sql,
         createLspClient,
         gotoDefinitionOnClick,
-        selectionAction,
         diagnosticHoverToolbar,
         forceSemanticTokensRefresh,
-        renameTooltipField,
-        showRenameMessage,
-        startRename,
         // test utilities
         getRegisteredKeys,
         extraKeymap,
@@ -40828,8 +40686,4 @@ ${text}</tr>
         findReferencesKeymap,
     };
 
-    exports.extraKeymap = extraKeymap;
-
-    return exports;
-
-})({});
+})();

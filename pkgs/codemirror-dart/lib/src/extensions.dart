@@ -17,20 +17,7 @@ import 'types.dart';
 external JSAny get basicSetup;
 
 @JS()
-external JSAny get defaultHighlightStyle;
-
-@JS()
 external JSAny get dartpadTheme;
-
-/// Options for the `syntaxHighlighting` function.
-///
-/// See: https://codemirror.net/docs/ref/#language.syntaxHighlighting
-extension type SyntaxHighlightingOptions._(JSObject _) implements JSObject {
-  external factory SyntaxHighlightingOptions({bool? fallback});
-}
-
-@JS()
-external JSAny syntaxHighlighting(JSAny style, [SyntaxHighlightingOptions? options]);
 
 @JS('indentUnit.of')
 external JSAny indentUnitOf(JSString value);
@@ -55,23 +42,6 @@ external JSPromise<JSBoolean> formatDocumentAsync(EditorView view);
 
 @JS()
 external JSAny gotoDefinitionOnClick();
-
-@JS()
-external JSAny selectionAction(SelectionActionConfig config);
-
-extension type SelectionActionConfig._(JSObject _) implements JSObject {
-  external factory SelectionActionConfig.js({
-    JSString key,
-    JSString label,
-    JSFunction run,
-  });
-
-  factory SelectionActionConfig({
-    required String key,
-    required String label,
-    required void Function(int from, int to, String text) run,
-  }) => SelectionActionConfig.js(key: key.toJS, label: label.toJS, run: run.toJS);
-}
 
 // =============================================================================
 // Linting & Diagnostics
@@ -104,19 +74,7 @@ extension type ToolbarAction._(JSObject _) implements JSObject {
 /// Represents a diagnostic (error, warning, etc.) reported by a linter.
 ///
 /// See: https://codemirror.net/docs/ref/#lint.Diagnostic
-extension type CMDiagnostic(JSObject _) implements JSObject {
-  external int get from;
-  external int get to;
-  external JSString get severity;
-  external JSString get message;
-}
-
-// =============================================================================
-// Panels
-// =============================================================================
-
-@JS()
-external ShowPanel get showPanel;
+extension type CMDiagnostic(JSObject _) implements JSObject {}
 
 // =============================================================================
 // State Effects

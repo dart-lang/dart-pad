@@ -23,7 +23,6 @@ extension type ChangeSpec._(JSObject _) implements JSObject {
   external factory ChangeSpec({int from, int? to, JSString? insert});
 
   external int get from;
-  external int get to;
 }
 
 /// Extension compartments can be used to make a configuration dynamic.
@@ -43,7 +42,6 @@ extension type Compartment._(JSObject _) implements JSObject {
 extension type EditorSelection(JSObject _) implements JSObject {
   external static SelectionRange cursor(int pos);
   external static EditorSelection create(JSArray<SelectionRange> ranges, [int? mainIndex]);
-  external static SelectionRange range(int anchor, int head);
   external static EditorSelection single(int anchor, [int? head]);
 
   external int get mainIndex;
@@ -116,7 +114,6 @@ extension type Line(JSObject _) implements JSObject {
   external int get from;
   external int get to;
   external int get length;
-  external JSString get text;
 }
 
 /// Describes a transaction when calling `EditorState.update`.
@@ -127,7 +124,6 @@ extension type TransactionSpec._(JSObject _) implements JSObject {
     JSAny? changes, // ChangeSpec or JSArray<ChangeSpec>
     EditorSelection? selection,
     JSAny? effects, // JSAny or JSArray<JSAny>
-    JSAny? scrollIntoView,
   });
 }
 
@@ -192,9 +188,6 @@ extension type EditorView._(JSObject _) implements JSObject {
 /// A point with x and y coordinates used by [EditorView.posAtCoords].
 extension type EditorCoords._(JSObject _) implements JSObject {
   external factory EditorCoords({double x, double y});
-
-  external double get x;
-  external double get y;
 }
 
 /// The type of object given to the [EditorView] constructor.
@@ -222,26 +215,9 @@ extension type KeyBinding._(JSObject _) implements JSObject {
   });
 }
 
-/// Object type used to represent a panel that is shown above or below
-/// the editor.
-///
-/// See: https://codemirror.net/docs/ref/#view.Panel
-@anonymous
-extension type Panel._(JSObject _) implements JSObject {
-  external factory Panel({
-    web.HTMLElement dom,
-    JSFunction? mount,
-    JSFunction? update,
-    JSFunction? destroy,
-    bool? top,
-  });
-}
-
-/// A rectangle with left, right, top, and bottom properties,
-/// as returned by [EditorView.coordsAtPos].
+/// The rectangle returned by [EditorView.coordsAtPos].
 extension type Rect(JSObject _) implements JSObject {
   external double get left;
-  external double get right;
   external double get top;
   external double get bottom;
 }
@@ -249,14 +225,6 @@ extension type Rect(JSObject _) implements JSObject {
 /// Options for [EditorView.scrollIntoView].
 extension type ScrollIntoViewOptions._(JSObject _) implements JSObject {
   external factory ScrollIntoViewOptions({JSString? y});
-}
-
-/// A facet that can be used to register a panel to be shown
-/// above or below the editor.
-///
-/// See: https://codemirror.net/docs/ref/#view.showPanel
-extension type ShowPanel._(JSObject _) implements JSObject {
-  external JSAny of(JSFunction createPanel);
 }
 
 /// A facet that can be used to register a function to be called
