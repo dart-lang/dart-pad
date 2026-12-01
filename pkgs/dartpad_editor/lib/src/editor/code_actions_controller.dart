@@ -98,15 +98,13 @@ class CodeActionsController {
   /// Unlike [triggerQuickFixes], this does not filter by kind and is intended
   /// for the Cmd/Ctrl+. shortcut.
   Future<void> triggerCodeActions() => _triggerActions(
-    loader: (plugin, rangeFrom, rangeTo) =>
-        _loadActions(plugin, rangeFrom, rangeTo, cache: _allActionsCache),
+    loader: (plugin, rangeFrom, rangeTo) => _loadActions(plugin, rangeFrom, rangeTo, cache: _allActionsCache),
   );
 
   Future<void> _triggerActions({
     int? from,
     int? to,
-    required Future<List<cm.LSPCodeAction>> Function(cm.LSPPlugin, int, int)
-    loader,
+    required Future<List<cm.LSPCodeAction>> Function(cm.LSPPlugin, int, int) loader,
   }) async {
     if (_disposed) {
       return;
@@ -174,9 +172,7 @@ class CodeActionsController {
     final loadSerial = ++_loadSerial;
     final overlappingDiagnostics = <Object?>[];
     for (final diagnostic
-        in getDiagnostics()
-            .where((entry) => entry.fileName == file)
-            .map((entry) => entry.diagnostic)) {
+        in getDiagnostics().where((entry) => entry.fileName == file).map((entry) => entry.diagnostic)) {
       final rawRange = diagnostic.raw?['range'] as Map?;
       final start = rawRange?['start'] as Map?;
       final end = rawRange?['end'] as Map?;
@@ -202,9 +198,7 @@ class CodeActionsController {
       'range': {'start': plugin.toPosition(from), 'end': plugin.toPosition(to)},
       'context': context,
     };
-    final result = await plugin.client
-        .request('textDocument/codeAction'.toJS, params.jsify() as JSObject)
-        .toDart;
+    final result = await plugin.client.request('textDocument/codeAction'.toJS, params.jsify() as JSObject).toDart;
     if (_disposed || document != codeEditor.view.state.doc) {
       return [];
     }
