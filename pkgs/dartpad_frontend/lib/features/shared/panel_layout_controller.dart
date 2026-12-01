@@ -49,8 +49,6 @@ final class PanelLayoutController {
   BottomPanelState get bottom => _bottom.value;
   PanelPresentationState get appBar => _appBar.value;
   PanelPresentationState get statusBar => _statusBar.value;
-  bool get showEditorTabs => _editorNavigation.value == PanelPresentationState.expanded;
-  bool get showBreadcrumbs => _editorNavigation.value == PanelPresentationState.expanded;
 
   /// Changes to the preview split only.
   ValueListenable<SplitState> get previewListenable => _preview;

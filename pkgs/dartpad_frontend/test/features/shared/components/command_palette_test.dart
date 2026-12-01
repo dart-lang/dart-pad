@@ -30,35 +30,24 @@ void main() {
         aliases: const ['clean'],
         onExecute: onPubClean ?? (_) {},
       ),
-      CommandPaletteAction.fromShortcut(
+      CommandPaletteAction(
+        label: ShortcutDefinition.formatDocument.label,
         shortcut: ShortcutDefinition.formatDocument,
+        category: ShortcutDefinition.formatDocument.category,
         description: 'Format the currently active document',
         aliases: const ['format', 'beautify'],
         onExecute: onFormat ?? (_) {},
       ),
-      CommandPaletteAction.fromShortcut(
+      CommandPaletteAction(
+        label: ShortcutDefinition.runOrHotReload.label,
         shortcut: ShortcutDefinition.runOrHotReload,
+        category: ShortcutDefinition.runOrHotReload.category,
         description: 'Run the application or hot reload',
         aliases: const ['run', 'reload'],
         onExecute: onRun ?? (_) {},
       ),
     ];
   }
-
-  testClient('CommandPaletteAction.fromShortcut populates properties from shortcut', (tester) {
-    final action = CommandPaletteAction.fromShortcut(
-      shortcut: ShortcutDefinition.runOrHotReload,
-      description: 'Run the app',
-      aliases: const ['run', 'reload'],
-      onExecute: (_) {},
-    );
-    expect(action.shortcut, ShortcutDefinition.runOrHotReload);
-    expect(action.label, 'Run / Hot reload');
-    expect(action.description, 'Run the app');
-    expect(action.aliases, ['run', 'reload']);
-    expect(action.category, ShortcutCategory.execution);
-    expect(action.resolvedDisplayKey, resolveDisplayKey('Mod + Enter'));
-  });
 
   testClient('CommandPaletteAction can be constructed without shortcut', (tester) {
     final action = CommandPaletteAction(

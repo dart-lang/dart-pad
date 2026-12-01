@@ -726,8 +726,7 @@ void main() {
           expect(panels.preview, const RightCollapsed(0.62));
           expect(panels.appBar, PanelPresentationState.expanded);
           expect(panels.statusBar, PanelPresentationState.expanded);
-          expect(panels.showEditorTabs, isFalse);
-          expect(panels.showBreadcrumbs, isFalse);
+          expect(panels.editorNavigationListenable.value == PanelPresentationState.expanded, isFalse);
           await _resizeWindow(width == 1200 ? 600 : 1200);
           expectConsoleSelected();
           expect(
