@@ -67,7 +67,7 @@ void main() {
   test('editor state and selection values round-trip through the bindings', () {
     final selection = EditorSelection.create(
       <SelectionRange>[
-        EditorSelection.single(1, 4).main,
+        EditorSelection.range(1, 4),
         EditorSelection.cursor(7),
       ].toJS,
       1,
@@ -87,8 +87,7 @@ void main() {
     expect(state.doc.toJsString().toDart, 'one\ntwo');
     expect(state.doc.length, 7);
     expect(state.doc.lines, 2);
-    final line = state.doc.line(2);
-    expect(state.sliceDoc(line.from, line.to).toDart, 'two');
+    expect(state.doc.line(2).text.toDart, 'two');
     // Multiple selections are disabled by default, so the state retains only
     // the selection identified by mainIndex.
     expect(state.selection.ranges.toDart, hasLength(1));
@@ -227,7 +226,7 @@ void main() {
         'mousemove',
         web.MouseEventInit(
           bubbles: true,
-          clientX: ((rect.left + rect.getProperty<JSNumber>('right'.toJS).toDartDouble) / 2).round(),
+          clientX: ((rect.left + rect.right) / 2).round(),
           clientY: ((rect.top + rect.bottom) / 2).round(),
         ),
       ),
