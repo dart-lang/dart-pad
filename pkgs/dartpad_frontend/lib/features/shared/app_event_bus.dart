@@ -14,17 +14,9 @@ final class AppEventBus {
 
   void dispatch(AppEvent event) {
     if (_disposed) {
-      if (event is AsyncEventBase<Object?>) {
-        event.completeError(StateError('AppEventBus is disposed.'));
-      }
       return;
     }
     _controller.add(event);
-  }
-
-  Future<T> dispatchAsync<T>(AsyncEventBase<T> command) {
-    dispatch(command);
-    return command.future;
   }
 
   Future<void> dispose() async {
@@ -39,37 +31,4 @@ final class AppEventBus {
 /// Base type for all events dispatched through the [AppEventBus].
 class AppEvent {
   const AppEvent();
-}
-
-/// An event that carries its own [Completer] so dispatchers can `await`
-/// the handler's result.
-abstract class AsyncEventBase<T> extends AppEvent {
-  AsyncEventBase() : _completer = Completer<T>();
-
-  final Completer<T> _completer;
-  Future<T> get future => _completer.future;
-
-  void completeError(Object error, [StackTrace? stackTrace]) {
-    if (!_completer.isCompleted) {
-      _completer.completeError(error, stackTrace);
-    }
-  }
-}
-
-/// An event that resolves with a value of type [T].
-abstract class AsyncEvent<T> extends AsyncEventBase<T> {
-  void complete(T value) {
-    if (!_completer.isCompleted) {
-      _completer.complete(value);
-    }
-  }
-}
-
-/// An event that completes without a return value.
-abstract class VoidAsyncEvent extends AsyncEventBase<void> {
-  void complete() {
-    if (!_completer.isCompleted) {
-      _completer.complete();
-    }
-  }
 }

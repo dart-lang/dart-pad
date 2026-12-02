@@ -147,6 +147,7 @@ void main() {
     expect(session.events, same(events));
     expect(session.taskStatus, same(repository.taskStatus));
 
+    final eventStreamClosed = expectLater(events.on<AppEvent>(), emitsDone);
     await session.dispose();
     await session.dispose();
 
@@ -155,10 +156,7 @@ void main() {
       () => session.taskStatus.startTask(TaskKind.startingAnalyzer),
       throwsStateError,
     );
-    await expectLater(
-      events.dispatchAsync(_TestEvent()),
-      throwsA(isA<StateError>()),
-    );
+    await eventStreamClosed;
   });
 
   test('suspension retains dirty editor buffers, cursor, tabs and editable files', () async {
@@ -407,5 +405,3 @@ void main() {
     }
   });
 }
-
-final class _TestEvent extends AsyncEvent<String> {}

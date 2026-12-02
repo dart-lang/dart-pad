@@ -1818,7 +1818,7 @@ void main() {
       final next = repositories.last;
       expect(next.sdk, availableSdks.singleWhere((sdk) => sdk.isFlutter && sdk.channel == channel));
       expect(next.dartpad, isNot(same(old.dartpad)));
-      expect(old.closeCount, 1);
+      expect(old.isClosed, isTrue);
       expect(workers.first.isClosed, isTrue);
       expect(await next.workspaceResourceApi.readFileAsText('lib/main.dart'), editedSource);
       final newShell = find.byType(EditorShell).evaluate().single.component as EditorShell;
@@ -1827,7 +1827,7 @@ void main() {
 
       tester.binding.detachRootComponent();
       await pumpEventQueue();
-      expect(next.closeCount, 1);
+      expect(next.isClosed, isTrue);
       expect(workers.last.isClosed, isTrue);
     });
   }
@@ -1898,7 +1898,7 @@ void main() {
           availableSdks.singleWhere((sdk) => sdk.isFlutter == isFlutter && sdk.channel == channel),
         );
         expect(next.dartpad, isNot(same(previous.dartpad)));
-        expect(previous.closeCount, 1);
+        expect(previous.isClosed, isTrue);
         expect(workers[previousCount - 1].isClosed, isTrue);
         expect(loadedSamples.last, sample);
         expect(web.document.querySelector('.cm-content')!.textContent, contains('print("$sample")'));
@@ -1909,7 +1909,7 @@ void main() {
 
       tester.binding.detachRootComponent();
       await pumpEventQueue();
-      expect(repositories.last.closeCount, 1);
+      expect(repositories.last.isClosed, isTrue);
       expect(workers[repositories.length - 1].isClosed, isTrue);
     });
   }
@@ -1946,6 +1946,7 @@ void main() {
       );
       await pumpEventQueue();
       final old = repositories.single;
+      expect(old.isClosed, isFalse);
       expect(workers.first.isClosed, isFalse);
       (web.document.querySelector('button[aria-label="New"]')! as web.HTMLElement).click();
       await pumpEventQueue();
@@ -1961,15 +1962,15 @@ void main() {
       final next = repositories.last;
       expect(next.sdk, old.sdk);
       expect(next.dartpad, isNot(same(old.dartpad)));
-      expect(old.closeCount, 1);
+      expect(old.isClosed, isTrue);
       expect(workers.first.isClosed, isTrue);
-      expect(next.closeCount, 0);
+      expect(next.isClosed, isFalse);
+      expect(workers.last.isClosed, isFalse);
       expect(web.document.querySelector('.cm-content')!.textContent, contains('print(2)'));
 
       tester.binding.detachRootComponent();
       await pumpEventQueue();
-      expect(old.closeCount, 1);
-      expect(next.closeCount, 1);
+      expect(next.isClosed, isTrue);
       expect(workers.last.isClosed, isTrue);
     });
   }
@@ -2013,7 +2014,7 @@ void main() {
     expect(web.window.location.search, contains('sample='));
     expect(web.document.querySelector('.editor-tab'), isNull);
     expect(web.document.querySelector('[role="alertdialog"]')?.textContent, contains('New sample failed'));
-    expect(old.closeCount, 1);
+    expect(old.isClosed, isTrue);
     expect(worker.isClosed, isTrue);
     expect(() => old.taskStatus.startTask(TaskKind.loadingCode), throwsStateError);
   });
