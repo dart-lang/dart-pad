@@ -58,13 +58,9 @@ final class WorkspaceRepository {
   DartPad? dartpad;
   bool _isClosed = false;
   Future<void>? _closeFuture;
-  int _closeCount = 0;
 
   /// Whether [close] has been initiated.
   bool get isClosed => _isClosed;
-
-  /// The number of times [close] was called.
-  int get closeCount => _closeCount;
 
   bool get hasRuntime => _workspaceFuture != null;
 
@@ -188,13 +184,6 @@ final class WorkspaceRepository {
     bool blocksPreview = false,
     bool offlineFirst = false,
   }) {
-    if (offlineFirst && commandName != 'get') {
-      throw ArgumentError.value(
-        offlineFirst,
-        'offlineFirst',
-        'Only supported when commandName is "get".',
-      );
-    }
     final normalizedPath = normalizeWorkspacePath(path);
     final pathLabel = _displayPathRelativeToProject(
       path: normalizedPath,
@@ -321,7 +310,6 @@ final class WorkspaceRepository {
 
   /// Closes this workspace and its worker once, including a worker still starting.
   Future<void> close() {
-    _closeCount++;
     return _closeFuture ??= _close();
   }
 
