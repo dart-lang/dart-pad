@@ -37,7 +37,12 @@ void main() {
     'logo.webp': 'image/webp',
   };
 
-  test('recognizes supported image formats case-insensitively', () {
+  test('recognizes exactly the supported image formats case-insensitively', () {
+    expect(
+      supportedImageExtensions,
+      supportedFormats.keys.map((path) => path.substring(path.lastIndexOf('.')).toLowerCase()).toSet(),
+    );
+
     for (final entry in supportedFormats.entries) {
       expect(isPreviewableImageFile(entry.key), isTrue, reason: entry.key);
       expect(isSupportedFile(entry.key), isTrue, reason: entry.key);
