@@ -55,6 +55,11 @@ const Map<String, String> _imageMimeTypesByExtension = {
   '.webp': 'image/webp',
 };
 
+/// Image extensions that can be rendered in an editor preview tab.
+final Set<String> supportedImageExtensions = Set.unmodifiable(
+  _imageMimeTypesByExtension.keys,
+);
+
 /// Returns the browser MIME type for a supported image file, if any.
 String? imageMimeTypeForPath(String path) {
   final lower = path.toLowerCase();
