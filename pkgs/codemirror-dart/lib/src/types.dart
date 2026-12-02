@@ -42,6 +42,7 @@ extension type Compartment._(JSObject _) implements JSObject {
 extension type EditorSelection(JSObject _) implements JSObject {
   external static SelectionRange cursor(int pos);
   external static EditorSelection create(JSArray<SelectionRange> ranges, [int? mainIndex]);
+  external static SelectionRange range(int anchor, int head);
   external static EditorSelection single(int anchor, [int? head]);
 
   external int get mainIndex;
@@ -114,6 +115,7 @@ extension type Line(JSObject _) implements JSObject {
   external int get from;
   external int get to;
   external int get length;
+  external JSString get text;
 }
 
 /// Describes a transaction when calling `EditorState.update`.
@@ -188,6 +190,9 @@ extension type EditorView._(JSObject _) implements JSObject {
 /// A point with x and y coordinates used by [EditorView.posAtCoords].
 extension type EditorCoords._(JSObject _) implements JSObject {
   external factory EditorCoords({double x, double y});
+
+  external double get x;
+  external double get y;
 }
 
 /// The type of object given to the [EditorView] constructor.
@@ -215,9 +220,11 @@ extension type KeyBinding._(JSObject _) implements JSObject {
   });
 }
 
-/// The rectangle returned by [EditorView.coordsAtPos].
+/// A rectangle with left, right, top, and bottom properties,
+/// as returned by [EditorView.coordsAtPos].
 extension type Rect(JSObject _) implements JSObject {
   external double get left;
+  external double get right;
   external double get top;
   external double get bottom;
 }

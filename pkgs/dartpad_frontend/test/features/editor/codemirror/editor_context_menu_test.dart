@@ -177,8 +177,8 @@ void main() {
           changes: cm.ChangeSpec(from: 0, to: editor.text.length, insert: 'aa bb cc'.toJS),
           selection: cm.EditorSelection.create(
             [
-              cm.EditorSelection.single(0, 2).main,
-              cm.EditorSelection.single(6, 8).main,
+              cm.EditorSelection.range(0, 2),
+              cm.EditorSelection.range(6, 8),
             ].toJS,
             1,
           ),
@@ -216,9 +216,9 @@ void main() {
           changes: cm.ChangeSpec(from: 0, to: editor.text.length, insert: 'first line\nsecond line\nthird line'.toJS),
           selection: cm.EditorSelection.create(
             [
-              cm.EditorSelection.single(0, 5).main, // 'first'
-              cm.EditorSelection.single(11, 17).main, // 'second'
-              cm.EditorSelection.single(23, 28).main, // 'third'
+              cm.EditorSelection.range(0, 5), // 'first'
+              cm.EditorSelection.range(11, 17), // 'second'
+              cm.EditorSelection.range(23, 28), // 'third'
             ].toJS,
           ),
         ),
@@ -279,8 +279,8 @@ void main() {
           changes: cm.ChangeSpec(from: 0, to: editor.text.length, insert: 'aaa bbb ccc'.toJS),
           selection: cm.EditorSelection.create(
             [
-              cm.EditorSelection.single(0, 3).main, // 'aaa'
-              cm.EditorSelection.single(8, 11).main, // 'ccc'
+              cm.EditorSelection.range(0, 3), // 'aaa'
+              cm.EditorSelection.range(8, 11), // 'ccc'
             ].toJS,
           ),
         ),
