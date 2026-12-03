@@ -7,8 +7,13 @@ library;
 
 import 'dart:async';
 
+import 'package:dartpad_frontend/app_styles.dart';
+import 'package:dartpad_frontend/features/editor/components/editor_floating_action.dart';
+import 'package:dartpad_frontend/features/editor/components/editor_tab_bar.dart';
 import 'package:dartpad_frontend/features/editor/components/main_editor_actions.dart';
+import 'package:dartpad_frontend/features/shared/components/button.dart';
 import 'package:dartpad_frontend/features/shared/run_availability.dart';
+import 'package:jaspr/dom.dart' hide path;
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:web/web.dart' as web;
@@ -311,5 +316,51 @@ void main() {
 
     completer.complete();
     await pumpEventQueue();
+  });
+
+  testClient('styles floating action button with DartPad logo dark blue background and white text', (tester) {
+    final previousTheme = web.document.documentElement!.getAttribute('data-theme');
+    addTearDown(() {
+      if (previousTheme == null) {
+        web.document.documentElement!.removeAttribute('data-theme');
+      } else {
+        web.document.documentElement!.setAttribute('data-theme', previousTheme);
+      }
+    });
+
+    tester.pumpComponent(
+      div([
+        Style(
+          styles: [
+            ...appStyles,
+            ...Button.styles,
+            ...EditorFloatingAction.styles,
+            ...EditorTabBar.styles,
+          ],
+        ),
+        const div(classes: 'editor-tab-bar', [
+          div(classes: 'editor-tab active', []),
+        ]),
+        createActions(
+          activeFile: 'lib/main.dart',
+          getContent: () => 'void main() {}',
+          onRun: (_) async {},
+        ),
+      ]),
+    );
+
+    final button = web.document.querySelector('.editor-floating-action .dp-button')! as web.HTMLButtonElement;
+    final activeTab = web.document.querySelector('.editor-tab.active')! as web.HTMLElement;
+
+    web.document.documentElement!.setAttribute('data-theme', 'dark');
+    final darkTabTextColor = web.window.getComputedStyle(activeTab).color;
+    expect(darkTabTextColor, 'rgb(255, 255, 255)');
+
+    for (final theme in ['dark', 'light']) {
+      web.document.documentElement!.setAttribute('data-theme', theme);
+      final style = web.window.getComputedStyle(button);
+      expect(style.backgroundColor, 'rgb(1, 87, 155)');
+      expect(style.color, darkTabTextColor);
+    }
   });
 }

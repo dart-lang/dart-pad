@@ -11,6 +11,8 @@ final colorSurface = const ColorToken('surface', Color('#F5F5F7'), dark: Color('
 final colorOnSurface = const ColorToken('on-surface', Color('#000000'), dark: Color('#FFFFFF'));
 final colorContainer = const ColorToken('container', Color('#FFFFFF'), dark: Color('#0C141D'));
 final colorOnContainer = const ColorToken('on-container', Color('#000000'), dark: Color('#FFFFFF'));
+final colorEditorBackground = const ColorToken('editor-background', Color('#FFFFFF'), dark: Color('#0E161F'));
+final colorEditorLineNumber = const ColorToken('editor-line-number', Color('#D0D0D2'), dark: Color('#909090'));
 
 /// The color mixed into [colorSurface] to produce [colorBorder].
 ///
@@ -22,6 +24,14 @@ final colorBorder = colorSurface.highlight(colorBorderTint, 0.10);
 /// The background of a button while the pointer is over it.
 final colorButtonHover = colorSurface.highlight(colorOnSurface, 0.1);
 const colorBackdrop = Color.rgba(0, 0, 0, 0.55);
+const colorDartDarkBlue = Color('#01579B');
+const colorDartLightBlue = Color('#40C4FF');
+
+/// Shared outer height for the Explorer, Editor tab bar, and Preview pane headers.
+const paneHeaderHeight = Unit.pixels(38);
+
+/// Shared top corner radius for editor and bottom-panel tabs.
+final tabTopBorderRadius = BorderRadius.only(topLeft: .circular(6.px), topRight: .circular(6.px));
 
 extension ColorHighlight on Color {
   Color highlight(Color overlay, double amount) {
@@ -31,13 +41,13 @@ extension ColorHighlight on Color {
 
 final colorTabActive = ColorToken(
   'tab-active',
-  const Color('#FFFFFF'),
-  dark: colorSurface.highlight(colorOnSurface, 0.1),
+  colorEditorBackground,
+  dark: colorEditorBackground,
 );
 final colorTabInactive = ColorToken(
   'tab-inactive',
-  colorContainer.highlight(colorOnContainer, 0.1),
-  dark: colorContainer,
+  colorSurface,
+  dark: colorSurface,
 );
 
 final colorError = const ColorToken('error', Color('#F44336'));
@@ -118,6 +128,8 @@ List<StyleRule> get appStyles => [
     colorOnSurface,
     colorContainer,
     colorOnContainer,
+    colorEditorBackground,
+    colorEditorLineNumber,
     colorBorderTint,
     colorTabActive,
     colorTabInactive,

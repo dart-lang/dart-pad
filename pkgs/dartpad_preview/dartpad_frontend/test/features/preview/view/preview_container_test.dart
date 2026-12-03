@@ -624,15 +624,15 @@ void main() {
       );
     }
 
-    // Toolbar is always 40px tall (including its bottom border), with the 28px button groups (24px buttons plus a
-    // 2px outline) centered vertically in the 38px above the 2px border.
+    // Toolbar matches `paneHeaderHeight` (38px, including its bottom border), with the 28px button groups (24px
+    // buttons plus a 2px outline) centered vertically in the 36px above the 2px border.
     final toolbarRect = toolbar.getBoundingClientRect();
-    expect(toolbarRect.height, 40);
+    expect(toolbarRect.height, 38);
     for (var i = 0; i < buttonGroups.length; i++) {
       final groupRect = (buttonGroups.item(i)! as web.HTMLElement).getBoundingClientRect();
       expect(groupRect.height, 28);
-      expect(groupRect.top - toolbarRect.top, 5);
-      expect(toolbarRect.bottom - 2 - groupRect.bottom, 5);
+      expect(groupRect.top - toolbarRect.top, 4);
+      expect(toolbarRect.bottom - 2 - groupRect.bottom, 4);
     }
 
     // Device mode and rotate icons are sized down optically relative to runtime icons.
