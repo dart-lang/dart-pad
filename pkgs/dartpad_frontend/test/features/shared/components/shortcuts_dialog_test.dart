@@ -141,14 +141,15 @@ void main() {
     final foldCodeSeparator = foldCodeRow.querySelectorAll('.shortcuts-dialog-separator');
     expect(foldCodeSeparator.length, expectedFoldKeys.length - 1);
 
-    // Single combo command (Open command palette)
+    // Command palette shortcuts are displayed as alternatives.
     final commandPaletteRow = findRow('Open command palette');
     expect(commandPaletteRow, isNotNull);
     final commandPaletteKeys = commandPaletteRow!.querySelectorAll('.shortcuts-dialog-key');
-    expect(commandPaletteKeys.length, 1);
+    expect(commandPaletteKeys.length, 2);
     expect(commandPaletteKeys.item(0)?.textContent, resolveDisplayKey('Mod + K'));
+    expect(commandPaletteKeys.item(1)?.textContent, resolveDisplayKey('Mod + Shift + P'));
     final commandPaletteSeparator = commandPaletteRow.querySelectorAll('.shortcuts-dialog-separator');
-    expect(commandPaletteSeparator.length, 0);
+    expect(commandPaletteSeparator.length, 1);
   });
 
   group('ShortcutDefinition', () {
