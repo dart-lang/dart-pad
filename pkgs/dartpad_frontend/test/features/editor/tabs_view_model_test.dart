@@ -281,7 +281,7 @@ void main() {
     expect(projectTabs.openTabs.map((tab) => tab.path), [entrypoint, readme]);
   });
 
-  testClient('a missing Markdown project link leaves the Markdown tab active and reports the error', (tester) async {
+  testClient('a missing Markdown project link leaves the Markdown tab active without an error', (tester) async {
     const readme = 'docs/README.md';
     workspace.files[readme] = '[Missing](../missing.md)';
     await tabs!.openWorkspaceFile(readme);
@@ -294,7 +294,7 @@ void main() {
     await pumpEventQueue();
     expect(tabs!.activeFile, readme);
     expect(tabs!.openTabs.map((tab) => tab.path), ['lib/main.dart', readme]);
-    expect(tabs!.errorMessage, 'Could not open missing.md.');
+    expect(tabs!.errorMessage, isNull);
   });
 
   testClient('Markdown preview opens HTTP and HTTPS links in new browser tabs', (tester) async {

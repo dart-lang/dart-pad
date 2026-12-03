@@ -122,13 +122,24 @@ final class CodeMirrorTabAdapter extends EditorTabAdapter<Component> {
       return true;
     }
     if (path.isNotEmpty && isWithinWorkspaceFolder(path, projectRoot)) {
-      unawaited(
-        _tabs?.openWorkspaceFile(path).catchError((Object _) {
-          // TabsViewModel already reports file-open failures to the user.
-        }),
-      );
+      unawaited(_openWorkspaceLink(path));
     }
     return true;
+  }
+
+  Future<void> _openWorkspaceLink(String path) async {
+    final tabs = _tabs;
+    if (tabs == null) {
+      return;
+    }
+    try {
+      // Skip missing link targets without reporting a file-open error.
+      if (await tabs.workspaceResourceApi.fileExist(path)) {
+        await tabs.openWorkspaceFile(path);
+      }
+    } catch (_) {
+      // TabsViewModel already reports failures from opening a file.
+    }
   }
 
   void attachLanguageServerClient(LanguageServerClient? languageServerClient) {
