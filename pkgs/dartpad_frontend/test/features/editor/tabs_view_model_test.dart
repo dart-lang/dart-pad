@@ -21,6 +21,7 @@ import 'package:dartpad_frontend/features/editor/components/editor_shell.dart';
 import 'package:dartpad_frontend/features/editor/components/editor_stack.dart';
 import 'package:dartpad_frontend/features/editor/components/editor_tab_bar.dart';
 import 'package:dartpad_frontend/features/editor/components/markdown_view_switch.dart';
+import 'package:dartpad_frontend/features/editor/editor_link_handler.dart';
 import 'package:dartpad_frontend/features/editor/view_models/tabs_view_model.dart';
 import 'package:dartpad_frontend/features/shared/components/split_panel.dart';
 import 'package:dartpad_frontend/features/shared/panel_layout_controller.dart';
@@ -115,7 +116,13 @@ void main() {
       workspaceResourceApi: workspace,
       adapters: [
         CodeMirrorTabAdapter(
-          projectRoot: '',
+          onOpenLink: (sourcePath, href, preventDefault) => openEditorLink(
+            sourcePath,
+            href,
+            projectRoot: '',
+            tabs: tabs!,
+            preventDefault: preventDefault,
+          ),
           readSystemFile: (uri) async {
             await systemReadGate?.future;
             return systemFiles[uri]!;
@@ -260,9 +267,20 @@ void main() {
   testClient('a root-relative Markdown link activates an existing workspace tab', (tester) async {
     const readme = 'example/docs/README.md';
     const entrypoint = 'example/lib/main.dart';
-    final projectTabs = TabsViewModel(
+    late final TabsViewModel projectTabs;
+    projectTabs = TabsViewModel(
       workspaceResourceApi: workspace,
-      adapters: [CodeMirrorTabAdapter(projectRoot: 'example')],
+      adapters: [
+        CodeMirrorTabAdapter(
+          onOpenLink: (sourcePath, href, preventDefault) => openEditorLink(
+            sourcePath,
+            href,
+            projectRoot: 'example',
+            tabs: projectTabs,
+            preventDefault: preventDefault,
+          ),
+        ),
+      ],
     );
     addTearDown(projectTabs.dispose);
     workspace.files[readme] = '[Entrypoint](/lib/main.dart)';
@@ -297,15 +315,16 @@ void main() {
     expect(tabs!.errorMessage, isNull);
   });
 
-  testClient('Markdown preview opens HTTP and HTTPS links in new browser tabs', (tester) async {
+  testClient('Markdown preview cancels clicks before opening HTTP and HTTPS links in new browser tabs', (tester) async {
     const urls = ['http://example.com/', 'https://example.com/'];
     final open = 'open'.toJS;
     final originalOpen = web.window.getProperty<JSFunction>(open);
-    final opened = <(String, String, String)>[];
+    late web.Event click;
+    final opened = <(String, String, String, bool)>[];
     web.window.setProperty(
       open,
       ((JSString url, JSString target, JSString features) {
-        opened.add((url.toDart, target.toDart, features.toDart));
+        opened.add((url.toDart, target.toDart, features.toDart, click.defaultPrevented));
       }).toJS,
     );
     addTearDown(() => web.window.setProperty(open, originalOpen));
@@ -317,16 +336,33 @@ void main() {
 
     for (final url in urls) {
       // A generic event exercises the handler without triggering native navigation.
-      final click = web.Event('click', web.EventInit(bubbles: true, cancelable: true));
+      click = web.Event('click', web.EventInit(bubbles: true, cancelable: true));
       web.document.querySelector('.markdown-preview a[href="$url"]')!.dispatchEvent(click);
-      expect(click.defaultPrevented, isTrue);
     }
-    expect([for (final (url, target, _) in opened) (url, target)], [for (final url in urls) (url, '_blank')]);
-    for (final (_, _, features) in opened) {
+    expect([for (final (url, target, _, _) in opened) (url, target)], [for (final url in urls) (url, '_blank')]);
+    for (final (_, _, features, defaultPrevented) in opened) {
+      expect(defaultPrevented, isTrue);
       expect(features.split(',').map((feature) => feature.trim()).toSet(), {'noopener', 'noreferrer'});
     }
     await pumpEventQueue();
     expect(tabs!.activeFile, 'README.md');
+    expect(tabs!.errorMessage, isNull);
+  });
+
+  testClient('Markdown preview lets the browser handle mailto links', (tester) async {
+    const readme = 'README.md';
+    const url = 'mailto:hello@example.com';
+    workspace.files[readme] = '[Email]($url)';
+    await tabs!.openWorkspaceFile(readme);
+    mountEditors(tester);
+    await pumpEventQueue();
+
+    // A generic event exercises the handler without launching a mail app.
+    final click = web.Event('click', web.EventInit(bubbles: true, cancelable: true));
+    web.document.querySelector('.markdown-preview a[href="$url"]')!.dispatchEvent(click);
+    expect(click.defaultPrevented, isFalse);
+    await pumpEventQueue();
+    expect(tabs!.activeFile, readme);
     expect(tabs!.errorMessage, isNull);
   });
 

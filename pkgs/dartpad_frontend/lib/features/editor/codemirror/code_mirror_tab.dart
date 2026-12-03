@@ -121,7 +121,7 @@ final class WorkspaceCodeMirrorTab extends CodeMirrorTab with _WorkspaceMarkdown
     required String path,
     required String content,
     required this.onSaveAll,
-    required bool Function(String sourcePath, String href) onOpenMarkdownLink,
+    required void Function(String sourcePath, String href, void Function() preventDefault) onOpenLink,
     required this.workspaceResourceApi,
     void Function()? onRun,
     this.contextMenu,
@@ -129,7 +129,7 @@ final class WorkspaceCodeMirrorTab extends CodeMirrorTab with _WorkspaceMarkdown
     this.events,
     LanguageServerClient? languageServerClient,
   }) : _savedContent = content,
-       _openMarkdownLink = onOpenMarkdownLink,
+       _openLink = onOpenLink,
        super._(path, EditorTabOrigin.workspace) {
     editor = CodeMirrorEditor(
       container,
@@ -170,7 +170,7 @@ final class WorkspaceCodeMirrorTab extends CodeMirrorTab with _WorkspaceMarkdown
   final void Function() onSaveAll;
 
   @override
-  final bool Function(String sourcePath, String href) _openMarkdownLink;
+  final void Function(String sourcePath, String href, void Function() preventDefault) _openLink;
 
   /// Provides access to the editable project files.
   final WorkspaceResourceApi workspaceResourceApi;
@@ -391,7 +391,7 @@ mixin _WorkspaceMarkdownPreview on CodeMirrorTab {
   String? _renderedContent;
   late PresentationMode _preferredMode;
 
-  bool Function(String sourcePath, String href) get _openMarkdownLink;
+  void Function(String sourcePath, String href, void Function() preventDefault) get _openLink;
 
   PresentationMode get presentationMode;
 
@@ -432,8 +432,8 @@ mixin _WorkspaceMarkdownPreview on CodeMirrorTab {
     }
     // Delegate clicks so links in freshly rendered HTML use the current tab path.
     final href = (target as web.Element).closest('a[href]')?.getAttribute('href');
-    if (href != null && _openMarkdownLink(path, href)) {
-      event.preventDefault();
+    if (href != null) {
+      _openLink(path, href, () => event.preventDefault());
     }
   }
 

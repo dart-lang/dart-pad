@@ -18,7 +18,7 @@ import 'code_mirror_tab.dart';
 final class CodeMirrorTabAdapter extends EditorTabAdapter<Component> {
   /// Creates an adapter for files using the codemirror editor.
   CodeMirrorTabAdapter({
-    required this.projectRoot,
+    required this.onOpenLink,
     this.contextMenu,
     this.analyzerEnabled = true,
     this.events,
@@ -26,7 +26,7 @@ final class CodeMirrorTabAdapter extends EditorTabAdapter<Component> {
     this.readSystemFile,
   });
 
-  final String projectRoot;
+  final void Function(String sourcePath, String href, void Function() preventDefault) onOpenLink;
   final ContextMenuController? contextMenu;
   final bool analyzerEnabled;
   final AppEventBus? events;
@@ -70,7 +70,7 @@ final class CodeMirrorTabAdapter extends EditorTabAdapter<Component> {
       path: path,
       content: content,
       onSaveAll: _saveAll,
-      onOpenMarkdownLink: _openMarkdownLink,
+      onOpenLink: onOpenLink,
       onRun: onRun,
       workspaceResourceApi: tabs.workspaceResourceApi,
       languageServerClient: _languageServerClient,
@@ -98,47 +98,6 @@ final class CodeMirrorTabAdapter extends EditorTabAdapter<Component> {
     final tabs = _tabs;
     if (tabs != null) {
       unawaited(tabs.saveAllTabs().catchError((_) {}));
-    }
-  }
-
-  // Returns whether the preview should prevent the browser's default navigation.
-  bool _openMarkdownLink(String sourcePath, String href) {
-    final uri = Uri.tryParse(href.trim());
-    if (uri != null && uri.host.isNotEmpty && (uri.isScheme('http') || uri.isScheme('https'))) {
-      web.window.open(uri.toString(), '_blank', 'noopener,noreferrer');
-      return true;
-    }
-    if (uri == null || uri.hasScheme || uri.hasAuthority || uri.path.isEmpty) {
-      return false;
-    }
-
-    final String path;
-    try {
-      final decodedPath = Uri.decodeComponent(uri.path);
-      path = decodedPath.startsWith('/')
-          ? joinWorkspacePath(projectRoot, decodedPath.substring(1))
-          : joinWorkspacePath(parentWorkspacePath(sourcePath), decodedPath);
-    } on FormatException {
-      return true;
-    }
-    if (path.isNotEmpty && isWithinWorkspaceFolder(path, projectRoot)) {
-      unawaited(_openWorkspaceLink(path));
-    }
-    return true;
-  }
-
-  Future<void> _openWorkspaceLink(String path) async {
-    final tabs = _tabs;
-    if (tabs == null) {
-      return;
-    }
-    try {
-      // Skip missing link targets without reporting a file-open error.
-      if (await tabs.workspaceResourceApi.fileExist(path)) {
-        await tabs.openWorkspaceFile(path);
-      }
-    } catch (_) {
-      // TabsViewModel already reports failures from opening a file.
     }
   }
 
