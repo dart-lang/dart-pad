@@ -1,0 +1,34 @@
+{
+  "name": "codemirror-lang-dart",
+  "version": "0.0.1",
+  "description": "Dart language support for CodeMirror 6 using the Dart analyzer.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "node tool/run_tests.js"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^25.6.0",
+    "mocha": "^11.7.5",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.4.4"
+  },
+  "dependencies": {
+    "@codemirror/language": "^6.10.1",
+    "@codemirror/state": "^6.4.1",
+    "@lezer/common": "^1.2.1",
+    "@lezer/highlight": "^1.2.0"
+  },
+  "overrides": {
+    "serialize-javascript": "^7.0.5"
+  }
+}

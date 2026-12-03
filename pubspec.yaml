@@ -1,4 +1,4 @@
-# Copyright (c) 2025, the Dart project authors.  Please see the AUTHORS file
+# Copyright (c) 2026, the Dart project authors.  Please see the AUTHORS file
 # for details. All rights reserved. Use of this source code is governed by a
 # BSD-style license that can be found in the LICENSE file.
 
@@ -6,10 +6,38 @@ name: dartpad_workspace
 publish_to: none
 
 workspace:
-  - pkgs/dart_services
-  - pkgs/dartpad_shared
-  - pkgs/dartpad_ui
-  - pkgs/samples
+  - pkgs/codemirror-lang-dart
+  - pkgs/codemirror-dart
+  - pkgs/dartpad_editor
+  - pkgs/dartpad_frontend
+  - pkgs/examples
 
 environment:
-  sdk: ^3.13.0
+  sdk: ^3.12.0-0
+
+dev_dependencies:
+  dart_flutter_team_lints: ^3.5.2
+
+dependency_overrides:
+  # TODO: Remove once https://github.com/dart-lang/webdev/issues/2854 is resolved.
+  frontend_server_client:
+    git:
+      url: https://github.com/schultek/webdev.git
+      path: frontend_server_client
+      ref: frontend-server-client-libraries
+  # TODO: Remove once Jaspr v0.24.0 is released.
+  jaspr:
+    git:
+      url: https://github.com/schultek/jaspr
+      path: packages/jaspr
+      ref: 296b4001a28d23981cdc5242d1815f9e7b3f4a86
+  jaspr_builder:
+    git:
+      url: https://github.com/schultek/jaspr
+      path: packages/jaspr_builder
+      ref: 296b4001a28d23981cdc5242d1815f9e7b3f4a86
+  jaspr_cli:
+    git:
+      url: https://github.com/schultek/jaspr
+      path: packages/jaspr_cli
+      ref: 296b4001a28d23981cdc5242d1815f9e7b3f4a86

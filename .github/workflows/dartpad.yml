@@ -1,0 +1,188 @@
+# Copyright (c) 2026, the Dart project authors.  Please see the AUTHORS file
+# for details. All rights reserved. Use of this source code is governed by a
+# BSD-style license that can be found in the LICENSE file.
+
+name: dartpad
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/dartpad.yml'
+      - 'pkgs/**'
+      - 'pubspec.yaml'
+      - 'analysis_options.yaml'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/dartpad.yml'
+      - 'pkgs/**'
+      - 'pubspec.yaml'
+      - 'analysis_options.yaml'
+  schedule:
+    - cron: '0 0 * * 0'
+
+jobs:
+  codemirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      # Pinned to 3.13 until jaspr_builder/analyzer support Dart 3.14.
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b
+        with:
+          sdk: '3.13'
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '20'
+
+      - name: Install Dart workspace dependencies
+        run: dart pub get
+
+      - name: Test and build codemirror-lang-dart
+        working-directory: pkgs/codemirror-lang-dart
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Install codemirror-dart Node dependencies
+        working-directory: pkgs/codemirror-dart
+        run: npm ci
+
+      - name: Check codemirror-dart Dart sources
+        working-directory: pkgs/codemirror-dart
+        run: |
+          dart format --output=none --set-exit-if-changed lib test
+          dart analyze --fatal-infos
+          dart test --platform chrome
+
+      - name: Check codemirror-dart TypeScript and tests
+        working-directory: pkgs/codemirror-dart
+        run: |
+          npm run format:check
+          npm run typecheck
+          npm test
+
+      - name: Verify codemirror-dart generated assets
+        working-directory: pkgs/codemirror-dart
+        run: |
+          npm run build
+          git diff --exit-code -- lib/assets
+
+  editor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      # Pinned to 3.13 until jaspr_builder/analyzer support Dart 3.14.
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b
+        with:
+          sdk: '3.13'
+
+      - name: Install dependencies
+        run: dart pub get
+
+      - name: Check Dart sources
+        working-directory: pkgs/dartpad_editor
+        run: |
+          dart format --output=none --set-exit-if-changed lib test
+          dart analyze --fatal-infos
+
+      - name: Run tests
+        working-directory: pkgs/dartpad_editor
+        run: dart test
+
+  frontend:
+    runs-on: ubuntu-latest
+    # Isolate the compilers in separate browsers while keeping suites serial
+    # within each job, as required by dart_test.yaml.
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [dart2js, dart2wasm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      # Pinned to 3.13 until jaspr_builder/analyzer support Dart 3.14.
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b
+        with:
+          sdk: '3.13'
+
+      - name: Install dependencies
+        run: dart pub get
+
+      - name: Generate example assets
+        working-directory: pkgs/examples
+        run: dart run build_examples.dart
+
+      - name: Verify generated example definition is checked in
+        run: |
+          git ls-files --error-unmatch pkgs/dartpad_frontend/lib/features/startup/examples.g.dart
+          git diff --exit-code HEAD -- pkgs/dartpad_frontend/lib/features/startup/examples.g.dart
+
+      - name: Set up SDK assets and generate sdks.g.dart
+        working-directory: pkgs/dartpad_frontend
+        run: dart run tool/setup_sdk_assets.dart
+
+      - name: Verify generated SDK manifest exists
+        working-directory: pkgs/dartpad_frontend
+        run: test -f lib/sdks.g.dart
+
+      # Channel revisions move independently of this repository, so the generated
+      # manifest can differ from the checked-in version snapshot.
+      - name: Verify SDK asset entrypoints
+        working-directory: pkgs/dartpad_frontend
+        run: |
+          # Collect SDK bundle paths from the generated manifest.
+          sdkPaths=()
+          while IFS= read -r sdkPath; do
+            sdkPaths+=("$sdkPath")
+          done < <(sed -n "s/^[[:space:]]*path: '\([^']*\)',/\1/p" lib/sdks.g.dart)
+
+          # Ensure a path was read for every SDK in the manifest.
+          sdkCount=$(grep -c '^[[:space:]]*SdkInfo(' lib/sdks.g.dart || true)
+          if (( sdkCount == 0 || ${#sdkPaths[@]} != sdkCount )); then
+            echo "::error::Could not read all SDK paths from lib/sdks.g.dart"
+            exit 1
+          fi
+
+          # Check that each bundle's entrypoints exist and are non-empty.
+          assetCheckFailed=0
+          for sdkPath in "${sdkPaths[@]}"; do
+            for entrypoint in worker.js sandbox.js; do
+              asset="web/${sdkPath%/}/$entrypoint"
+              if [[ ! -f "$asset" || ! -s "$asset" ]]; then
+                echo "::error::Missing or empty SDK entrypoint: $asset"
+                assetCheckFailed=1
+              fi
+            done
+          done
+          exit "$assetCheckFailed"
+
+      - name: Check Dart sources
+        working-directory: pkgs/dartpad_frontend
+        run: |
+          dart format --output=none --set-exit-if-changed lib test
+          dart analyze --fatal-infos
+
+      - name: Run tests
+        working-directory: pkgs/dartpad_frontend
+        run: dart test --compiler=${{ matrix.compiler }}
+
+      # Verify the production Jaspr build (dual dart2wasm + dart2js fallback) in
+      # PR presubmit; the browser tests cover both compilers but do not exercise
+      # the production build_web_compilers pipeline prior to Cloud Build.
+      # Run this dual-compiler build only once across the test matrix.
+      - name: Build frontend (wasm)
+        if: matrix.compiler == 'dart2wasm'
+        working-directory: pkgs/dartpad_frontend
+        run: dart run jaspr_cli:jaspr build --experimental-wasm -v
