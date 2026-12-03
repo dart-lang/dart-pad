@@ -495,7 +495,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
         ),
         css('&:focus-visible').styles(
           outline: Outline(
-            color: const Color('#01579B'),
+            color: colorDartDarkBlue,
             style: .solid,
             width: OutlineWidth(1.px),
             offset: (-1).px,
@@ -546,7 +546,6 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
         color: colorOnSurface,
         raw: const {'vertical-align': 'middle'},
       ),
-      css('.file-tree-icon.file-icon-dart').styles(color: colorPrimary),
       css('.file-tree-icon.file-icon-yaml').styles(color: const Color('#c586c0')),
       css('.file-tree-name').styles(
         minWidth: .zero,

@@ -47,6 +47,8 @@ class Button extends StatelessComponent {
     );
   }
 
+  static const _buttonForeground = Color('#FFFFFF');
+
   @css
   static List<StyleRule> get styles => [
     css('.dp-button', [
@@ -59,15 +61,15 @@ class Button extends StatelessComponent {
         cursor: .pointer,
         justifyContent: .center,
         alignItems: .center,
-        color: colorOnPrimary,
+        color: _buttonForeground,
         fontSize: 12.px,
         fontWeight: FontWeight.w500,
         whiteSpace: .noWrap,
-        backgroundColor: colorPrimary,
+        backgroundColor: colorDartDarkBlue,
       ),
       css('&:not(:disabled):hover').styles(
-        color: colorOnPrimary,
-        backgroundColor: colorPrimary.highlight(colorOnPrimary, 0.1),
+        color: _buttonForeground,
+        backgroundColor: colorDartDarkBlue.highlight(_buttonForeground, 0.1),
       ),
       css('&:disabled').styles(
         opacity: 0.45,

@@ -263,16 +263,22 @@ class _FileTreeFileItemState extends State<FileTreeFileItem> {
     );
   }
 
+  static const _dartFileIcon = img(
+    src: 'images/dart-192.svg',
+    alt: '',
+    classes: 'file-tree-icon file-icon-dart',
+    attributes: {'aria-hidden': 'true', 'draggable': 'false', 'width': '12', 'height': '12'},
+  );
+
   Component _fileIcon(String fileName) {
     final lowerName = fileName.toLowerCase();
-    final colorClass = switch (lowerName) {
-      final path when path.endsWith('.dart') => 'file-icon-dart',
-      final path when path.endsWith('.yaml') || path.endsWith('.yml') => 'file-icon-yaml',
-      _ => 'file-icon',
-    };
+    if (lowerName.endsWith('.dart')) {
+      return _dartFileIcon;
+    }
+    final isYaml = lowerName.endsWith('.yaml') || lowerName.endsWith('.yml');
     return FileIcon.forFile(
       fileName,
-      classes: 'file-tree-icon $colorClass',
+      classes: isYaml ? 'file-tree-icon file-icon-yaml' : 'file-tree-icon file-icon',
       attributes: const {'aria-hidden': 'true', 'width': '12', 'height': '12'},
     );
   }

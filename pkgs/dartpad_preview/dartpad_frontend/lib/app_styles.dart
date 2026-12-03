@@ -16,6 +16,8 @@ final colorEditorLineNumber = const ColorToken('editor-line-number', Color('#D0D
 
 final colorBorder = colorSurface.highlight(colorOnSurface, 0.05);
 const colorBackdrop = Color.rgba(0, 0, 0, 0.55);
+const colorDartDarkBlue = Color('#01579B');
+const colorDartLightBlue = Color('#40C4FF');
 
 /// Shared outer height for the Explorer, Editor tab bar, and Preview pane headers.
 const paneHeaderHeight = Unit.pixels(38);
