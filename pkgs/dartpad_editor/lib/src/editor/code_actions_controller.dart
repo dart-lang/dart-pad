@@ -181,7 +181,7 @@ class CodeActionsController {
       }
       final startOffset = plugin.fromPosition(start.jsify() as JSObject);
       final endOffset = plugin.fromPosition(end.jsify() as JSObject);
-      if (startOffset <= to && endOffset >= from) {
+      if (startOffset <= to && endOffset >= from && diagnostic.raw != null) {
         overlappingDiagnostics.add(diagnostic.raw);
       }
     }
