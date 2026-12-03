@@ -30,7 +30,7 @@ void main() {
     await loaded;
   });
 
-  testClient('command palette shortcut closes the shortcuts dialog', (tester) async {
+  testClient('command palette shortcuts toggle the palette and close the shortcuts dialog', (tester) async {
     tester.pumpComponent(
       App(
         projectStore: MemoryProjectStore(),
@@ -51,27 +51,58 @@ void main() {
     await pumpEventQueue();
     expect(web.document.querySelector('.shortcuts-dialog'), isNotNull);
 
-    web.document.dispatchEvent(
-      web.KeyboardEvent(
+    web.KeyboardEvent sendKey(String key, {bool shift = false, bool alt = false, bool modifier = true}) {
+      final event = web.KeyboardEvent(
         'keydown',
         web.KeyboardEventInit(
-          key: 'p',
-          ctrlKey: !isMac,
-          metaKey: isMac,
-          shiftKey: true,
+          key: key,
+          ctrlKey: modifier && !isMac,
+          metaKey: modifier && isMac,
+          shiftKey: shift,
+          altKey: alt,
           bubbles: true,
           cancelable: true,
         ),
-      ),
-    );
+      );
+      web.document.dispatchEvent(event);
+      return event;
+    }
+
+    for (final (key, shift) in [('k', false), ('K', false), ('p', true), ('P', true)]) {
+      expect(sendKey(key, shift: shift).defaultPrevented, isTrue);
+      await pumpEventQueue();
+
+      expect(web.document.querySelector('.shortcuts-dialog'), isNull);
+      expect(web.document.querySelector('.command-palette'), isNotNull);
+
+      expect(sendKey(key, shift: shift).defaultPrevented, isTrue);
+      await pumpEventQueue();
+      expect(web.document.querySelector('.command-palette'), isNull);
+
+      (web.document.querySelector('button[aria-label="Keyboard shortcuts"]')! as web.HTMLButtonElement).click();
+      await pumpEventQueue();
+      expect(web.document.querySelector('.shortcuts-dialog'), isNotNull);
+    }
+
+    sendKey('k');
     await pumpEventQueue();
-
-    expect(web.document.querySelector('.shortcuts-dialog'), isNull);
     expect(web.document.querySelector('.command-palette'), isNotNull);
-
     (web.document.querySelector('button[aria-label="Keyboard shortcuts"]')! as web.HTMLButtonElement).click();
     await pumpEventQueue();
+    expect(web.document.querySelector('.command-palette'), isNull);
+    expect(web.document.querySelector('.shortcuts-dialog'), isNotNull);
 
+    for (final event in [
+      sendKey('p'),
+      sendKey('k', shift: true),
+      sendKey('p', shift: true, alt: true),
+      sendKey('k', alt: true),
+      sendKey('p', shift: true, modifier: false),
+      sendKey('k', modifier: false),
+    ]) {
+      expect(event.defaultPrevented, isFalse);
+    }
+    await pumpEventQueue();
     expect(web.document.querySelector('.command-palette'), isNull);
     expect(web.document.querySelector('.shortcuts-dialog'), isNotNull);
   });
