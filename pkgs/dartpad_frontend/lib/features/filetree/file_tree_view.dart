@@ -387,7 +387,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
       minWidth: 36.px,
       padding: .only(top: 8.px),
       border: .only(
-        right: .solid(color: colorBorder, width: 1.px),
+        right: .solid(color: colorBorder, width: 2.px),
       ),
       flexDirection: .column,
       alignItems: .center,
@@ -413,7 +413,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
         padding: .symmetric(horizontal: 10.px),
         boxSizing: .borderBox,
         border: .only(
-          bottom: .solid(color: colorBorder, width: 1.px),
+          bottom: .solid(color: colorBorder, width: 2.px),
         ),
         justifyContent: .spaceBetween,
         alignItems: .center,
@@ -444,7 +444,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
       ),
       css('.file-tree-collapse-button, .file-tree-add-button').styles(width: 24.px, height: 24.px),
       css('.file-tree-collapse-button:hover, .file-tree-add-button:hover, .file-tree-disclosure:hover').styles(
-        backgroundColor: colorSurface.highlight(colorOnSurface, 0.1),
+        backgroundColor: colorButtonHover,
       ),
       css('.file-tree-add-button:disabled').styles(
         opacity: 0.45,

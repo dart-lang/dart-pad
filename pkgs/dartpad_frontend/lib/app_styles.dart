@@ -8,13 +8,21 @@ import 'package:jaspr_content/theme.dart';
 final colorPrimary = const ColorToken('primary', Color('#1B86F5'), dark: Color('#208FFD'));
 final colorOnPrimary = const ColorToken('on-primary', Color('#FFFFFF'), dark: Color('#0C141D'));
 final colorSurface = const ColorToken('surface', Color('#F5F5F7'), dark: Color('#1D2834'));
-final colorOnSurface = const ColorToken('on-surface', Color('#445F91'), dark: Color('#FFFFFF'));
+final colorOnSurface = const ColorToken('on-surface', Color('#000000'), dark: Color('#FFFFFF'));
 final colorContainer = const ColorToken('container', Color('#FFFFFF'), dark: Color('#0C141D'));
 final colorOnContainer = const ColorToken('on-container', Color('#000000'), dark: Color('#FFFFFF'));
 final colorEditorBackground = const ColorToken('editor-background', Color('#FFFFFF'), dark: Color('#0E161F'));
 final colorEditorLineNumber = const ColorToken('editor-line-number', Color('#D0D0D2'), dark: Color('#909090'));
 
-final colorBorder = colorSurface.highlight(colorOnSurface, 0.05);
+/// The color mixed into [colorSurface] to produce [colorBorder].
+///
+/// Kept separate from [colorOnSurface] so borders keep their blue tint in the
+/// light theme while text is black.
+final colorBorderTint = const ColorToken('border-tint', Color('#445F91'), dark: Color('#FFFFFF'));
+final colorBorder = colorSurface.highlight(colorBorderTint, 0.10);
+
+/// The background of a button while the pointer is over it.
+final colorButtonHover = colorSurface.highlight(colorOnSurface, 0.1);
 const colorBackdrop = Color.rgba(0, 0, 0, 0.55);
 const colorDartDarkBlue = Color('#01579B');
 const colorDartLightBlue = Color('#40C4FF');
@@ -122,6 +130,7 @@ List<StyleRule> get appStyles => [
     colorOnContainer,
     colorEditorBackground,
     colorEditorLineNumber,
+    colorBorderTint,
     colorTabActive,
     colorTabInactive,
     colorError,

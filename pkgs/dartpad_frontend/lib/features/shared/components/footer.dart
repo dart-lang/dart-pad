@@ -203,7 +203,7 @@ class _FooterState extends State<Footer> {
       minHeight: 34.px,
       padding: .symmetric(horizontal: 10.px),
       border: .only(
-        top: .solid(color: colorBorder, width: 1.px),
+        top: .solid(color: colorBorder, width: 2.px),
       ),
       alignItems: .center,
       gap: Gap.all(10.px),
@@ -253,7 +253,7 @@ class _FooterState extends State<Footer> {
     ),
     css('.app-footer-sdk-trigger').styles(cursor: .pointer),
     css('.app-footer-sdk-trigger:not(:disabled):hover, .app-footer-sdk-trigger:not(:disabled):focus').styles(
-      backgroundColor: colorSurface.highlight(colorOnSurface, 0.1),
+      backgroundColor: colorButtonHover,
     ),
     css('.app-footer-sdk-trigger:disabled').styles(
       opacity: 0.7,

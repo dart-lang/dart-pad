@@ -35,7 +35,7 @@ class DeviceModeDropdown extends StatelessComponent {
           if (disabled) 'disabled': 'true',
         },
         [
-          Icon(mode.icon, size: 18.0),
+          Icon(mode.icon, size: 15.0),
           span(classes: 'device-dropdown-label', [.text(mode.title)]),
           const Icon('keyboard_arrow_down', size: 16.0),
         ],
@@ -56,7 +56,7 @@ class DeviceModeDropdown extends StatelessComponent {
   static List<StyleRule> get styles => [
     css('.device-dropdown-trigger').styles(
       display: .flex,
-      height: 28.px,
+      height: 24.px,
       padding: .symmetric(horizontal: 8.px),
       border: .none,
       radius: .circular(4.px),
@@ -70,7 +70,7 @@ class DeviceModeDropdown extends StatelessComponent {
       backgroundColor: Colors.transparent,
     ),
     css('.device-dropdown-trigger:not(.disabled):hover').styles(
-      backgroundColor: colorContainer,
+      backgroundColor: colorButtonHover,
     ),
     css('.device-dropdown-trigger.disabled').styles(
       opacity: 0.5,

@@ -192,7 +192,7 @@ final class AppBar extends StatelessComponent {
       minHeight: 52.px,
       padding: .symmetric(horizontal: _horizontalPadding.px),
       border: .only(
-        bottom: .solid(color: colorBorder, width: 1.px),
+        bottom: .solid(color: colorBorder, width: 2.px),
       ),
       alignItems: .center,
       gap: Gap.all(_sectionGap.px),
@@ -241,28 +241,17 @@ final class AppBar extends StatelessComponent {
     css('html[data-theme="dark"]', [
       css('.app-bar', [
         css('&').styles(
-          border: .only(
-            bottom: .solid(color: const Color('#394c60'), width: 1.px),
-          ),
           backgroundColor: const Color('#1c2834'),
         ),
         css('.app-bar-title').styles(color: const Color('#f3f4f6')),
         css('.app-bar-text-button').styles(color: const Color('#ffffff')),
-        css('.app-bar-text-button:hover').styles(backgroundColor: const Color('#253446')),
         css('.icon-button').styles(color: const Color('#ffffff')),
-        css('.icon-button:not(:disabled):hover').styles(
-          color: colorDartLightBlue,
-          backgroundColor: const Color.rgba(255, 255, 255, 0.06),
-        ),
       ]),
     ]),
     css('.app-bar .icon-button').styles(
       width: 36.px,
       height: 36.px,
       radius: .circular(50.percent),
-    ),
-    css('.app-bar .icon-button:not(:disabled):hover').styles(
-      backgroundColor: const Color.rgba(0, 0, 0, 0.06),
     ),
     css('.app-bar-left').styles(
       display: .flex,
@@ -328,7 +317,7 @@ final class AppBar extends StatelessComponent {
       justifyContent: .center,
     ),
     css('.app-bar-text-button:hover').styles(
-      backgroundColor: colorBorder,
+      backgroundColor: colorButtonHover,
     ),
     css('.app-bar-text-button:disabled').styles(
       opacity: 0.5,

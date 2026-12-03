@@ -618,7 +618,14 @@ class SplitPanelState extends State<SplitPanel> {
     ]);
   }
 
+  /// The size, in pixels, of the draggable area of the splitter handle.
   static const width = 8;
+
+  /// The thickness, in pixels, of the visible line drawn inside the handle.
+  static const lineWidth = 2;
+
+  /// How far the draggable area extends past each side of the visible line.
+  static const _overhang = (width - lineWidth) / 2;
 
   @css
   static List<StyleRule> get styles => [
@@ -632,13 +639,13 @@ class SplitPanelState extends State<SplitPanel> {
     // Horizontal Specific Styles
     css('.drag-handle.horizontal').styles(
       width: width.px,
-      margin: Margin.symmetric(horizontal: (-2).px),
+      margin: Margin.symmetric(horizontal: (-_overhang).px),
       cursor: .colResize,
     ),
     css('.drag-handle.horizontal::after').styles(
       content: '',
-      position: .absolute(top: 0.px, bottom: 0.px, left: 2.px),
-      width: (width - 4).px,
+      position: .absolute(top: 0.px, bottom: 0.px, left: _overhang.px),
+      width: lineWidth.px,
       backgroundColor: colorBorder,
     ),
     css('.drag-handle.horizontal:hover::after, .drag-handle.horizontal.dragging::after').styles(
@@ -648,13 +655,13 @@ class SplitPanelState extends State<SplitPanel> {
     // Vertical Specific Styles
     css('.drag-handle.vertical').styles(
       height: width.px,
-      margin: Margin.symmetric(vertical: (-2).px),
+      margin: Margin.symmetric(vertical: (-_overhang).px),
       cursor: .rowResize,
     ),
     css('.drag-handle.vertical::after').styles(
       content: '',
-      position: .absolute(left: 0.px, right: 0.px, top: 2.px),
-      height: (width - 4).px,
+      position: .absolute(left: 0.px, right: 0.px, top: _overhang.px),
+      height: lineWidth.px,
       backgroundColor: colorBorder,
     ),
     css('.drag-handle.vertical:hover::after, .drag-handle.vertical.dragging::after').styles(

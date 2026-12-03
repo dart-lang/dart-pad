@@ -222,6 +222,7 @@ final class _PreviewContainerState extends State<PreviewContainer> {
                   if (mode.size != null)
                     IconButton(
                       icon: 'screen_rotation',
+                      iconSize: 15.0,
                       tooltip: 'Rotate orientation',
                       disabled: !isRunning,
                       onClick: (_) {
@@ -325,12 +326,15 @@ final class _PreviewContainerState extends State<PreviewContainer> {
       css('.preview-toolbar', [
         css('&').styles(
           display: .flex,
+          // Matches `paneHeaderHeight` (including its bottom border). Content
+          // is centered vertically rather than sizing the toolbar.
           height: paneHeaderHeight,
           minHeight: paneHeaderHeight,
+          maxHeight: paneHeaderHeight,
           padding: .symmetric(horizontal: 4.px),
           boxSizing: .borderBox,
           border: .only(
-            bottom: .solid(color: colorBorder, width: 1.px),
+            bottom: .solid(color: colorBorder, width: 2.px),
           ),
           justifyContent: .spaceBetween,
           alignItems: .center,
@@ -339,6 +343,10 @@ final class _PreviewContainerState extends State<PreviewContainer> {
         ),
         css('&.hidden').styles(
           display: .none,
+        ),
+        css('.icon-button').styles(
+          width: 24.px,
+          height: 24.px,
         ),
         css('.preview-controls').styles(
           display: .flex,
