@@ -144,7 +144,7 @@ class MemoryWorkspaceResourceApi with WorkspaceResourceEventsMixin implements Wo
     return switch (e.type) {
       .ADD => FileAddedEvent(relativePath),
       .REMOVE => FileRemovedEvent(relativePath),
-      _ => FileModifiedEvent(relativePath),
+      .MODIFY || _ => FileModifiedEvent(relativePath),
     };
   });
 
