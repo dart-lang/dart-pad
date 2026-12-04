@@ -58,8 +58,6 @@ describe("Dart Analyzer Grammar Syntax Tolerance", () => {
           .slice(separatorIdx + 1)
           .join("\n")
           .trim();
-        if (code.length === 0) continue;
-
         it(`verifies tree format for ${name}`, () => {
           const state = EditorState.create({
             doc: code,
