@@ -129,6 +129,33 @@ jobs:
           git ls-files --error-unmatch pkgs/dartpad_frontend/lib/features/startup/examples.g.dart
           git diff --exit-code HEAD -- pkgs/dartpad_frontend/lib/features/startup/examples.g.dart
 
+      - name: Check Dart sources
+        working-directory: pkgs/dartpad_frontend
+        run: |
+          dart format --output=none --set-exit-if-changed lib test
+          dart analyze --fatal-infos
+
+      - name: Run browser suites without SDK bundles
+        working-directory: pkgs/dartpad_frontend
+        run: dart test --compiler=${{ matrix.compiler }} --exclude-tags sdk-assets
+
+  frontend-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      # Pinned to 3.13 until jaspr_builder/analyzer support Dart 3.14.
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b
+        with:
+          sdk: '3.13'
+
+      - name: Install dependencies
+        run: dart pub get
+
+      - name: Generate example assets for the production build
+        working-directory: pkgs/examples
+        run: dart run build_examples.dart
+
       - name: Set up SDK assets and generate sdks.g.dart
         working-directory: pkgs/dartpad_frontend
         run: dart run tool/setup_sdk_assets.dart
@@ -140,6 +167,7 @@ jobs:
       # Channel revisions move independently of this repository, so the generated
       # manifest can differ from the checked-in version snapshot.
       - name: Verify SDK asset entrypoints
+        id: sdk-assets
         working-directory: pkgs/dartpad_frontend
         run: |
           # Collect SDK bundle paths from the generated manifest.
@@ -168,21 +196,22 @@ jobs:
           done
           exit "$assetCheckFailed"
 
-      - name: Check Dart sources
+      # Apply the complementary exclusion at suite load time so unrelated
+      # suites are never compiled in this job.
+      - name: Run browser suites with SDK bundles (dart2js)
         working-directory: pkgs/dartpad_frontend
-        run: |
-          dart format --output=none --set-exit-if-changed lib test
-          dart analyze --fatal-infos
+        run: dart test --compiler=dart2js --exclude-tags '!sdk-assets'
 
-      - name: Run tests
+      - name: Run browser suites with SDK bundles (dart2wasm)
+        id: sdk-tests-wasm
+        if: ${{ !cancelled() && steps.sdk-assets.outcome == 'success' }}
         working-directory: pkgs/dartpad_frontend
-        run: dart test --compiler=${{ matrix.compiler }}
+        run: dart test --compiler=dart2wasm --exclude-tags '!sdk-assets'
 
       # Verify the production Jaspr build (dual dart2wasm + dart2js fallback) in
       # PR presubmit; the browser tests cover both compilers but do not exercise
       # the production build_web_compilers pipeline prior to Cloud Build.
-      # Run this dual-compiler build only once across the test matrix.
       - name: Build frontend (wasm)
-        if: matrix.compiler == 'dart2wasm'
+        if: ${{ !cancelled() && steps.sdk-tests-wasm.outcome == 'success' }}
         working-directory: pkgs/dartpad_frontend
         run: dart run jaspr_cli:jaspr build --experimental-wasm -v
