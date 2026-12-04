@@ -45,16 +45,13 @@ void main() {
                             .byType(SplitPanel)
                             .evaluate()
                             .singleWhere(
-                              (element) =>
-                                  (element.component as SplitPanel).useRatio,
+                              (element) => (element.component as SplitPanel).useRatio,
                             )
                         as StatefulElement)
                     .state
                 as SplitPanelState;
-        final editor =
-            web.document.getElementById('editor')! as web.HTMLElement;
-        final preview =
-            web.document.getElementById('preview')! as web.HTMLElement;
+        final editor = web.document.getElementById('editor')! as web.HTMLElement;
+        final preview = web.document.getElementById('preview')! as web.HTMLElement;
 
         for (final state in [
           const Split(0.65),
@@ -73,8 +70,7 @@ void main() {
           expect(preview.hasAttribute('inert'), !showOutput);
           if (!showOutput) {
             final bounds = preview.getBoundingClientRect();
-            final workspaceBounds = preview.parentElement!
-                .getBoundingClientRect();
+            final workspaceBounds = preview.parentElement!.getBoundingClientRect();
             expect(bounds.width, greaterThan(0));
             expect(bounds.height, greaterThan(0));
             expect(bounds.width, workspaceBounds.width);

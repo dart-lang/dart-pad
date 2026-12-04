@@ -51,8 +51,7 @@ final class WorkspaceLayout extends StatelessComponent {
         final isLargeScreen = !panels.isSmallScreen;
         final hideMobilePreview = !isLargeScreen && !showOutput;
         return div(
-          classes:
-              'workspace-layout${isLargeScreen ? '' : ' workspace-layout-small'}',
+          classes: 'workspace-layout${isLargeScreen ? '' : ' workspace-layout-small'}',
           [
             SplitPanel(
               state: panels.fileTreeListenable,
@@ -82,17 +81,11 @@ final class WorkspaceLayout extends StatelessComponent {
                       // The right pane is the preview. Only large screens use its
                       // collapsed rail; small screens switch panes through tabs.
                       canCollapseRight: isLargeScreen,
-                      minValue: isEmbed
-                          ? _minEmbedEditorFraction
-                          : _minStandaloneEditorFraction,
-                      maxValue: isEmbed
-                          ? _maxEmbedEditorFraction
-                          : _maxStandaloneEditorFraction,
+                      minValue: isEmbed ? _minEmbedEditorFraction : _minStandaloneEditorFraction,
+                      maxValue: isEmbed ? _maxEmbedEditorFraction : _maxStandaloneEditorFraction,
                       left: editor,
                       right: Component.apply(
-                        classes: hideMobilePreview
-                            ? 'workspace-preview-offscreen'
-                            : null,
+                        classes: hideMobilePreview ? 'workspace-preview-offscreen' : null,
                         attributes: {if (hideMobilePreview) 'inert': ''},
                         child: preview,
                       ),
@@ -142,8 +135,7 @@ final class WorkspaceLayout extends StatelessComponent {
       minHeight: .zero,
       flexDirection: .column,
     ),
-    css('.file-tree-panel > .file-tree-rail')
-        .styles(flex: const Flex(grow: 1, shrink: 0)),
+    css('.file-tree-panel > .file-tree-rail').styles(flex: const Flex(grow: 1, shrink: 0)),
     css('.editor-shell-content').styles(
       display: .flex,
       position: const .relative(),
@@ -246,9 +238,7 @@ final class _FileTreePanelState extends State<_FileTreePanel> {
   }
 
   void _onPresentationChanged() {
-    final open =
-        component.controller.isSmallScreen &&
-        component.controller.fileTree.isSplit;
+    final open = component.controller.isSmallScreen && component.controller.fileTree.isSplit;
     if (open == _drawerOpen) {
       return;
     }
@@ -264,8 +254,7 @@ final class _FileTreePanelState extends State<_FileTreePanel> {
         (_panelKey.currentNode as web.HTMLElement?)?.focus(
           web.FocusOptions(preventScroll: true),
         );
-      } else if (component.controller.isSmallScreen &&
-          (_returnFocus?.isConnected ?? false)) {
+      } else if (component.controller.isSmallScreen && (_returnFocus?.isConnected ?? false)) {
         _returnFocus?.focus(web.FocusOptions(preventScroll: true));
       }
     });
@@ -290,14 +279,12 @@ final class _FileTreePanelState extends State<_FileTreePanel> {
       );
       final focusable = [
         for (var i = 0; i < nodes.length; i++)
-          if ((nodes.item(i)! as web.HTMLElement).getClientRects().length > 0)
-            nodes.item(i)! as web.HTMLElement,
+          if ((nodes.item(i)! as web.HTMLElement).getClientRects().length > 0) nodes.item(i)! as web.HTMLElement,
       ];
       if (focusable.isEmpty) {
         key.preventDefault();
       } else if (web.document.activeElement == panel ||
-          web.document.activeElement ==
-              (key.shiftKey ? focusable.first : focusable.last)) {
+          web.document.activeElement == (key.shiftKey ? focusable.first : focusable.last)) {
         key.preventDefault();
         (key.shiftKey ? focusable.last : focusable.first).focus(
           web.FocusOptions(preventScroll: true),
@@ -357,6 +344,5 @@ final class _PreviewSplitListenable implements ValueListenable<SplitState> {
   void addListener(VoidCallback listener) => _preview.addListener(listener);
 
   @override
-  void removeListener(VoidCallback listener) =>
-      _preview.removeListener(listener);
+  void removeListener(VoidCallback listener) => _preview.removeListener(listener);
 }
