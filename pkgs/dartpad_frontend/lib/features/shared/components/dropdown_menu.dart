@@ -117,6 +117,9 @@ class DropdownMenu extends StatefulComponent {
 }
 
 class _DropdownMenuState extends State<DropdownMenu> {
+  static const double _leadingIconSize = 18;
+  static const double _trailingIconSize = 16;
+
   bool _menuOpen = false;
   StreamSubscription<web.MouseEvent>? _dismissSubscription;
   final _anchorKey = GlobalNodeKey();
@@ -228,12 +231,11 @@ class _DropdownMenuState extends State<DropdownMenu> {
                                   classes: 'dropdown-menu-item-image',
                                   attributes: const {'width': '20', 'height': '20'},
                                 ),
-                              if (entry.leadingIcon case final leadingIcon?)
-                                Icon(leadingIcon, size: 18),
+                              if (entry.leadingIcon case final leadingIcon?) Icon(leadingIcon, size: _leadingIconSize),
                               span(classes: 'dropdown-menu-item-name', [.text(entry.label)]),
                               ?entry.trailing,
                               if (entry.trailingIcon case final trailingIcon?)
-                                Icon(trailingIcon, size: 16),
+                                Icon(trailingIcon, size: _trailingIconSize),
                             ],
                           ),
                         },
