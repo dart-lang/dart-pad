@@ -5,8 +5,12 @@
 // Let app preparation finish so tests can observe whether Run is triggered.
 // These tests do not need a real analyzer or compiler.
 export class Worker {
-  static async create() {
-    return new Worker();
+  constructor(pubHostedUrl) {
+    this._pubHostedUrl = pubHostedUrl ?? '';
+  }
+
+  static async create(options) {
+    return new Worker(options?.pubHostedUrl);
   }
 
   session(port) {
@@ -20,13 +24,17 @@ export class Worker {
       if (request.method === 'workspace/startLanguageServer') {
         analyzerStartRequests++;
       }
+      const readResult =
+        request.params?.path === 'analyzer-start-requests'
+          ? { text: String(analyzerStartRequests) }
+          : request.params?.path === 'pub-hosted-url'
+            ? { text: this._pubHostedUrl }
+            : undefined;
       const result = {
         createWorkspace: { workspaceId: 1, workspaceFolder: '/workspace/' },
         'workspace/pub': { log: '' },
-        // Test-only observation of actual analyzer startup requests.
-        'workspace/readFileAsText': request.params?.path === 'analyzer-start-requests'
-          ? { text: String(analyzerStartRequests) }
-          : undefined,
+        // Test-only observation of actual analyzer startup requests and worker options.
+        'workspace/readFileAsText': readResult,
       }[request.method];
       port.postMessage({
         payload: JSON.stringify({
