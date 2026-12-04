@@ -121,6 +121,7 @@ final class WorkspaceCodeMirrorTab extends CodeMirrorTab with _WorkspaceMarkdown
     required String path,
     required String content,
     required this.onSaveAll,
+    required void Function(String sourcePath, String href, void Function() preventDefault) onOpenLink,
     required this.workspaceResourceApi,
     void Function()? onRun,
     this.contextMenu,
@@ -128,6 +129,7 @@ final class WorkspaceCodeMirrorTab extends CodeMirrorTab with _WorkspaceMarkdown
     this.events,
     LanguageServerClient? languageServerClient,
   }) : _savedContent = content,
+       _openLink = onOpenLink,
        super._(path, EditorTabOrigin.workspace) {
     editor = CodeMirrorEditor(
       container,
@@ -166,6 +168,9 @@ final class WorkspaceCodeMirrorTab extends CodeMirrorTab with _WorkspaceMarkdown
 
   /// Saves all dirty tabs when CodeMirror receives its save command.
   final void Function() onSaveAll;
+
+  @override
+  final void Function(String sourcePath, String href, void Function() preventDefault) _openLink;
 
   /// Provides access to the editable project files.
   final WorkspaceResourceApi workspaceResourceApi;
@@ -386,6 +391,8 @@ mixin _WorkspaceMarkdownPreview on CodeMirrorTab {
   String? _renderedContent;
   late PresentationMode _preferredMode;
 
+  void Function(String sourcePath, String href, void Function() preventDefault) get _openLink;
+
   PresentationMode get presentationMode;
 
   void _updateEditorPresentation({
@@ -418,6 +425,18 @@ mixin _WorkspaceMarkdownPreview on CodeMirrorTab {
     );
   }
 
+  void _handlePreviewClick(web.Event event) {
+    final target = event.target;
+    if (target == null || !target.isA<web.Element>()) {
+      return;
+    }
+    // Delegate clicks so links in freshly rendered HTML use the current tab path.
+    final href = (target as web.Element).closest('a[href]')?.getAttribute('href');
+    if (href != null) {
+      _openLink(path, href, () => event.preventDefault());
+    }
+  }
+
   Component _buildPresentationView(Component source) {
     // Keep stable wrappers so Jaspr does not reuse CodeMirror's externally
     // managed DOM container as one of its own elements.
@@ -443,6 +462,7 @@ mixin _WorkspaceMarkdownPreview on CodeMirrorTab {
         div(
           classes: 'markdown-rendered',
           attributes: {if (!showPreview) 'hidden': ''},
+          events: {'click': _handlePreviewClick},
           [NodeContainer(previewContainer)],
         ),
     ]);
