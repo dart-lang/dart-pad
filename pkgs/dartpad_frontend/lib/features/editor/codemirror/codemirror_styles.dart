@@ -15,7 +15,6 @@ import '../../../app_styles.dart';
 /// - LSP reference panels (`.cm-lsp-reference-panel`)
 /// - Search panels (`.cm-search`)
 /// - General panels and tooltips (`.cm-panels`, `.cm-tooltip`)
-/// - Selection action popups (`.cm-selection-action-tooltip`)
 /// - Diagnostic hover toolbars (`.cm-diagnostic-hover-toolbar`)
 @css
 List<StyleRule> get codemirrorStyles => [
@@ -316,7 +315,6 @@ List<StyleRule> get codemirrorStyles => [
     backgroundColor: colorContainer.highlight(colorOnContainer, 0.08),
   ),
   css(
-    '.editor-container .cm-lsp-reference-panel .cm-lsp-reference[aria-selected="true"], '
     '.editor-container .cm-lsp-reference-panel .cm-lsp-reference[aria-selected]',
   ).styles(
     border: .only(
@@ -449,45 +447,6 @@ List<StyleRule> get codemirrorStyles => [
       'border-bottom-color': '${colorPrimary.value} !important',
     },
   ),
-  css('.editor-container .cm-selection-action-tooltip').styles(
-    padding: .zero,
-    radius: .circular(6.px),
-    raw: {
-      'background-color': 'rgba(30, 30, 30, 0.75) !important',
-      'backdrop-filter': 'blur(10px) !important',
-      '-webkit-backdrop-filter': 'blur(10px) !important',
-      'border': '1px solid rgba(255, 255, 255, 0.15) !important',
-    },
-  ),
-  css('.editor-container .cm-selection-action-btn').styles(
-    display: .flex,
-    padding: .symmetric(vertical: 6.px, horizontal: 12.px),
-    border: Border.none,
-    radius: .circular(5.px),
-    cursor: .pointer,
-    alignItems: .center,
-    color: colorOnSurface,
-    backgroundColor: Colors.transparent,
-    raw: {
-      'gap': '8px',
-      'font-family': 'inherit',
-      'font-size': '12px',
-      'font-weight': '500',
-      'transition': 'background-color 0.2s ease',
-    },
-  ),
-  css('.editor-container .cm-selection-action-btn:hover').styles(
-    raw: {
-      'background-color': 'rgba(255, 255, 255, 0.1) !important',
-    },
-  ),
-  css('.editor-container .cm-selection-action-shortcut').styles(
-    padding: .symmetric(vertical: 2.px, horizontal: 4.px),
-    radius: .circular(3.px),
-    color: const Color.rgba(255, 255, 255, 0.6),
-    fontSize: 10.px,
-    backgroundColor: const Color.rgba(255, 255, 255, 0.15),
-  ),
   css(
     '.editor-container:has(.cm-diagnostic-hover-toolbar-available) .cm-tooltip-lint',
   ).styles(
@@ -522,16 +481,10 @@ List<StyleRule> get codemirrorStyles => [
     },
   ),
   css(
-    '.editor-container .cm-diagnostic-toolbar-btn:not(:disabled):hover, '
-    '.editor-container .cm-diagnostic-toolbar-btn:not(:disabled):focus-visible',
+    '.editor-container .cm-diagnostic-toolbar-btn:hover, '
+    '.editor-container .cm-diagnostic-toolbar-btn:focus-visible',
   ).styles(
     outline: const Outline(style: .none),
     textDecoration: const TextDecoration(line: .underline),
-  ),
-  css('.editor-container .cm-diagnostic-toolbar-btn:disabled').styles(
-    opacity: .5,
-    cursor: .notAllowed,
-    color: colorOnContainer,
-    backgroundColor: Colors.transparent,
   ),
 ];

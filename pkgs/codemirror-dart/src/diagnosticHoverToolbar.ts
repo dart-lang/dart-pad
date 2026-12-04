@@ -7,7 +7,7 @@ import { EditorView, getDialog, hoverTooltip } from "@codemirror/view";
 import { forEachDiagnostic, setDiagnosticsEffect } from "@codemirror/lint";
 import { renameTooltipField } from "./rename";
 
-export interface ToolbarAction {
+interface ToolbarAction {
   label: string;
   run: (view: EditorView, from: number, to: number, diagnostics: any[]) => void;
   isAvailable?: (
@@ -30,7 +30,7 @@ function hideTooltip(tr: any, tooltip: any) {
 
 export function diagnosticHoverToolbar(actions: ToolbarAction[]): Extension {
   return hoverTooltip(
-    (view, pos, side) => {
+    (view, pos) => {
       if (
         view.state.field(renameTooltipField, false) ||
         getDialog(view, "cm-lsp-rename-panel")
@@ -79,7 +79,6 @@ export function diagnosticHoverToolbar(actions: ToolbarAction[]): Extension {
             });
 
             const showButton = () => {
-              if (button.parentElement === dom) return;
               dom.appendChild(button);
               dom.classList.add("cm-diagnostic-hover-toolbar-available");
               dom.style.display = "flex";

@@ -23,7 +23,6 @@ extension type ChangeSpec._(JSObject _) implements JSObject {
   external factory ChangeSpec({int from, int? to, JSString? insert});
 
   external int get from;
-  external int get to;
 }
 
 /// Extension compartments can be used to make a configuration dynamic.
@@ -127,7 +126,6 @@ extension type TransactionSpec._(JSObject _) implements JSObject {
     JSAny? changes, // ChangeSpec or JSArray<ChangeSpec>
     EditorSelection? selection,
     JSAny? effects, // JSAny or JSArray<JSAny>
-    JSAny? scrollIntoView,
   });
 }
 
@@ -222,21 +220,6 @@ extension type KeyBinding._(JSObject _) implements JSObject {
   });
 }
 
-/// Object type used to represent a panel that is shown above or below
-/// the editor.
-///
-/// See: https://codemirror.net/docs/ref/#view.Panel
-@anonymous
-extension type Panel._(JSObject _) implements JSObject {
-  external factory Panel({
-    web.HTMLElement dom,
-    JSFunction? mount,
-    JSFunction? update,
-    JSFunction? destroy,
-    bool? top,
-  });
-}
-
 /// A rectangle with left, right, top, and bottom properties,
 /// as returned by [EditorView.coordsAtPos].
 extension type Rect(JSObject _) implements JSObject {
@@ -249,14 +232,6 @@ extension type Rect(JSObject _) implements JSObject {
 /// Options for [EditorView.scrollIntoView].
 extension type ScrollIntoViewOptions._(JSObject _) implements JSObject {
   external factory ScrollIntoViewOptions({JSString? y});
-}
-
-/// A facet that can be used to register a panel to be shown
-/// above or below the editor.
-///
-/// See: https://codemirror.net/docs/ref/#view.showPanel
-extension type ShowPanel._(JSObject _) implements JSObject {
-  external JSAny of(JSFunction createPanel);
 }
 
 /// A facet that can be used to register a function to be called

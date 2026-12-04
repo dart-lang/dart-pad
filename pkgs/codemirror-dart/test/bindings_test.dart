@@ -34,7 +34,6 @@ void main() {
       'LSPPlugin',
       'formatDocumentAsync',
       'dartpadTheme',
-      'showPanel',
       'syntaxHighlighting',
       'dartLanguage',
       'yaml',

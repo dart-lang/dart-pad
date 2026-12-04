@@ -2,12 +2,7 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
-import {
-  StateEffect,
-  StateField,
-  type Extension,
-  type Text,
-} from "@codemirror/state";
+import { StateEffect, StateField, type Text } from "@codemirror/state";
 import {
   closeHoverTooltips,
   getDialog,
@@ -52,7 +47,7 @@ export type ApplyWorkspaceEdit = (edit: WorkspaceEdit) => Promise<void> | void;
 type PluginLookup = (view: Parameters<Command>[0]) => LSPPlugin | null;
 
 /** Updates the transient rename-message tooltip shown by an editor view. */
-export const renameTooltipEffect = StateEffect.define<Tooltip | null>();
+const renameTooltipEffect = StateEffect.define<Tooltip | null>();
 
 /** Stores the currently visible rename-message tooltip, if any. */
 export const renameTooltipField = StateField.define<Tooltip | null>({
@@ -74,7 +69,7 @@ export const renameTooltipField = StateField.define<Tooltip | null>({
 });
 
 /** Returns a user-facing message for an unknown LSP or workspace error. */
-export function getRenameErrorMessage(error: unknown): string {
+function getRenameErrorMessage(error: unknown): string {
   if (!error) return "The element can't be renamed.";
   if (typeof error === "string" && error.trim().length > 0) return error;
   if (typeof error === "object") {
@@ -90,7 +85,7 @@ export function getRenameErrorMessage(error: unknown): string {
 }
 
 /** Creates the temporary tooltip used to report rename failures. */
-export function createRenameTooltip(pos: number, message: string): Tooltip {
+function createRenameTooltip(pos: number, message: string): Tooltip {
   return {
     pos,
     above: true,
@@ -104,26 +99,7 @@ export function createRenameTooltip(pos: number, message: string): Tooltip {
         view.dispatch({ effects: renameTooltipEffect.of(null) });
       });
 
-      const attachClass = () => {
-        if (dom.parentElement) {
-          dom.parentElement.classList.add("cm-rename-message-tooltip-wrapper");
-        }
-      };
-
-      if (typeof queueMicrotask === "function") {
-        queueMicrotask(attachClass);
-      }
-      setTimeout(attachClass, 0);
-
-      return {
-        dom,
-        mount() {
-          attachClass();
-        },
-        positioned() {
-          attachClass();
-        },
-      };
+      return { dom };
     },
   };
 }
@@ -312,7 +288,7 @@ export async function startRename(
       return true;
     }
 
-    if (typeof prepareResult === "object" && prepareResult !== null) {
+    if (typeof prepareResult === "object") {
       if (
         "placeholder" in prepareResult &&
         typeof prepareResult.placeholder === "string"

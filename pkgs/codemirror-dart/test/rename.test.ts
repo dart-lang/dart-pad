@@ -11,11 +11,8 @@ import type { LSPPlugin, WorkspaceMapping } from "@codemirror/lsp-client";
 
 import {
   createRenameKeymap,
-  createRenameTooltip,
-  getRenameErrorMessage,
   rebaseWorkspaceEdit,
   renameSymbolAsync,
-  renameTooltipEffect,
   renameTooltipField,
   showRenameMessage,
   startRename,
