@@ -184,6 +184,13 @@ final class WorkspaceRepository {
     bool blocksPreview = false,
     bool offlineFirst = false,
   }) {
+    if (offlineFirst && commandName != 'get') {
+      throw ArgumentError.value(
+        offlineFirst,
+        'offlineFirst',
+        'Only supported when commandName is "get".',
+      );
+    }
     final normalizedPath = normalizeWorkspacePath(path);
     final pathLabel = _displayPathRelativeToProject(
       path: normalizedPath,
