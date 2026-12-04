@@ -194,7 +194,7 @@ class SplitPanel extends StatefulComponent {
   /// Interactions request updates through [onStateChanged].
   final ValueListenable<SplitState> state;
 
-  /// Reports resize, expand, and collapse requests, but not parent updates.
+  /// Reports resize, expand, collapse, and hide requests, but not parent updates.
   final ValueChanged<SplitState>? onStateChanged;
 
   /// Whether the split value represents a ratio (0.0 to 1.0) rather than absolute pixels.
@@ -277,6 +277,16 @@ class SplitPanelState extends State<SplitPanel> {
   /// Collapses the right (or bottom) panel.
   void collapseRight() {
     _updateState(RightCollapsed(state.value));
+  }
+
+  /// Hides the left (or top) panel completely.
+  void hideLeft() {
+    _updateState(LeftHidden(state.value));
+  }
+
+  /// Hides the right (or bottom) panel completely.
+  void hideRight() {
+    _updateState(RightHidden(state.value));
   }
 
   /// Splits the panel to [targetValue] or restores the previous split size.
