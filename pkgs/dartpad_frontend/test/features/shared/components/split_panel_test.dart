@@ -463,11 +463,11 @@ void main() {
       expect(state.state, const RightCollapsed(0.75));
       expect(state.isRightCollapsed, isTrue);
 
-      owner.value = LeftHidden(owner.value.value);
+      state.hideLeft();
       await pumpEventQueue();
       expect(state.state, const LeftHidden(0.75));
 
-      owner.value = RightHidden(owner.value.value);
+      state.hideRight();
       await pumpEventQueue();
       expect(state.state, const RightHidden(0.75));
 
