@@ -307,9 +307,9 @@ void main() {
       await pumpEventQueue();
       expect(sourceLoads, 2);
       expect(repositories, hasLength(2));
-      expect(first.closeCount, 1);
+      expect(first.isClosed, isTrue);
       expect(workers.first.isClosed, isTrue);
-      expect(repositories.last.closeCount, 0);
+      expect(repositories.last.isClosed, isFalse);
       expect(
         web.document.querySelector('.cm-content')!.textContent,
         contains('fresh'),
