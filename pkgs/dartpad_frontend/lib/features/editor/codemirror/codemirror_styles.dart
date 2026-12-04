@@ -58,6 +58,11 @@ List<StyleRule> get codemirrorStyles => [
     whiteSpace: .breakSpaces,
     raw: {'flex-shrink': '1', 'overflow-wrap': 'anywhere', 'word-break': 'break-word'},
   ),
+  // Reserve room for three digits so the gutter does not resize, and line
+  // numbers do not shift, when switching between files of different lengths.
+  css('.editor-container .cm-editor .cm-lineNumbers .cm-gutterElement').styles(
+    raw: {'box-sizing': 'content-box', 'min-width': '3ch'},
+  ),
   // Keep mobile line numbers compact and omit the diagnostic gutter.
   css('.editor-shell-small .editor-container .cm-lineNumbers .cm-gutterElement').styles(
     padding: .symmetric(horizontal: 2.px),
