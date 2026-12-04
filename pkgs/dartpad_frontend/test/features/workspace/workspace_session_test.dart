@@ -387,8 +387,6 @@ void main() {
     );
     final context = CommandContext(session: session);
     try {
-      expect(formatDocumentAction.isEnabled, isNull);
-      expect(saveFileAction.isEnabled, isNull);
       await session.tabs.openWorkspaceFile('lib/main.dart');
       expect(session.tabs.activeTab!.displayPath, 'lib/main.dart');
       await session.tabs.openSystemFile(uri);

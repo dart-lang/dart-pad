@@ -41,10 +41,8 @@ class DropdownMenuItem extends DropdownMenuEntry {
     required this.onPressed,
     this.leadingImage,
     this.leadingIcon,
-    this.leadingIconSize = 18,
     this.trailing,
     this.trailingIcon,
-    this.trailingIconSize = 16,
     this.isSelected = false,
   });
 
@@ -60,17 +58,11 @@ class DropdownMenuItem extends DropdownMenuEntry {
   /// Optional leading icon name (Material Symbol).
   final String? leadingIcon;
 
-  /// Size of the leading icon.
-  final double leadingIconSize;
-
   /// An optional component (e.g. a tag) displayed after the label.
   final Component? trailing;
 
   /// Optional trailing icon name (Material Symbol).
   final String? trailingIcon;
-
-  /// Size of the trailing icon.
-  final double trailingIconSize;
 
   /// Whether this item represents the currently selected value.
   final bool isSelected;
@@ -125,6 +117,9 @@ class DropdownMenu extends StatefulComponent {
 }
 
 class _DropdownMenuState extends State<DropdownMenu> {
+  static const double _leadingIconSize = 18;
+  static const double _trailingIconSize = 16;
+
   bool _menuOpen = false;
   StreamSubscription<web.MouseEvent>? _dismissSubscription;
   final _anchorKey = GlobalNodeKey();
@@ -179,10 +174,7 @@ class _DropdownMenuState extends State<DropdownMenu> {
   Component build(BuildContext context) {
     return div(
       key: _anchorKey,
-      classes: 'dropdown dropdown-menu-anchor',
-      attributes: {
-        'data-expanded': _menuOpen ? 'true' : 'false',
-      },
+      classes: 'dropdown-menu-anchor',
       [
         // Trigger button.
         Component.apply(
@@ -239,12 +231,11 @@ class _DropdownMenuState extends State<DropdownMenu> {
                                   classes: 'dropdown-menu-item-image',
                                   attributes: const {'width': '20', 'height': '20'},
                                 ),
-                              if (entry.leadingIcon case final leadingIcon?)
-                                Icon(leadingIcon, size: entry.leadingIconSize),
+                              if (entry.leadingIcon case final leadingIcon?) Icon(leadingIcon, size: _leadingIconSize),
                               span(classes: 'dropdown-menu-item-name', [.text(entry.label)]),
                               ?entry.trailing,
                               if (entry.trailingIcon case final trailingIcon?)
-                                Icon(trailingIcon, size: entry.trailingIconSize),
+                                Icon(trailingIcon, size: _trailingIconSize),
                             ],
                           ),
                         },

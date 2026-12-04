@@ -13,7 +13,6 @@ class Button extends StatelessComponent {
     required this.label,
     this.disabled = false,
     this.onClick,
-    this.classes,
     this.tooltip,
     super.key,
   });
@@ -27,16 +26,13 @@ class Button extends StatelessComponent {
   /// Called when the button is clicked. Not called when [disabled] is true.
   final VoidCallback? onClick;
 
-  /// Additional CSS classes to apply.
-  final String? classes;
-
   /// The `title` tooltip. Defaults to [label] when null.
   final String? tooltip;
 
   @override
   Component build(BuildContext context) {
     return button(
-      classes: 'dp-button${classes != null ? ' $classes' : ''}',
+      classes: 'dp-button',
       attributes: {
         'title': tooltip ?? label,
         'aria-label': label,

@@ -16,9 +16,6 @@ import '../../../app_styles.dart';
 sealed class SplitState {
   const SplitState();
 
-  /// Whether either panel is collapsed to its intrinsic/rail size.
-  bool get isCollapsed => this is LeftCollapsed || this is RightCollapsed;
-
   /// Whether the left panel is collapsed.
   bool get isLeftCollapsed => this is LeftCollapsed;
 
@@ -27,15 +24,6 @@ sealed class SplitState {
 
   /// Whether neither panel is collapsed or hidden.
   bool get isSplit => this is Split;
-
-  /// Whether either panel is hidden completely.
-  bool get isHidden => this is LeftHidden || this is RightHidden;
-
-  /// Whether the left panel is hidden.
-  bool get isLeftHidden => this is LeftHidden;
-
-  /// Whether the right panel is hidden.
-  bool get isRightHidden => this is RightHidden;
 
   /// The active split value or the last split value when collapsed or hidden.
   double get value => switch (this) {
@@ -148,9 +136,6 @@ class SplitPanelData {
   /// Whether the panel on this side of the split is collapsed.
   bool get isPanelCollapsed => _isLeft ? _splitPanelState.isLeftCollapsed : _splitPanelState.isRightCollapsed;
 
-  /// Whether the panel on this side of the split is hidden.
-  bool get isPanelHidden => _isLeft ? _splitPanelState.isLeftHidden : _splitPanelState.isRightHidden;
-
   void expand([double? targetValue]) {
     _splitPanelState.split(targetValue);
   }
@@ -187,7 +172,6 @@ class SplitPanel extends StatefulComponent {
     this.onStateChanged,
     this.useRatio = true,
     this.isVertical = false,
-    this.absoluteFirst = true,
     this.minValue,
     this.maxValue,
     super.key,
@@ -217,10 +201,6 @@ class SplitPanel extends StatefulComponent {
 
   /// Whether to orient the split layout vertically (top/bottom) instead of horizontally (left/right).
   final bool isVertical;
-
-  /// When using absolute sizes, whether the absolute value applies to the first (left/top) panel.
-  /// If false, it applies to the second (right/bottom) panel.
-  final bool absoluteFirst;
 
   /// The minimum allowable split value (ratio or pixel limit).
   final double? minValue;
@@ -276,29 +256,11 @@ class SplitPanelState extends State<SplitPanel> {
   /// Whether the right (or bottom) panel can be collapsed.
   bool get canCollapseRight => component.canCollapseRight ?? (state is RightCollapsed);
 
-  /// Whether either panel is currently collapsed.
-  bool get isCollapsed => state.isCollapsed;
-
   /// Whether the left (or top) panel is collapsed.
   bool get isLeftCollapsed => state.isLeftCollapsed;
 
   /// Whether the right (or bottom) panel is collapsed.
   bool get isRightCollapsed => state.isRightCollapsed;
-
-  /// Whether neither panel is collapsed or hidden.
-  bool get isSplit => state.isSplit;
-
-  /// Backwards-compatible alias for [isSplit].
-  bool get isUncollapsed => state.isSplit;
-
-  /// Whether either panel is hidden completely.
-  bool get isHidden => state.isHidden;
-
-  /// Whether the left (or top) panel is hidden.
-  bool get isLeftHidden => state.isLeftHidden;
-
-  /// Whether the right (or bottom) panel is hidden.
-  bool get isRightHidden => state.isRightHidden;
 
   /// Collapses the left (or top) panel.
   void collapseLeft() {
@@ -376,14 +338,9 @@ class SplitPanelState extends State<SplitPanel> {
         final maxRatio = component.maxValue ?? 0.85;
         minFirst = totalSize * minRatio;
         maxFirst = totalSize * maxRatio;
-      } else if (component.absoluteFirst) {
+      } else {
         minFirst = component.minValue ?? 100.0;
         maxFirst = component.maxValue ?? (totalSize - 100.0);
-      } else {
-        final minSecond = component.minValue ?? 100.0;
-        final maxSecond = component.maxValue ?? (totalSize - 100.0);
-        minFirst = totalSize - maxSecond;
-        maxFirst = totalSize - minSecond;
       }
 
       final minSecond = totalSize - maxFirst;
@@ -507,11 +464,8 @@ class SplitPanelState extends State<SplitPanel> {
     if (component.useRatio) {
       final ratio = firstSize / totalSize;
       return ratio.clamp(component.minValue ?? 0.15, component.maxValue ?? 0.85);
-    } else if (component.absoluteFirst) {
-      return firstSize.clamp(component.minValue ?? 100.0, component.maxValue ?? (totalSize - 100.0));
     } else {
-      final secondVal = totalSize - firstSize;
-      return secondVal.clamp(component.minValue ?? 100.0, component.maxValue ?? (totalSize - 100.0));
+      return firstSize.clamp(component.minValue ?? 100.0, component.maxValue ?? (totalSize - 100.0));
     }
   }
 
@@ -519,11 +473,9 @@ class SplitPanelState extends State<SplitPanel> {
     if (component.useRatio) {
       final ratio = 1.0 - (secondSize / totalSize);
       return ratio.clamp(component.minValue ?? 0.15, component.maxValue ?? 0.85);
-    } else if (component.absoluteFirst) {
+    } else {
       final firstVal = totalSize - secondSize;
       return firstVal.clamp(component.minValue ?? 100.0, component.maxValue ?? (totalSize - 100.0));
-    } else {
-      return secondSize.clamp(component.minValue ?? 100.0, component.maxValue ?? (totalSize - 100.0));
     }
   }
 
@@ -573,12 +525,8 @@ class SplitPanelState extends State<SplitPanel> {
         rightDisplay = null;
         showDragHandle = true;
       case Split(:final value):
-        leftFlex = component.useRatio
-            ? Flex(grow: value, basis: .zero)
-            : (component.absoluteFirst ? Flex(grow: 0, basis: value.px) : const Flex(grow: 1, basis: .zero));
-        rightFlex = component.useRatio
-            ? Flex(grow: 1 - value, basis: .zero)
-            : (component.absoluteFirst ? const Flex(grow: 1, basis: .zero) : Flex(grow: 0, basis: value.px));
+        leftFlex = component.useRatio ? Flex(grow: value, basis: .zero) : Flex(grow: 0, basis: value.px);
+        rightFlex = component.useRatio ? Flex(grow: 1 - value, basis: .zero) : const Flex(grow: 1, basis: .zero);
         leftDisplay = null;
         rightDisplay = null;
         showDragHandle = true;
