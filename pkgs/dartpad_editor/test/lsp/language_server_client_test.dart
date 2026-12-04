@@ -22,28 +22,20 @@ Map<String, dynamic> _edit(
   'newText': newText,
 };
 
-class FakeWorkspace implements WorkspaceResourceApi {
+class FakeWorkspace {
   final Map<String, String> files = {};
   Error? writeError;
 
   Uri get workspaceFolder => Uri.parse('file:///workspace/');
 
-  @override
-  Future<bool> fileExist(String path) async => files.containsKey(path);
-
-  @override
   Future<String> readFileAsText(String path) async => files[path]!;
 
-  @override
   Future<void> writeFileFromText(String path, String text) async {
     if (writeError case final error?) {
       throw error;
     }
     files[path] = text;
   }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class FakeCodeMirrorLspClient implements CodeMirrorLspClient {
@@ -124,7 +116,7 @@ void main() {
     test('initializes at the project root while preserving workspace-relative paths', () async {
       expect(initializedRootUri, 'file:///workspace/example/');
 
-      final diagnosticActivity = client.analyzerActivityStream.first;
+      final diagnosticPublished = client.diagnosticsStream.first;
       serverMessages.add({
         'method': 'textDocument/publishDiagnostics',
         'params': {
@@ -139,7 +131,7 @@ void main() {
           ],
         },
       });
-      await diagnosticActivity;
+      await diagnosticPublished;
 
       expect(client.allDiagnostics.single.fileName, 'example/lib/main.dart');
 
@@ -169,8 +161,12 @@ void main() {
     });
 
     test('serializes diagnostics and analyzer status into observable state', () async {
-      workspace.files['lib/main.dart'] = 'void main() {}';
-      final activitiesFuture = client.analyzerActivityStream.take(2).toList();
+      final eventOrder = <String>[];
+      final diagnosticsPublished = client.diagnosticsStream.first.then((_) => eventOrder.add('diagnostics'));
+      final analysisStarted = client.analyzerActivityStream.first.then((activity) {
+        eventOrder.add('status');
+        return activity;
+      });
 
       serverMessages.add({
         'method': 'textDocument/publishDiagnostics',
@@ -196,10 +192,9 @@ void main() {
         },
       });
 
-      final activities = await activitiesFuture;
-      expect(activities[0], isA<AnalyzerDiagnosticsActivity>());
-      expect(activities[1], isA<AnalyzerStatusActivity>());
-      expect(client.isAnalyzing, isTrue);
+      await diagnosticsPublished;
+      expect((await analysisStarted).isAnalyzing, isTrue);
+      expect(eventOrder, ['diagnostics', 'status']);
       expect(client.allDiagnostics, hasLength(1));
       expect(client.allDiagnostics.single.fileName, 'lib/main.dart');
       expect(client.allDiagnostics.single.diagnostic.message, 'A problem');
@@ -214,13 +209,11 @@ void main() {
           'value': {'kind': 'end'},
         },
       });
-      expect((await analysisEnded as AnalyzerStatusActivity).isAnalyzing, isFalse);
-      expect(client.isAnalyzing, isFalse);
+      expect((await analysisEnded).isAnalyzing, isFalse);
     });
 
     test('removes cached diagnostics when a file is moved', () async {
-      workspace.files['old.dart'] = '';
-      final diagnosticActivity = client.analyzerActivityStream.first;
+      final diagnosticPublished = client.diagnosticsStream.first;
       serverMessages.add({
         'method': 'textDocument/publishDiagnostics',
         'params': {
@@ -235,7 +228,7 @@ void main() {
           ],
         },
       });
-      await diagnosticActivity;
+      await diagnosticPublished;
 
       workspaceEvents.add(
         WorkspaceChangeEvent(
@@ -246,7 +239,7 @@ void main() {
       );
       expect(client.allDiagnostics, isEmpty);
 
-      final newDiagnosticActivity = client.analyzerActivityStream.first;
+      final newDiagnosticsPublished = client.diagnosticsStream.first;
       serverMessages.add({
         'method': 'textDocument/publishDiagnostics',
         'params': {
@@ -261,7 +254,7 @@ void main() {
           ],
         },
       });
-      await newDiagnosticActivity;
+      await newDiagnosticsPublished;
       expect(client.allDiagnostics.single.fileName, 'new.dart');
 
       workspaceEvents.add(
