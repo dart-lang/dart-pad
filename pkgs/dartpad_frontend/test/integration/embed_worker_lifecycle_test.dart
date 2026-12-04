@@ -5,6 +5,7 @@
 // Integration test using the bundled Flutter SDK, real workers and preview
 // iframes: dart test test/integration/embed_worker_lifecycle_test.dart
 @TestOn('browser')
+@Tags(['sdk-assets'])
 @Timeout(Duration(minutes: 3))
 library;
 

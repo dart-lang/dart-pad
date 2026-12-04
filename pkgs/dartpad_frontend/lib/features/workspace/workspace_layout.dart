@@ -49,56 +49,70 @@ final class WorkspaceLayout extends StatelessComponent {
       listenable: panels.layoutListenable,
       builder: (_, _) {
         final isLargeScreen = !panels.isSmallScreen;
-        return div(classes: 'workspace-layout${isLargeScreen ? '' : ' workspace-layout-small'}', [
-          SplitPanel(
-            state: panels.fileTreeListenable,
-            onStateChanged: panels.updateFileTree,
-            useRatio: false,
-            minValue: _minFileTreeWidth,
-            maxValue: _maxFileTreeWidth,
-            canCollapseLeft: isLargeScreen,
-            left: _FileTreePanel(controller: panels, child: fileTree),
-            right: ValueListenableBuilder(
-              listenable: panels.fileTreeListenable,
-              builder: (_, fileTree) => div(
-                classes: 'workspace-content editor-shell-content',
-                attributes: {if (!isLargeScreen && fileTree.isSplit) 'inert': ''},
-                [
-                  // The same ancestors host the iframe in every layout. Even reattaching
-                  // the same iframe node would discard its running browsing context.
-                  SplitPanel(
-                    state: _PreviewSplitListenable(
-                      panels.previewListenable,
-                      isLargeScreen: isLargeScreen,
-                      showOutput: showOutput,
+        final hideMobilePreview = !isLargeScreen && !showOutput;
+        return div(
+          classes: 'workspace-layout${isLargeScreen ? '' : ' workspace-layout-small'}',
+          [
+            SplitPanel(
+              state: panels.fileTreeListenable,
+              onStateChanged: panels.updateFileTree,
+              useRatio: false,
+              minValue: _minFileTreeWidth,
+              maxValue: _maxFileTreeWidth,
+              canCollapseLeft: isLargeScreen,
+              left: _FileTreePanel(controller: panels, child: fileTree),
+              right: ValueListenableBuilder(
+                listenable: panels.fileTreeListenable,
+                builder: (_, fileTree) => div(
+                  classes: 'workspace-content editor-shell-content',
+                  attributes: {
+                    if (!isLargeScreen && fileTree.isSplit) 'inert': '',
+                  },
+                  [
+                    // The same ancestors host the iframe in every layout. Even reattaching
+                    // the same iframe node would discard its running browsing context.
+                    SplitPanel(
+                      state: _PreviewSplitListenable(
+                        panels.previewListenable,
+                        isLargeScreen: isLargeScreen,
+                        showOutput: showOutput,
+                      ),
+                      onStateChanged: panels.updatePreview,
+                      // The right pane is the preview. Only large screens use its
+                      // collapsed rail; small screens switch panes through tabs.
+                      canCollapseRight: isLargeScreen,
+                      minValue: isEmbed ? _minEmbedEditorFraction : _minStandaloneEditorFraction,
+                      maxValue: isEmbed ? _maxEmbedEditorFraction : _maxStandaloneEditorFraction,
+                      left: editor,
+                      right: Component.apply(
+                        classes: hideMobilePreview ? 'workspace-preview-offscreen' : null,
+                        attributes: {if (hideMobilePreview) 'inert': ''},
+                        child: preview,
+                      ),
                     ),
-                    onStateChanged: panels.updatePreview,
-                    // The right pane is the preview. Only large screens use its
-                    // collapsed rail; small screens switch panes through tabs.
-                    canCollapseRight: isLargeScreen,
-                    minValue: isEmbed ? _minEmbedEditorFraction : _minStandaloneEditorFraction,
-                    maxValue: isEmbed ? _maxEmbedEditorFraction : _maxStandaloneEditorFraction,
-                    left: editor,
-                    right: preview,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          if (!isLargeScreen)
-            ValueListenableBuilder(
-              listenable: panels.fileTreeListenable,
-              builder: (_, fileTree) => Component.fragment([
-                if (fileTree.isSplit)
-                  button(
-                    classes: 'file-tree-drawer-backdrop',
-                    attributes: const {'type': 'button', 'aria-label': 'Close file explorer', 'tabindex': '-1'},
-                    onClick: panels.closeSmallScreenFileTree,
-                    const [],
-                  ),
-              ]),
-            ),
-        ]);
+            if (!isLargeScreen)
+              ValueListenableBuilder(
+                listenable: panels.fileTreeListenable,
+                builder: (_, fileTree) => Component.fragment([
+                  if (fileTree.isSplit)
+                    button(
+                      classes: 'file-tree-drawer-backdrop',
+                      attributes: const {
+                        'type': 'button',
+                        'aria-label': 'Close file explorer',
+                        'tabindex': '-1',
+                      },
+                      onClick: panels.closeSmallScreenFileTree,
+                      const [],
+                    ),
+                ]),
+              ),
+          ],
+        );
       },
     );
   }
@@ -121,9 +135,7 @@ final class WorkspaceLayout extends StatelessComponent {
       minHeight: .zero,
       flexDirection: .column,
     ),
-    css('.file-tree-panel > .file-tree-rail').styles(
-      flex: const Flex(grow: 1, shrink: 0),
-    ),
+    css('.file-tree-panel > .file-tree-rail').styles(flex: const Flex(grow: 1, shrink: 0)),
     css('.editor-shell-content').styles(
       display: .flex,
       position: const .relative(),
@@ -137,12 +149,35 @@ final class WorkspaceLayout extends StatelessComponent {
       width: (200 / 3).percent,
       outline: const Outline(style: .none),
       overflow: .hidden,
-      shadow: BoxShadow(offsetX: 4.px, offsetY: .zero, blur: 16.px, color: const .rgba(0, 0, 0, 0.2)),
+      shadow: BoxShadow(
+        offsetX: 4.px,
+        offsetY: .zero,
+        blur: 16.px,
+        color: const .rgba(0, 0, 0, 0.2),
+      ),
       backgroundColor: colorContainer,
     ),
     css('.workspace-layout-small > .drag-handle').styles(display: .none),
+    // Preserve the iframe's size during Flutter startup in iOS Safari.
+    css('.workspace-content > .workspace-preview-offscreen').styles(
+      position: const .absolute(
+        top: .zero,
+        right: .zero,
+        bottom: .zero,
+        left: .zero,
+      ),
+      visibility: .hidden,
+      pointerEvents: .none,
+      // Override SplitPanel's inline display: none for the inactive mobile pane.
+      raw: {'display': 'flex !important'},
+    ),
     css('.file-tree-drawer-backdrop').styles(
-      position: const .absolute(top: .zero, right: .zero, bottom: .zero, left: .zero),
+      position: const .absolute(
+        top: .zero,
+        right: .zero,
+        bottom: .zero,
+        left: .zero,
+      ),
       zIndex: const ZIndex(10),
       padding: .zero,
       border: .none,
@@ -216,7 +251,9 @@ final class _FileTreePanelState extends State<_FileTreePanel> {
         return;
       }
       if (open) {
-        (_panelKey.currentNode as web.HTMLElement?)?.focus(web.FocusOptions(preventScroll: true));
+        (_panelKey.currentNode as web.HTMLElement?)?.focus(
+          web.FocusOptions(preventScroll: true),
+        );
       } else if (component.controller.isSmallScreen && (_returnFocus?.isConnected ?? false)) {
         _returnFocus?.focus(web.FocusOptions(preventScroll: true));
       }
@@ -249,7 +286,9 @@ final class _FileTreePanelState extends State<_FileTreePanel> {
       } else if (web.document.activeElement == panel ||
           web.document.activeElement == (key.shiftKey ? focusable.first : focusable.last)) {
         key.preventDefault();
-        (key.shiftKey ? focusable.last : focusable.first).focus(web.FocusOptions(preventScroll: true));
+        (key.shiftKey ? focusable.last : focusable.first).focus(
+          web.FocusOptions(preventScroll: true),
+        );
       }
     }
   }
@@ -260,7 +299,12 @@ final class _FileTreePanelState extends State<_FileTreePanel> {
     id: 'editor-file-tree',
     classes: 'file-tree-panel',
     attributes: {
-      if (_drawerOpen) ...{'role': 'dialog', 'aria-modal': 'true', 'aria-label': 'File explorer', 'tabindex': '-1'},
+      if (_drawerOpen) ...{
+        'role': 'dialog',
+        'aria-modal': 'true',
+        'aria-label': 'File explorer',
+        'tabindex': '-1',
+      },
     },
     events: {'keydown': _onKeyDown},
     [component.child],
@@ -277,7 +321,11 @@ final class _FileTreePanelState extends State<_FileTreePanel> {
 /// Notifications come from the desktop split; tab and screen-size changes replace
 /// this adapter when [WorkspaceLayout] rebuilds. Neither changes the saved split.
 final class _PreviewSplitListenable implements ValueListenable<SplitState> {
-  const _PreviewSplitListenable(this._preview, {required this.isLargeScreen, required this.showOutput});
+  const _PreviewSplitListenable(
+    this._preview, {
+    required this.isLargeScreen,
+    required this.showOutput,
+  });
 
   final ValueListenable<SplitState> _preview;
   final bool isLargeScreen;
