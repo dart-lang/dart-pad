@@ -306,6 +306,13 @@ void main() {
     Future<void> selectOutputTab() => click('.small-screen-tab-bar-tab:nth-child(2)');
     Future<void> selectCodeTab() => click('.small-screen-tab-bar-tab:first-child');
 
+    void expectMobilePreview({required bool visible}) {
+      final preview = web.document.querySelector('.preview-container')! as web.HTMLElement;
+      expect(preview.style.display, isNot('none'));
+      expect(web.window.getComputedStyle(preview).visibility, visible ? 'visible' : 'hidden');
+      expect(preview.hasAttribute('inert'), !visible);
+    }
+
     Future<void Function()> attachPreviewProbe() async {
       final preview = find.byType(PreviewContainer).evaluate().single.component as PreviewContainer;
       final frame = web.HTMLIFrameElement()..srcdoc = '<!doctype html><title>Preview probe</title>'.toJS;
@@ -487,7 +494,7 @@ void main() {
 
         await click('.small-screen-file-tree-button');
         await selectOutputTab();
-        expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+        expectMobilePreview(visible: true);
         expect(fileTreeSplit().state, const LeftHidden(200));
         // Opening the drawer leaves Output mounted and selected underneath it.
         final expectPreviewAlive = await attachPreviewProbe();
@@ -780,7 +787,7 @@ void main() {
             expect(web.document.querySelector('.small-screen-tab-bar'), isNotNull);
             await selectOutputTab();
             expect(panels.preview, embed ? const RightHidden(0.6) : const RightCollapsed(0.6));
-            expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+            expectMobilePreview(visible: true);
             await selectCodeTab();
           }
         });
@@ -861,19 +868,19 @@ void main() {
 
       await selectOutputTab();
       expect(web.document.querySelector('.small-screen-tab-bar-tab.active')!.textContent, 'Output');
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+      expectMobilePreview(visible: true);
       expect((web.document.querySelector('.editor-host')! as web.HTMLElement).style.display, 'none');
 
       // Mobile visibility follows the selected tab even if the desktop panel hides again.
       panels.updatePreview(const RightHidden(0.6));
       await pumpEventQueue();
       expect(web.document.querySelector('.small-screen-tab-bar'), isNotNull);
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+      expectMobilePreview(visible: true);
       await selectCodeTab();
       expect(web.document.querySelector('.small-screen-tab-bar-tab.active')!.textContent, 'Code');
       expect(web.document.querySelector('.cm-editor'), isNotNull);
       expect((web.document.querySelector('.editor-host')! as web.HTMLElement).style.display, isNot('none'));
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, 'none');
+      expectMobilePreview(visible: false);
     });
 
     testClient('mobile Output stays selected after desktop collapse and Run switches back from Code', (tester) async {
@@ -885,7 +892,7 @@ void main() {
 
       await _resizeWindow(600);
       expect(web.document.querySelector('.small-screen-tab-bar-tab.active')!.textContent, 'Output');
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+      expectMobilePreview(visible: true);
       expect((web.document.querySelector('.editor-host')! as web.HTMLElement).style.display, 'none');
 
       await selectCodeTab();
@@ -893,7 +900,7 @@ void main() {
       expect((web.document.querySelector('.editor-host')! as web.HTMLElement).style.display, isNot('none'));
       await click('.main-editor-actions button');
       expect(web.document.querySelector('.small-screen-tab-bar-tab.active')!.textContent, 'Output');
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+      expectMobilePreview(visible: true);
       expect((web.document.querySelector('.editor-host')! as web.HTMLElement).style.display, 'none');
       final panels = (find.byType(EditorShell).evaluate().single.component as EditorShell).panelController;
       expect(panels.preview, const Split(0.6));
@@ -913,9 +920,9 @@ void main() {
       expect(web.document.querySelector('.app-footer'), isNotNull);
       expect(web.document.querySelector('.small-screen-tab-bar'), isNotNull);
       await selectOutputTab();
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+      expectMobilePreview(visible: true);
       await selectCodeTab();
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, 'none');
+      expectMobilePreview(visible: false);
 
       await _resizeWindow(1200);
       expect(web.document.querySelector('.app-bar'), isNotNull);
@@ -928,7 +935,7 @@ void main() {
       expect(web.document.querySelector('.app-bar'), isNull);
       expect(web.document.querySelector('.app-footer'), isNull);
       await selectOutputTab();
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+      expectMobilePreview(visible: true);
       await selectCodeTab();
       expect(web.document.querySelector('.cm-editor'), isNotNull);
       expect((web.document.querySelector('.editor-host')! as web.HTMLElement).style.display, isNot('none'));
@@ -943,7 +950,7 @@ void main() {
       expect(web.document.querySelector('#editor-navigation-panel'), isNull);
       expect(web.document.querySelector('.small-screen-tab-bar'), isNotNull);
       await selectOutputTab();
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+      expectMobilePreview(visible: true);
     });
 
     testClient('desktop panel sizes and Console selection survive a narrow layout and back', (tester) async {
@@ -959,7 +966,7 @@ void main() {
 
       await _resizeWindow(600);
       expect(web.document.querySelector('.small-screen-tab-bar'), isNotNull);
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, 'none');
+      expectMobilePreview(visible: false);
       expect(fileTreeSplit().state, const LeftHidden(240));
       expect(web.document.querySelector('.small-screen-file-tree-button'), isNotNull);
       expectConsoleSelected();
@@ -987,12 +994,12 @@ void main() {
       await click('button[aria-label="Hide bottom panel"]');
 
       await selectOutputTab();
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+      expectMobilePreview(visible: true);
       expect((web.document.querySelector('.editor-host')! as web.HTMLElement).style.display, 'none');
       expect(web.document.querySelector('.bottom-panel'), isNotNull);
 
       await selectCodeTab();
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, 'none');
+      expectMobilePreview(visible: false);
       expect(web.document.querySelector('.cm-editor'), isNotNull);
       expect((web.document.querySelector('.editor-host')! as web.HTMLElement).style.display, isNot('none'));
       expect(web.document.querySelector('.file-tree-rail'), isNull);
