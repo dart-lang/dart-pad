@@ -35,6 +35,7 @@ void main() {
     repositories = [];
     sourceLoads = 0;
   });
+  tearDown(() => web.window.localStorage.removeItem('dartpad:sample'));
 
   App app(String query, {List<TestWorker>? workers}) => App(
     initialUri: Uri.parse(query),
@@ -67,6 +68,15 @@ void main() {
     expect(await repositories.single.workspaceResourceApi.folderExist('empty'), isTrue);
     expect(store.entries, hasLength(2));
     expect(store.state, same(store.entries[latest.id]!.state));
+  });
+
+  testClient('session id restores its saved entry over the remembered sample', (tester) async {
+    web.window.localStorage.setItem('dartpad:sample', 'dart');
+    await store.create(savedProject(query: '', text: 'most recent', sessionId: 1));
+    tester.pumpComponent(app('?s=1'));
+    await pumpEventQueue();
+    expect(sourceLoads, 0);
+    expect(await repositories.single.workspaceResourceApi.readFileAsText('lib/main.dart'), 'most recent');
   });
 
   testClient('restoring a session saved with another SDK shows no notice', (tester) async {

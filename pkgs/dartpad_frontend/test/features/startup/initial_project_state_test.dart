@@ -136,6 +136,32 @@ void main() {
       final explicit = ProjectRequest.fromUri(Uri.parse('?sample=counter&file=README.md'));
       expect(explicit.files, ['README.md']);
     });
+
+    test('remembered sample replaces the default only when no source is given', () {
+      for (final query in ['', '?s=3', '?file=README.md', '?embed=true']) {
+        final request = ProjectRequest.fromUri(Uri.parse(query), rememberedSampleId: 'dart');
+        expect((request.source as SampleProjectSource).sampleId, 'dart', reason: query);
+        expect(request.sampleInitialFile, 'bin/main.dart', reason: query);
+        expect(request.search, query, reason: query);
+      }
+
+      for (final remembered in [null, '', 'removed-sample']) {
+        final request = ProjectRequest.fromUri(Uri.parse(''), rememberedSampleId: remembered);
+        expect((request.source as SampleProjectSource).sampleId, isNull, reason: remembered);
+        expect(request.sampleInitialFile, 'lib/main.dart', reason: remembered);
+      }
+
+      final sample = ProjectRequest.fromUri(Uri.parse('?sample=sunflower'), rememberedSampleId: 'dart');
+      expect((sample.source as SampleProjectSource).sampleId, 'sunflower');
+      for (final query in ['?gist=abc', '?package=foo', '?url=https://example.com/a.tar']) {
+        final request = ProjectRequest.fromUri(Uri.parse(query), rememberedSampleId: 'dart');
+        expect(request.source, isNot(isA<SampleProjectSource>()), reason: query);
+        expect(request.sampleInitialFile, isNull, reason: query);
+      }
+      final apiDocs = ProjectRequest.fromUri(Uri.parse('?sample_id=material.AppBar.1'), rememberedSampleId: 'dart');
+      expect(apiDocs.source, isA<FlutterApiDocsProjectSource>());
+      expect(apiDocs.sampleInitialFile, 'lib/main.dart');
+    });
   });
 
   group('InitialProjectState', () {

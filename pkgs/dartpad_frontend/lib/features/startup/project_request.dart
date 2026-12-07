@@ -42,12 +42,15 @@ final class ProjectRequest {
   ///
   /// Other query parameters, including the independent `embed` UI option, are
   /// retained in [query].
-  factory ProjectRequest.fromUri(Uri uri) {
+  factory ProjectRequest.fromUri(Uri uri, {String? rememberedSampleId}) {
     final parameters = QueryParameters.fromUri(uri);
+    final remembered = parameters.source == null && rememberedSampleId != null
+        ? Examples.getById(rememberedSampleId)
+        : null;
     final example = switch (parameters.source) {
       UrlSourceSelection() || PackageSourceSelection() || GistSourceSelection() => null,
       SampleSourceSelection(:final sampleId) => Examples.getById(sampleId),
-      _ => Examples.defaultExample,
+      _ => remembered ?? Examples.defaultExample,
     };
     return ProjectRequest._(
       source: switch (parameters.source) {
@@ -59,7 +62,7 @@ final class ProjectRequest {
           channel: channel,
         ),
         SampleSourceSelection(:final sampleId) => SampleProjectSource(sampleId),
-        null => const SampleProjectSource(),
+        null => SampleProjectSource(remembered?.id),
       },
       parameters: parameters,
       sampleInitialFile: example?.initialFile,

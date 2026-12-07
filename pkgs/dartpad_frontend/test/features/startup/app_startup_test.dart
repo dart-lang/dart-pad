@@ -57,7 +57,10 @@ void main() {
   });
 
   // Reset href so that query parameters don't leak between tests
-  tearDown(() => web.window.history.replaceState(null, '', initialUrl));
+  tearDown(() {
+    web.window.history.replaceState(null, '', initialUrl);
+    web.window.localStorage.removeItem('dartpad:sample');
+  });
 
   for (final (device, userAgent, enableAnalyzer) in [
     ('mobile', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148 Safari/604.1', false),
@@ -1547,6 +1550,52 @@ void main() {
     }
   }
 
+  for (final embed in [false, true]) {
+    testClient('a URL without a source opens the remembered sample, embed=$embed', (tester) async {
+      web.window.localStorage.setItem('dartpad:sample', 'fibonacci');
+      final sources = <ProjectSource>[];
+      tester.pumpComponent(
+        App(
+          projectStore: MemoryProjectStore(),
+          initialUri: Uri.parse('?embed=$embed'),
+          loadSource: (source) async {
+            sources.add(source);
+            return contents({'bin/main.dart': 'void main() {}'});
+          },
+        ),
+      );
+      await pumpEventQueue();
+      expect((sources.single as SampleProjectSource).sampleId, embed ? null : 'fibonacci');
+      expect(web.window.localStorage.getItem('dartpad:sample'), 'fibonacci');
+    });
+
+    testClient('a loaded sample is remembered outside embeds, embed=$embed', (tester) async {
+      tester.pumpComponent(
+        App(
+          projectStore: MemoryProjectStore(),
+          initialUri: Uri.parse('?sample=dart&embed=$embed'),
+          loadSource: (_) async => contents({'bin/main.dart': 'void main() {}'}),
+        ),
+      );
+      await pumpEventQueue();
+      expect(web.window.localStorage.getItem('dartpad:sample'), embed ? null : 'dart');
+    });
+  }
+
+  testClient('a sample that fails to load is not remembered', (tester) async {
+    web.window.localStorage.setItem('dartpad:sample', 'dart');
+    tester.pumpComponent(
+      App(
+        projectStore: MemoryProjectStore(),
+        initialUri: Uri.parse('?sample=removed-sample'),
+        loadSource: (source) => source.loadProject(),
+      ),
+    );
+    await pumpEventQueue();
+    expect(web.document.querySelector('[role="alertdialog"]'), isNotNull);
+    expect(web.window.localStorage.getItem('dartpad:sample'), 'dart');
+  });
+
   for (final hasMain in [true, false]) {
     testClient('missing README opens main when available, hasMain=$hasMain', (tester) async {
       tester.pumpComponent(
@@ -1749,6 +1798,7 @@ void main() {
         expect(loadedSamples.last, sample);
         expect(web.document.querySelector('.cm-content')!.textContent, contains('print("$sample")'));
         expect(Uri.parse(web.window.location.href).queryParameters['sample'], sample);
+        expect(web.window.localStorage.getItem('dartpad:sample'), sample);
       }
       expect(loadedSamples, ['counter', 'sunflower', 'dart', 'flutter']);
 

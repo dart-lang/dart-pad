@@ -56,6 +56,7 @@ import 'features/startup/project_loader.dart';
 import 'features/startup/project_request.dart';
 import 'features/startup/project_source.dart';
 import 'features/startup/query_parameters.dart';
+import 'features/startup/remembered_sample.dart';
 import 'features/workspace/data/workspace_repository.dart';
 import 'features/workspace/embed_message_controller.dart';
 import 'features/workspace/embed_runtime_controller.dart';
@@ -195,7 +196,7 @@ final class _AppState extends State<App> {
     PersistenceLoadStrategy? loadStrategy;
     try {
       await _loadingTasks.runTask(TaskKind.loadingCode, () async {
-        final request = ProjectRequest.fromUri(uri);
+        final request = ProjectRequest.fromUri(uri, rememberedSampleId: _isEmbedMode ? null : readRememberedSample());
         final previous = _activeSession;
         try {
           await previous?.tabs.saveAllTabs();
@@ -244,6 +245,9 @@ final class _AppState extends State<App> {
 
   Future<_LoadedProject> _loadProjectFromSource(ProjectRequest request, {String? preferredSdkChannel}) async {
     final contents = await component.loadSource(request.source);
+    if (request.source case SampleProjectSource(:final sampleId?) when !_isEmbedMode) {
+      rememberSample(sampleId);
+    }
     return _LoadedProject(
       request: request,
       initialState: InitialProjectState.resolve(
