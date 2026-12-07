@@ -39,7 +39,7 @@ void openEditorLink(
 }
 
 _LinkKind _classifyLink(Uri uri) {
-  if (uri.host.isNotEmpty && (uri.isScheme('http') || uri.isScheme('https'))) {
+  if (isExternalHttpUri(uri)) {
     return .external;
   }
   if (!uri.hasScheme && !uri.hasAuthority && uri.path.isNotEmpty) {
@@ -58,16 +58,12 @@ Future<void> _openWorkspaceLink(
   required String projectRoot,
   required TabsViewModel tabs,
 }) async {
-  final String path;
-  try {
-    final decodedPath = Uri.decodeComponent(uri.path);
-    path = decodedPath.startsWith('/')
-        ? joinWorkspacePath(projectRoot, decodedPath.substring(1))
-        : joinWorkspacePath(parentWorkspacePath(sourcePath), decodedPath);
-  } on FormatException {
-    return;
-  }
-  if (path.isEmpty || !isWithinWorkspaceFolder(path, projectRoot)) {
+  final path = resolveWorkspaceUriPath(
+    uri,
+    sourcePath: sourcePath,
+    projectRoot: projectRoot,
+  );
+  if (path == null) {
     return;
   }
 

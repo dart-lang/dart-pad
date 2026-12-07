@@ -84,4 +84,67 @@ void main() {
   test('rebaseWorkspacePath leaves paths outside the source folder unchanged', () {
     expect(rebaseWorkspacePath('library/main.dart', 'lib', 'src'), 'library/main.dart');
   });
+
+  test('resolveWorkspaceUriPath resolves relative and root-relative references within projectRoot', () {
+    expect(
+      resolveWorkspaceUriPath(Uri.parse('assets/logo.png'), sourcePath: 'README.md', projectRoot: ''),
+      'assets/logo.png',
+    );
+    expect(
+      resolveWorkspaceUriPath(Uri.parse('./logo.png'), sourcePath: 'docs/README.md', projectRoot: ''),
+      'docs/logo.png',
+    );
+    expect(
+      resolveWorkspaceUriPath(
+        Uri.parse('../images/My%20Logo.png?raw=true#dark'),
+        sourcePath: 'docs/README.md',
+        projectRoot: '',
+      ),
+      'images/My Logo.png',
+    );
+    expect(
+      resolveWorkspaceUriPath(
+        Uri.parse('/assets/logo.png'),
+        sourcePath: 'example/docs/README.md',
+        projectRoot: 'example',
+      ),
+      'example/assets/logo.png',
+    );
+  });
+
+  test('resolveWorkspaceUriPath rejects external, empty, invalid, and escaping URIs', () {
+    for (final reference in [
+      'https://dart.dev/logo.png',
+      'http://example.com/logo.png',
+      '//example.com/logo.png',
+      'mailto:hello@example.com',
+      '#heading',
+      '?raw=true',
+      '',
+      '../../outside.png',
+      '../../../outside.png',
+      '%2Fassets/logo.png',
+      '/%2Foutside.png',
+      '%FF.png',
+    ]) {
+      expect(
+        resolveWorkspaceUriPath(
+          Uri.parse(reference),
+          sourcePath: 'example/docs/README.md',
+          projectRoot: 'example',
+        ),
+        isNull,
+        reason: 'reference: $reference',
+      );
+    }
+  });
+
+  test('isExternalHttpUri recognizes http and https URIs with a host', () {
+    expect(isExternalHttpUri(Uri.parse('https://dart.dev/logo.png')), isTrue);
+    expect(isExternalHttpUri(Uri.parse('http://example.com/logo.png')), isTrue);
+    expect(isExternalHttpUri(Uri.parse('https://')), isFalse);
+    expect(isExternalHttpUri(Uri.parse('mailto:hello@example.com')), isFalse);
+    expect(isExternalHttpUri(Uri.parse('assets/logo.png')), isFalse);
+    expect(isExternalHttpUri(Uri.parse('//example.com/logo.png')), isFalse);
+  });
 }
