@@ -77,14 +77,12 @@ final class WorkspaceLayout extends StatelessComponent {
                     // The right pane is the preview. Only large screens use its
                     // collapsed rail; small screens switch panes through tabs.
                     canCollapseRight: isLargeScreen,
+                    // Keep the hidden preview sized during Flutter startup in iOS Safari.
+                    keepHiddenPaneLaidOut: hideMobilePreview,
                     minValue: isEmbed ? _minEmbedEditorFraction : _minStandaloneEditorFraction,
                     maxValue: isEmbed ? _maxEmbedEditorFraction : _maxStandaloneEditorFraction,
                     left: editor,
-                    right: Component.apply(
-                      classes: hideMobilePreview ? 'workspace-preview-offscreen' : null,
-                      attributes: {if (hideMobilePreview) 'inert': ''},
-                      child: preview,
-                    ),
+                    right: preview,
                   ),
                 ],
               ),
@@ -146,14 +144,6 @@ final class WorkspaceLayout extends StatelessComponent {
       backgroundColor: colorContainer,
     ),
     css('.workspace-layout-small > .drag-handle').styles(display: .none),
-    // Preserve the iframe's size during Flutter startup in iOS Safari.
-    css('.workspace-content > .workspace-preview-offscreen').styles(
-      position: const .absolute(top: .zero, right: .zero, bottom: .zero, left: .zero),
-      visibility: .hidden,
-      pointerEvents: .none,
-      // Override SplitPanel's inline display: none for the inactive mobile pane.
-      raw: {'display': 'flex !important'},
-    ),
     css('.file-tree-drawer-backdrop').styles(
       position: const .absolute(top: .zero, right: .zero, bottom: .zero, left: .zero),
       zIndex: const ZIndex(10),
