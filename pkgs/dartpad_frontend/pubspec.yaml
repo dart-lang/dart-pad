@@ -21,6 +21,7 @@ dependencies:
   logging: ^1.3.0
   meta: ^1.16.0
   path: ^1.9.1
+  pub_semver: ^2.2.1
   retry: ^3.1.2
   tar: ^2.0.2
   web: ^1.1.1

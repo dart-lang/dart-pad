@@ -264,6 +264,22 @@ void main() {
         );
       });
 
+      test('raises bundled sample SDK constraints to the lowest available SDK only', () {
+        for (final (query, constraint) in [('?sample=dart', '^3.13.3-0'), ('?gist=abc', '^3.12.0')]) {
+          final project = contents({
+            'pubspec.yaml': 'name: sample\nenvironment:\n  sdk: ^3.12.0\n',
+            'lib/main.dart': 'void main() {}',
+          });
+          InitialProjectState.resolve(
+            ProjectRequest.fromUri(Uri.parse(query)),
+            project,
+            available,
+            preferredChannel: 'main',
+          );
+          expect(utf8.decode(project.readFile('pubspec.yaml')!), contains('sdk: $constraint'));
+        }
+      });
+
       test('fails for an unavailable SDK without generating a pubspec', () {
         final project = contents({'lib/main.dart': 'void main() {}'});
         expect(
