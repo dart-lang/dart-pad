@@ -198,11 +198,11 @@ jobs:
 
       # Apply the complementary exclusion at suite load time so unrelated
       # suites are never compiled in this job.
-      - name: Run browser suites with SDK bundles (dart2js)
+      - name: Run browser suites depending on SDK bundles (dart2js)
         working-directory: pkgs/dartpad_frontend
         run: dart test --compiler=dart2js --exclude-tags '!sdk-assets'
 
-      - name: Run browser suites with SDK bundles (dart2wasm)
+      - name: Run browser suites depending on SDK bundles (dart2wasm)
         id: sdk-tests-wasm
         if: ${{ !cancelled() && steps.sdk-assets.outcome == 'success' }}
         working-directory: pkgs/dartpad_frontend
