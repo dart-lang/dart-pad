@@ -6,6 +6,7 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:dartpad_editor/dartpad_editor.dart';
 
@@ -159,6 +160,7 @@ final class FileTreeActions {
   /// Creates the action bundle consumed by [FileTreeView].
   const FileTreeActions({
     required this.createFile,
+    required this.addFile,
     required this.createFolder,
     required this.renameFile,
     required this.renameFolder,
@@ -172,6 +174,12 @@ final class FileTreeActions {
 
   /// Creates and opens a file, returning whether the operation succeeded.
   final Future<bool> Function(String parentPath, String name) createFile;
+
+  /// Adds a file picked from the user's device and opens it, returning whether
+  /// the operation succeeded.
+  ///
+  /// The `readBytes` callback is only called once the file passes validation.
+  final Future<bool> Function(String parentPath, String name, int size, Future<Uint8List> Function() readBytes) addFile;
 
   /// Creates a folder in the selected folder.
   final Future<void> Function(String parentPath, String name) createFolder;

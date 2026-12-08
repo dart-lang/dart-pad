@@ -13,6 +13,7 @@ import '../../../app_styles.dart';
 import '../../bottom_panel/views/console_panel.dart';
 import '../../shared/components/button.dart';
 import '../../shared/components/button_group.dart';
+import '../../shared/components/container_style_rule.dart';
 import '../../shared/components/icon_button.dart';
 import '../../shared/components/split_panel.dart';
 import '../../shared/components/task_status_indicator.dart';
@@ -472,20 +473,4 @@ final class _PreviewContainerState extends State<PreviewContainer> {
       display: .inline,
     ),
   ];
-}
-
-/// Style rule that renders a CSS `@container` query.
-class ContainerStyleRule implements StyleRule {
-  const ContainerStyleRule(this.query, this.styles);
-
-  final String query;
-  final List<StyleRule> styles;
-
-  @override
-  String toCss([String indent = '']) {
-    const blockInset = '  ';
-    return '$indent@container $query {\n'
-        '${styles.map((r) => '${r.toCss('$indent$blockInset')}\n').join()}'
-        '$indent}';
-  }
 }

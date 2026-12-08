@@ -3,6 +3,7 @@
 // BSD-style license that can be found in the LICENSE file.
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:jaspr/jaspr.dart';
@@ -72,6 +73,7 @@ final class FileTreeViewModel extends ChangeNotifier {
   /// The actions that the file-tree view can invoke.
   FileTreeActions get actions => FileTreeActions(
     createFile: createFile,
+    addFile: addFile,
     createFolder: createFolder,
     renameFile: renameFile,
     renameFolder: renameFolder,
@@ -110,6 +112,40 @@ final class FileTreeViewModel extends ChangeNotifier {
       );
       final parent = workspace.root.getFolder(parentPath);
       await parent.getFile(name).writeContent('');
+      await refresh();
+      await tabs.openWorkspaceFile(targetPath);
+    });
+  }
+
+  /// Adds a file picked from the user's device to the target folder and opens
+  /// it, returning whether it succeeded.
+  ///
+  /// [readBytes] is only called once the file type, [size], and target path
+  /// have been validated.
+  Future<bool> addFile(
+    String parentPath,
+    String name,
+    int size,
+    Future<Uint8List> Function() readBytes,
+  ) async {
+    final targetPath = joinWorkspacePath(parentPath, name);
+    if (!_allowPath(parentPath) || !_allowPath(targetPath)) {
+      return false;
+    }
+    if (!isAddableFile(name)) {
+      _setOperationError('File not supported: "$name".');
+      return false;
+    }
+    if (size > maxAddedFileBytes) {
+      _setOperationError('File size too large, exceeds ${maxAddedFileBytes ~/ (1024 * 1024)} MB.');
+      return false;
+    }
+    return _runMutation(() async {
+      await workspace.ensureTargetAvailable(
+        sourcePath: '',
+        targetPath: targetPath,
+      );
+      await workspace.writeFileFromBytes(targetPath, await readBytes());
       await refresh();
       await tabs.openWorkspaceFile(targetPath);
     });
