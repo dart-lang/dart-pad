@@ -140,7 +140,11 @@ Frontend checks and builds, from `pkgs/dartpad_frontend`:
 | Check formatting | `dart format --output=none --set-exit-if-changed lib test tool` |
 | Analyze          | `dart analyze --fatal-infos`                                    |
 | Test in Chrome   | `dart test`                                                     |
+| Test SDK bundles | `dart test -P sdk-assets`                                       |
 | Build            | `dart run jaspr_cli:jaspr build`                                |
+
+SDK bundle tests are skipped by default. Generate the SDK assets first, as shown
+above, then use the `sdk-assets` preset to run those tests separately.
 
 ## Further reading
 
