@@ -117,6 +117,10 @@ interface class PreviewViewModel extends ChangeNotifier implements RunAvailabili
   PreviewSandbox? _sandbox;
   String? _runningPath;
   RunMode? _runningMode;
+
+  /// Whether the last launch's `main()` threw synchronously. The SDK then
+  /// treats the sandbox as never run, so it cannot be hot restarted.
+  bool _mainThrew = false;
   final List<StreamSubscription<String>> _subscriptions = [];
   bool _disposed = false;
   int _operationId = 0;
@@ -207,7 +211,7 @@ interface class PreviewViewModel extends ChangeNotifier implements RunAvailabili
       }
       // Set routing before run(), which may emit output before its future completes.
       _previewMode = runMode;
-      final reuse = _sandbox != null && _runningPath == entrypoint && _runningMode == runMode;
+      final reuse = _sandbox != null && !_mainThrew && _runningPath == entrypoint && _runningMode == runMode;
       if (!reuse) {
         await _closeSandbox();
         if (!_current(id)) {
@@ -413,9 +417,11 @@ interface class PreviewViewModel extends ChangeNotifier implements RunAvailabili
   /// report it as app output, like an uncaught async error.
   /// Remove once the DartPad SDK no longer rejects on sync throws.
   Future<({String log})> _guardMainThrow(Future<({String log})> Function() launch) async {
+    _mainThrew = false;
     try {
       return await launch();
     } on ExecutionFailedException catch (error) {
+      _mainThrew = true;
       if (_disposed) {
         return (log: '');
       }

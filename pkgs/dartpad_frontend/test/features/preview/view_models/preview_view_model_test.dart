@@ -357,6 +357,22 @@ void main() {
     );
   });
 
+  test('run after a sync throw from main starts a fresh sandbox instead of restarting', () async {
+    var runs = 0;
+    sandbox.onRun = () async {
+      if (++runs == 1) {
+        throw ExecutionFailedException('Exception: ups');
+      }
+    };
+
+    await preview.runCode('lib/main.dart', mode: RunMode.console);
+    await preview.runCode('lib/main.dart', mode: RunMode.console);
+
+    expect(sandbox.runCount, 2);
+    expect(sandbox.hotRestartCount, 0);
+    expect(preview.state, isA<PreviewDartReady>());
+  });
+
   test('Flutter start, hot reload, and restart use the same sandbox', () async {
     await preview.runCode('examples/counter/lib/main.dart', mode: RunMode.flutter);
     expect(preview.state, isA<PreviewRunning>());
