@@ -15,6 +15,46 @@ import 'package:jaspr_test/client_test.dart';
 import 'package:web/web.dart' as web;
 
 void main() {
+  testClient('switching mobile tabs preserves the preview and its layout', (tester) async {
+    final panels = PanelLayoutController(mode: WorkspaceMode.standalone, isSmallScreen: true);
+    final showOutput = ValueNotifier(false);
+    addTearDown(() async {
+      tester.binding.detachRootComponent();
+      await pumpEventQueue();
+      showOutput.dispose();
+      panels.dispose();
+    });
+    tester.pumpComponent(
+      div(styles: Styles(width: 400.px, height: 600.px), [
+        Style(styles: WorkspaceLayout.styles),
+        ValueListenableBuilder(
+          listenable: showOutput,
+          builder: (_, showOutput) => WorkspaceLayout(
+            fileTree: const div([]),
+            editor: const div(id: 'editor', []),
+            preview: const div(id: 'preview', []),
+            panels: panels,
+            showOutput: showOutput,
+          ),
+        ),
+      ]),
+    );
+    final editor = web.document.getElementById('editor')! as web.HTMLElement;
+    final preview = web.document.getElementById('preview')! as web.HTMLElement;
+
+    for (final output in [true, false, true]) {
+      showOutput.value = output;
+      await pumpEventQueue();
+      expect(web.document.getElementById('preview')!.isSameNode(preview), isTrue);
+      expect(editor.style.display, output ? 'none' : '');
+      expect(preview.hasAttribute('inert'), !output);
+      expect(web.window.getComputedStyle(preview).visibility, output ? 'visible' : 'hidden');
+      final bounds = preview.getBoundingClientRect();
+      expect(bounds.width, greaterThan(0));
+      expect(bounds.height, greaterThan(0));
+    }
+  });
+
   for (final showOutput in [false, true]) {
     testClient('mobile preview follows split updates without an ancestor rebuild: showOutput=$showOutput', (
       tester,
@@ -26,13 +66,16 @@ void main() {
         panels.dispose();
       });
       tester.pumpComponent(
-        WorkspaceLayout(
-          fileTree: const div([]),
-          editor: const div(id: 'editor', []),
-          preview: const div(id: 'preview', []),
-          panels: panels,
-          showOutput: showOutput,
-        ),
+        div(styles: Styles(width: 400.px, height: 600.px), [
+          Style(styles: WorkspaceLayout.styles),
+          WorkspaceLayout(
+            fileTree: const div([]),
+            editor: const div(id: 'editor', []),
+            preview: const div(id: 'preview', []),
+            panels: panels,
+            showOutput: showOutput,
+          ),
+        ]),
       );
       final split =
           (find.byType(SplitPanel).evaluate().singleWhere((element) => (element.component as SplitPanel).useRatio)
@@ -47,7 +90,17 @@ void main() {
         await pumpEventQueue();
         expect(split.state, showOutput ? LeftHidden(state.value) : RightHidden(state.value));
         expect(editor.style.display, showOutput ? 'none' : '');
-        expect(preview.style.display, showOutput ? '' : 'none');
+        final previewStyle = web.window.getComputedStyle(preview);
+        expect(previewStyle.visibility, showOutput ? 'visible' : 'hidden');
+        expect(preview.hasAttribute('inert'), !showOutput);
+        if (!showOutput) {
+          final bounds = preview.getBoundingClientRect();
+          final workspaceBounds = preview.parentElement!.getBoundingClientRect();
+          expect(bounds.width, greaterThan(0));
+          expect(bounds.height, greaterThan(0));
+          expect(bounds.width, workspaceBounds.width);
+          expect(bounds.height, workspaceBounds.height);
+        }
         expect(panels.preview, state);
       }
 
@@ -62,6 +115,8 @@ void main() {
       expect(split.state, const Split(0.4));
       expect(editor.style.display, '');
       expect(preview.style.display, '');
+      expect(web.window.getComputedStyle(preview).visibility, 'visible');
+      expect(preview.hasAttribute('inert'), isFalse);
       expect(editor.style.flexGrow, '0.4');
       expect(preview.style.flexGrow, '0.6');
       expect(web.document.getElementById('editor')!.isSameNode(editor), isTrue);

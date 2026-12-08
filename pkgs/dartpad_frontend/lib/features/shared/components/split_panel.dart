@@ -47,7 +47,7 @@ sealed class SplitState {
   };
 }
 
-/// The left (or top) panel is completely hidden (`display: none`) and the drag handle is hidden.
+/// The left (or top) panel and the drag handle are hidden.
 final class LeftHidden extends SplitState {
   const LeftHidden(this.lastSplitValue);
   final double lastSplitValue;
@@ -100,7 +100,7 @@ final class RightCollapsed extends SplitState {
   int get hashCode => Object.hash(RightCollapsed, lastSplitValue);
 }
 
-/// The right (or bottom) panel is completely hidden (`display: none`) and the drag handle is hidden.
+/// The right (or bottom) panel and the drag handle are hidden.
 final class RightHidden extends SplitState {
   const RightHidden(this.lastSplitValue);
   final double lastSplitValue;
@@ -188,6 +188,7 @@ class SplitPanel extends StatefulComponent {
     this.useRatio = true,
     this.isVertical = false,
     this.absoluteFirst = true,
+    this.keepHiddenPaneLaidOut = false,
     this.minValue,
     this.maxValue,
     super.key,
@@ -221,6 +222,12 @@ class SplitPanel extends StatefulComponent {
   /// When using absolute sizes, whether the absolute value applies to the first (left/top) panel.
   /// If false, it applies to the second (right/bottom) panel.
   final bool absoluteFirst;
+
+  /// Keeps the hidden pane sized and non-interactive instead of using `display: none`.
+  ///
+  /// The parent must be positioned and have a definite size so the hidden pane
+  /// can be absolutely positioned to fill it without affecting the visible pane.
+  final bool keepHiddenPaneLaidOut;
 
   /// The minimum allowable split value (ratio or pixel limit).
   final double? minValue;
@@ -540,6 +547,8 @@ class SplitPanelState extends State<SplitPanel> {
     final leftChild = component.left;
     final rightChild = component.right;
     final state = this.state;
+    final keepLeftLaidOut = component.keepHiddenPaneLaidOut && state is LeftHidden;
+    final keepRightLaidOut = component.keepHiddenPaneLaidOut && state is RightHidden;
 
     final Flex leftFlex;
     final Flex rightFlex;
@@ -551,14 +560,14 @@ class SplitPanelState extends State<SplitPanel> {
       case LeftHidden():
         leftFlex = const Flex.shrink(0);
         rightFlex = const Flex(grow: 1, basis: .zero);
-        leftDisplay = .none;
+        leftDisplay = keepLeftLaidOut ? null : .none;
         rightDisplay = null;
         showDragHandle = false;
       case RightHidden():
         leftFlex = const Flex(grow: 1, basis: .zero);
         rightFlex = const Flex.shrink(0);
         leftDisplay = null;
-        rightDisplay = .none;
+        rightDisplay = keepRightLaidOut ? null : .none;
         showDragHandle = false;
       case LeftCollapsed():
         leftFlex = const Flex.shrink(0);
@@ -588,8 +597,11 @@ class SplitPanelState extends State<SplitPanel> {
       _InheritedSplitPanel(
         data: SplitPanelData(splitPanelState: this, isLeft: true, state: state),
         child: Component.apply(
+          attributes: {if (keepLeftLaidOut) 'inert': ''},
           styles: Styles(
             display: leftDisplay,
+            position: keepLeftLaidOut ? const .absolute(top: .zero, right: .zero, bottom: .zero, left: .zero) : null,
+            visibility: keepLeftLaidOut ? .hidden : null,
             pointerEvents: isDragging ? .none : null,
             flex: leftFlex,
           ),
@@ -607,8 +619,11 @@ class SplitPanelState extends State<SplitPanel> {
       _InheritedSplitPanel(
         data: SplitPanelData(splitPanelState: this, isLeft: false, state: state),
         child: Component.apply(
+          attributes: {if (keepRightLaidOut) 'inert': ''},
           styles: Styles(
             display: rightDisplay,
+            position: keepRightLaidOut ? const .absolute(top: .zero, right: .zero, bottom: .zero, left: .zero) : null,
+            visibility: keepRightLaidOut ? .hidden : null,
             pointerEvents: isDragging ? .none : null,
             flex: rightFlex,
           ),

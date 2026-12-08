@@ -21,6 +21,56 @@ final class _SplitOwner extends ValueNotifier<SplitState> {
 
 void main() {
   group('SplitPanel', () {
+    for (final keepHiddenPaneLaidOut in [false, true]) {
+      testClient('hidden panes ${keepHiddenPaneLaidOut ? 'stay laid out' : 'use display none'}', (tester) async {
+        final owner = createSplitOwner(tester, const Split(0.5));
+        tester.pumpComponent(
+          div(
+            styles: Styles(display: .flex, position: const .relative(), width: 400.px, height: 300.px),
+            [
+              SplitPanel(
+                state: owner,
+                keepHiddenPaneLaidOut: keepHiddenPaneLaidOut,
+                left: const div(id: 'left-pane', []),
+                right: const div(id: 'right-pane', []),
+              ),
+            ],
+          ),
+        );
+        final left = web.document.getElementById('left-pane')! as web.HTMLElement;
+        final right = web.document.getElementById('right-pane')! as web.HTMLElement;
+
+        for (final hiddenState in [const LeftHidden(0.5), const RightHidden(0.5)]) {
+          owner.value = hiddenState;
+          await pumpEventQueue();
+          final hidden = hiddenState is LeftHidden ? left : right;
+          final visible = hiddenState is LeftHidden ? right : left;
+          expect(web.document.querySelector('.drag-handle'), isNull);
+          expect(hidden.style.display, keepHiddenPaneLaidOut ? '' : 'none');
+          expect(hidden.hasAttribute('inert'), keepHiddenPaneLaidOut);
+          expect(web.window.getComputedStyle(hidden).visibility, keepHiddenPaneLaidOut ? 'hidden' : 'visible');
+          expect(visible.style.display, isEmpty);
+          expect(visible.hasAttribute('inert'), isFalse);
+          if (keepHiddenPaneLaidOut) {
+            final hiddenBounds = hidden.getBoundingClientRect();
+            final visibleBounds = visible.getBoundingClientRect();
+            expect(hiddenBounds.width, 400);
+            expect(hiddenBounds.height, 300);
+            expect(visibleBounds.width, 400);
+            expect(visibleBounds.height, 300);
+          }
+
+          owner.value = const Split(0.5);
+          await pumpEventQueue();
+          expect(hidden.style.display, isEmpty);
+          expect(hidden.style.position, isEmpty);
+          expect(hidden.style.visibility, isEmpty);
+          expect(hidden.hasAttribute('inert'), isFalse);
+          expect(web.document.getElementById(hidden.id)!.isSameNode(hidden), isTrue);
+        }
+      });
+    }
+
     testClient('switches listeners when its owner changes', (tester) async {
       final first = _SplitOwner(initialState: const Split(0.6));
       final second = _SplitOwner(initialState: const RightHidden(0.4));
