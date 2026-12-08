@@ -303,6 +303,7 @@ class _ScrollFixtureState extends State<_ScrollFixture> {
                 ),
                 actions: FileTreeActions(
                   createFile: (_, _) async => true,
+                  addFile: (_, _, _, _) async => true,
                   createFolder: (_, _) async {},
                   renameFile: (_, _) async {},
                   renameFolder: (_, _) async {},
