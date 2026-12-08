@@ -8,6 +8,7 @@ library;
 import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
+import 'dart:typed_data';
 
 import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:dartpad_frontend/app_styles.dart';
@@ -107,9 +108,98 @@ void main() {
     expect(panel, isNotNull);
 
     final menuItems = web.document.querySelectorAll('.dropdown-menu-item');
-    expect(menuItems.length, 2);
+    expect(menuItems.length, 3);
     expect(menuItems.item(0)!.textContent, 'New File');
     expect(menuItems.item(1)!.textContent, 'New Folder');
+    expect(menuItems.item(2)!.textContent, 'Add from Device…');
+  });
+
+  testClient('renders a hidden file input that accepts addable file types', (tester) async {
+    tester.pumpComponent(
+      FileTreeView(
+        state: _state(workspace),
+        actions: _actions(),
+      ),
+    );
+
+    final input = web.document.querySelector('.file-tree-file-input') as web.HTMLInputElement?;
+    expect(input, isNotNull);
+    expect(input!.type, 'file');
+    expect(input.hasAttribute('hidden'), isTrue);
+    expect(input.accept, '.png,.jpg,.jpeg');
+  });
+
+  testClient('clicking "Add from Device…" opens the file picker', (tester) async {
+    tester.pumpComponent(
+      FileTreeView(
+        state: _state(workspace),
+        actions: _actions(),
+      ),
+    );
+
+    var pickerOpened = 0;
+    final input = web.document.querySelector('.file-tree-file-input') as web.HTMLInputElement;
+    input.addEventListener(
+      'click',
+      ((web.Event event) {
+        event.preventDefault();
+        pickerOpened++;
+      }).toJS,
+    );
+
+    (web.document.querySelector('.file-tree-add-button') as web.HTMLButtonElement).click();
+    await pumpEventQueue();
+    final addFileButton = web.document.querySelectorAll('.dropdown-menu-item').item(2) as web.HTMLButtonElement;
+    expect(addFileButton.textContent, 'Add from Device…');
+    addFileButton.click();
+    await pumpEventQueue();
+
+    expect(pickerOpened, 1);
+  });
+
+  testClient('passes the picked file to addFile in the target folder', (tester) async {
+    final calls = <(String, String, int, List<int>)>[];
+    var opened = 0;
+    tester.pumpComponent(
+      FileTreeView(
+        state: _state(workspace),
+        actions: _actions(
+          addFile: (parentPath, name, size, readBytes) async {
+            calls.add((parentPath, name, size, await readBytes()));
+            return true;
+          },
+        ),
+        onFileOpened: () => opened++,
+      ),
+    );
+
+    final input = web.document.querySelector('.file-tree-file-input') as web.HTMLInputElement;
+    input.addEventListener('click', ((web.Event event) => event.preventDefault()).toJS);
+    (web.document.querySelector('.file-tree-add-button') as web.HTMLButtonElement).click();
+    await pumpEventQueue();
+    (web.document.querySelectorAll('.dropdown-menu-item').item(2) as web.HTMLButtonElement).click();
+    await pumpEventQueue();
+
+    final transfer = web.DataTransfer();
+    transfer.items.add(
+      web.File(
+        [
+          Uint8List.fromList([1, 2, 3]).toJS,
+        ].toJS,
+        'logo.png',
+      ),
+    );
+    input.files = transfer.files;
+    input.dispatchEvent(web.Event('change'));
+    await pumpEventQueue();
+
+    expect(calls, hasLength(1));
+    expect(calls.single.$1, '');
+    expect(calls.single.$2, 'logo.png');
+    expect(calls.single.$3, 3);
+    expect(calls.single.$4, [1, 2, 3]);
+    expect(opened, 1);
+    expect(input.value, isEmpty);
   });
 
   testClient('clicking "New File" in dropdown menu triggers file creation input', (tester) async {
@@ -1371,6 +1461,7 @@ FileTreeState _stateWithFolder(WorkspaceResourceApi workspace) {
 
 FileTreeActions _actions({
   Future<void> Function(String parentPath, String name)? createFile,
+  Future<bool> Function(String parentPath, String name, int size, Future<Uint8List> Function() readBytes)? addFile,
   Future<void> Function(String parentPath, String name)? createFolder,
   Future<void> Function(String path)? deleteFile,
   Future<void> Function(String path)? deleteFolder,
@@ -1383,6 +1474,7 @@ FileTreeActions _actions({
       await createFile?.call(parent, name);
       return true;
     },
+    addFile: addFile ?? (_, _, _, _) async => true,
     createFolder: createFolder ?? (_, _) async {},
     renameFile: (_, _) async {},
     renameFolder: (_, _) async {},

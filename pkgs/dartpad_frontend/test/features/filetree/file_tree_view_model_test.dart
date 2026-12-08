@@ -12,6 +12,7 @@ import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:dartpad_frontend/features/filetree/file_tree_editor_delegate.dart';
 import 'package:dartpad_frontend/features/filetree/file_tree_models.dart';
 import 'package:dartpad_frontend/features/filetree/file_tree_view_model.dart';
+import 'package:dartpad_frontend/features/shared/supported_file_types.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:test/test.dart';
 
@@ -379,6 +380,77 @@ void main() {
 
     expect(viewModel.state.operationError, isNotNull);
     expect(operationLog, isEmpty);
+  });
+
+  group('addFile', () {
+    final pngBytes = Uint8List.fromList([0x89, 0x50, 0x4e, 0x47]);
+    late int readCount;
+
+    Future<Uint8List> readBytes() async {
+      readCount++;
+      return pngBytes;
+    }
+
+    setUp(() {
+      readCount = 0;
+    });
+
+    test('writes the picked bytes to the target folder', () async {
+      expect(await viewModel.addFile('lib', 'logo.png', pngBytes.length, readBytes), isTrue);
+
+      expect(workspace.files['lib/logo.png'], pngBytes);
+      expect(workspace.textWriteCount, 0);
+      expect(viewModel.state.operationError, isNull);
+    });
+
+    test('opens the added file in a tab', () async {
+      await viewModel.addFile('lib', 'logo.png', pngBytes.length, readBytes);
+
+      expect(tabs.openedFiles, ['lib/logo.png']);
+    });
+
+    test('shows the added file in the tree', () async {
+      await viewModel.addFile('lib', 'logo.png', pngBytes.length, readBytes);
+
+      final lib = viewModel.state.root.findFolder('lib')!;
+      expect(lib.children.map((child) => child.resource.path), contains('lib/logo.png'));
+    });
+
+    test('accepts extensions regardless of case', () async {
+      expect(await viewModel.addFile('lib', 'PHOTO.JPG', pngBytes.length, readBytes), isTrue);
+
+      expect(workspace.files, contains('lib/PHOTO.JPG'));
+    });
+
+    test('rejects unsupported file types without reading them', () async {
+      expect(await viewModel.addFile('lib', 'notes.txt', 4, readBytes), isFalse);
+
+      expect(viewModel.state.operationError, 'File not supported: "notes.txt".');
+      expect(readCount, 0);
+      expect(workspace.files, isNot(contains('lib/notes.txt')));
+    });
+
+    test('rejects files over the size limit without reading them', () async {
+      expect(await viewModel.addFile('lib', 'huge.png', maxAddedFileBytes + 1, readBytes), isFalse);
+
+      expect(viewModel.state.operationError, 'File size too large, exceeds 20 MB.');
+      expect(readCount, 0);
+      expect(workspace.files, isNot(contains('lib/huge.png')));
+    });
+
+    test('accepts files exactly at the size limit', () async {
+      expect(await viewModel.addFile('lib', 'big.png', maxAddedFileBytes, readBytes), isTrue);
+    });
+
+    test('rejects destination collisions without reading or overwriting', () async {
+      workspace.addTextFile('lib/logo.png', 'existing');
+
+      expect(await viewModel.addFile('lib', 'logo.png', pngBytes.length, readBytes), isFalse);
+
+      expect(viewModel.state.operationError, isNotNull);
+      expect(readCount, 0);
+      expect(String.fromCharCodes(workspace.files['lib/logo.png']!), 'existing');
+    });
   });
 
   test('renames in validate, save-all, LSP, physical-move order', () async {
