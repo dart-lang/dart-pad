@@ -196,17 +196,16 @@ jobs:
           done
           exit "$assetCheckFailed"
 
-      # Apply the complementary exclusion at suite load time so unrelated
-      # suites are never compiled in this job.
+      # The preset selects SDK-dependent suites before compilation.
       - name: Run browser suites depending on SDK bundles (dart2js)
         working-directory: pkgs/dartpad_frontend
-        run: dart test --compiler=dart2js --exclude-tags '!sdk-assets'
+        run: dart test --compiler=dart2js -P sdk-assets
 
       - name: Run browser suites depending on SDK bundles (dart2wasm)
         id: sdk-tests-wasm
         if: ${{ !cancelled() && steps.sdk-assets.outcome == 'success' }}
         working-directory: pkgs/dartpad_frontend
-        run: dart test --compiler=dart2wasm --exclude-tags '!sdk-assets'
+        run: dart test --compiler=dart2wasm -P sdk-assets
 
       # Verify the production Jaspr build (dual dart2wasm + dart2js fallback) in
       # PR presubmit; the browser tests cover both compilers but do not exercise
