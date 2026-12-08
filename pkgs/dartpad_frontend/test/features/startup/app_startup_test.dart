@@ -590,15 +590,17 @@ void main() {
     }
 
     for (final width in [600, 1200]) {
-      for (final (embed, hint) in [(true, ''), (true, '-tabs'), (false, '-tabs')]) {
+      for (final (embed, hint) in [(true, ''), (true, '+tabs'), (false, '-tabs')]) {
+        final singleFileBreadcrumbs = embed ? isNull : isNotNull;
+        final singleFileTabBar = embed || width < minLargeScreenWidth ? isNull : isNotNull;
         testClient('single-file navigation follows open files: width=$width, embed=$embed, panels=$hint', (
           tester,
         ) async {
           await mountApp(tester, width: width, embed: embed, files: ['lib/main.dart'], panelHints: [hint]);
           expect(web.document.querySelector('button[aria-label="Show editor tabs"]'), isNull);
           expect(web.document.querySelector('button[aria-label="Collapse editor tabs"]'), isNull);
-          expect(web.document.querySelector('.editor-tab-bar'), isNull);
-          expect(web.document.querySelector('.editor-breadcrumbs'), isNull);
+          expect(web.document.querySelector('.editor-tab-bar'), singleFileTabBar);
+          expect(web.document.querySelector('.editor-breadcrumbs'), singleFileBreadcrumbs);
 
           await openSecondFileViaDiagnostic();
 
@@ -627,8 +629,8 @@ void main() {
           await click('button[aria-label="Close README.md"]');
           expect(web.document.querySelector('button[aria-label="Show editor tabs"]'), isNull);
           expect(web.document.querySelector('button[aria-label="Collapse editor tabs"]'), isNull);
-          expect(web.document.querySelector('.editor-tab-bar'), isNull);
-          expect(web.document.querySelector('.editor-breadcrumbs'), isNull);
+          expect(web.document.querySelector('.editor-tab-bar'), singleFileTabBar);
+          expect(web.document.querySelector('.editor-breadcrumbs'), singleFileBreadcrumbs);
           expect(web.document.querySelector('.editor-tab-slot.active .cm-editor'), isNotNull);
           expect(
             fileTreeSplit().state,
@@ -703,7 +705,7 @@ void main() {
             embed: embed,
             download: download,
             split: 95,
-            panelHints: ['-console,-problems,-preview,-filetree,-tabs,+appbar,+statusbar'],
+            panelHints: ['-console,-problems,-preview,-filetree'],
           );
           final panels = (find.byType(EditorShell).evaluate().single.component as EditorShell).panelController;
           if (width == 1200) {
@@ -731,10 +733,11 @@ void main() {
           expectConsoleSelected();
           expect(fileTreeSplit().state, const Split(235));
           expect(panels.preview, const RightCollapsed(0.62));
-          expect(panels.appBar, PanelPresentationState.expanded);
-          expect(panels.statusBar, PanelPresentationState.expanded);
-          expect(panels.showEditorTabs, isFalse);
-          expect(panels.showBreadcrumbs, isFalse);
+          final barDefault = embed ? PanelPresentationState.hidden : PanelPresentationState.expanded;
+          expect(panels.appBar, barDefault);
+          expect(panels.statusBar, barDefault);
+          expect(panels.showEditorTabs, !embed);
+          expect(panels.showBreadcrumbs, !embed);
           await _resizeWindow(width == 1200 ? 600 : 1200);
           expectConsoleSelected();
           expect(
@@ -756,7 +759,7 @@ void main() {
             embed: embed,
             download: download,
             split: 60,
-            panelHints: ['-console,-problems,-preview,-tabs,-filetree,-appbar,-statusbar'],
+            panelHints: ['-console,-problems,-preview,-filetree,-appbar,-statusbar,-tabs,-tabbar'],
           );
           final panels = (find.byType(EditorShell).evaluate().single.component as EditorShell).panelController;
           void expectLayout({required bool loaded}) {
@@ -770,11 +773,12 @@ void main() {
               web.document.querySelectorAll('.bottom-panel [role="tab"]').length,
               loaded && !embed ? 2 : 0,
             );
-            expect(web.document.querySelector('.editor-tab-bar'), isNull);
-            expect(web.document.querySelector('.editor-breadcrumbs'), isNull);
+            final smallScreen = web.window.innerWidth < minLargeScreenWidth;
+            expect(web.document.querySelector('.editor-tab-bar'), embed || smallScreen ? isNull : isNotNull);
+            expect(web.document.querySelector('.editor-breadcrumbs'), loaded && !embed ? isNotNull : isNull);
             expect(web.document.querySelector('button[aria-label="Show editor tabs"]'), isNull);
-            expect(web.document.querySelector('.app-bar'), isNull);
-            expect(web.document.querySelector('.app-footer'), isNull);
+            expect(web.document.querySelector('.app-bar'), embed ? isNull : isNotNull);
+            expect(web.document.querySelector('.app-footer'), embed ? isNull : isNotNull);
           }
 
           expectLayout(loaded: false);
@@ -797,16 +801,19 @@ void main() {
             tester,
             width: width,
             embed: embed,
-            panelHints: ['+console,+preview,+tabs,+filetree,+appbar,+statusbar'],
+            panelHints: ['+console,+preview,+filetree,+appbar,+statusbar,+tabs,+tabbar'],
           );
           expect(fileTreeSplit().state, const Split(200));
           expect(bottomSplit().state, width == 600 && !embed ? const RightCollapsed(0.75) : const Split(0.75));
           expect(web.document.querySelectorAll('.bottom-panel [role="tab"]').length, 2);
           expect(web.document.querySelector('.console-panel'), width == 600 && !embed ? isNull : isNotNull);
-          expect(web.document.querySelector('.editor-tab-bar'), width < minLargeScreenWidth ? isNull : isNotNull);
-          expect(web.document.querySelector('.editor-breadcrumbs'), isNotNull);
-          expect(web.document.querySelector('.app-bar'), isNotNull);
-          expect(web.document.querySelector('.app-footer'), isNotNull);
+          expect(
+            web.document.querySelector('.editor-tab-bar'),
+            embed || width < minLargeScreenWidth ? isNull : isNotNull,
+          );
+          expect(web.document.querySelector('.editor-breadcrumbs'), embed ? isNull : isNotNull);
+          expect(web.document.querySelector('.app-bar'), embed ? isNull : isNotNull);
+          expect(web.document.querySelector('.app-footer'), embed ? isNull : isNotNull);
           if (width == 1200) {
             expect(previewSplit().state, const Split(0.7));
           }
@@ -929,11 +936,10 @@ void main() {
       expect(web.document.querySelector('.app-footer'), isNotNull);
     });
 
-    testClient('negative bar hints leave small-screen navigation usable', (tester) async {
-      await mountApp(tester, width: 600, embed: false, panelHints: ['-appbar,-statusbar,-tabs']);
-      expect(web.document.querySelector('.panel-visibility'), isNull);
-      expect(web.document.querySelector('.app-bar'), isNull);
-      expect(web.document.querySelector('.app-footer'), isNull);
+    testClient('retired bar hints leave small-screen navigation usable', (tester) async {
+      await mountApp(tester, width: 600, embed: false, panelHints: ['-appbar,-statusbar,-tabs,-tabbar']);
+      expect(web.document.querySelector('.app-bar'), isNotNull);
+      expect(web.document.querySelector('.app-footer'), isNotNull);
       await selectOutputTab();
       expectMobilePreview(visible: true);
       await selectCodeTab();

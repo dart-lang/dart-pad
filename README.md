@@ -60,31 +60,27 @@ Choose one source per URL.
 
 ### Panel configuration
 
-The URL sets each panel's initial state, but these are interpreted as hints.
-Existing panel controls can change the layout afterwards. The app bar and status bar
-do not have their own reopening controls.
+The `panels` parameter sets the initial state of the panels listed below.
+Existing panel controls can change the layout afterwards.
 
 Use comma-separated panel names, each prefixed with `+` or `-`.
 `+` expands a panel. `-` collapses it in standalone mode and hides it in embeds.
-The exception is `-tabs`, which hides tabs and breadcrumbs in both modes.
 
 ```text
-?embed=true&panels=+tabs,-filetree,-preview
+?embed=true&panels=+console,-filetree,-preview
 ```
 
-| Panel       | Standalone default | Embed default                                               |
-| ----------- | ------------------ | ----------------------------------------------------------- |
-| `console`   | Expanded           | Collapsed                                                   |
-| `problems`  | Expanded (active)  | Collapsed (active)                                          |
-| `preview`   | Expanded           | Expanded                                                    |
-| `tabs`      | Expanded           | Hidden, unless multiple distinct `file` values are supplied |
-| `filetree`  | Expanded           | Hidden                                                      |
-| `statusbar` | Expanded           | Hidden                                                      |
-| `appbar`    | Expanded           | Hidden                                                      |
+| Panel      | Standalone default | Embed default      |
+| ---------- | ------------------ | ------------------ |
+| `console`  | Expanded           | Collapsed          |
+| `problems` | Expanded (active)  | Collapsed (active) |
+| `preview`  | Expanded           | Expanded           |
+| `filetree` | Expanded           | Hidden             |
 
-Tabs and breadcrumbs are shown together whenever multiple files are open, even
-with `-tabs`, so users can switch between files. When only one file remains open,
-they return to the configured visibility.
+The app bar and status bar are visible in standalone mode and hidden in embeds.
+Embeds show editor navigation when multiple files are open or the URL supplies
+multiple distinct `file` values. Narrow layouts use breadcrumbs for the active
+file and show the Code and Output tabs in both modes.
 
 #### Bottom panel behavior
 
