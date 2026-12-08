@@ -5,9 +5,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:archive/archive.dart';
 import 'package:args/args.dart';
 import 'package:path/path.dart' as p;
+import 'package:tar/tar.dart';
 
 void main(List<String> args) {
   final argParser = ArgParser()
@@ -267,15 +267,18 @@ ${_generateAllList()}
 
   List<int> _archiveBytes(ExampleConfig example) {
     final projectDir = Directory(example.projectDir);
-    final archive = Archive();
+    late List<int> bytes;
+    final sink = tarConverter.startChunkedConversion(
+      ByteConversionSink.withCallback((data) => bytes = data),
+    );
 
     for (final file in _projectFiles(projectDir)) {
       final relativePath = _relativeProjectPath(file, projectDir);
-      final bytes = file.readAsBytesSync();
-      archive.addFile(ArchiveFile(relativePath, bytes.length, bytes));
+      sink.add(TarEntry.data(TarHeader(name: relativePath, mode: int.parse('644', radix: 8)), file.readAsBytesSync()));
     }
 
-    return TarEncoder().encode(archive);
+    sink.close();
+    return bytes;
   }
 
   List<File> _projectFiles(Directory projectDir) {
