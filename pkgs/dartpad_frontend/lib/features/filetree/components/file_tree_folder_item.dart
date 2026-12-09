@@ -35,7 +35,8 @@ class FileTreeFolderItem extends StatefulComponent {
     required this.onCancelCreate,
     this.confirmDelete,
     this.contextMenu,
-    this.onStartCreate,
+    required this.onStartCreate,
+    required this.onStartAddFile,
     super.key,
   });
 
@@ -79,7 +80,10 @@ class FileTreeFolderItem extends StatefulComponent {
   final ContextMenuController? contextMenu;
 
   /// Callback to initiate entry creation inside this folder.
-  final void Function(String folderPath, FileTreeEntryKind kind)? onStartCreate;
+  final void Function(String folderPath, FileTreeEntryKind kind) onStartCreate;
+
+  /// Callback to open the file picker for a file to add inside this folder.
+  final void Function(String folderPath) onStartAddFile;
 
   @override
   State<FileTreeFolderItem> createState() => _FileTreeFolderItemState();
@@ -337,6 +341,7 @@ class _FileTreeFolderItemState extends State<FileTreeFolderItem> {
                 confirmDelete: component.confirmDelete,
                 contextMenu: component.contextMenu,
                 onStartCreate: component.onStartCreate,
+                onStartAddFile: component.onStartAddFile,
               );
             }),
             ...component.node.children.whereType<FileTreeFileNode>().where((child) => !child.isIgnored).map((child) {
@@ -391,14 +396,21 @@ class _FileTreeFolderItemState extends State<FileTreeFolderItem> {
         label: 'New file',
         disabled: component.state.busy,
         onPressed: () {
-          component.onStartCreate?.call(path, FileTreeEntryKind.file);
+          component.onStartCreate(path, FileTreeEntryKind.file);
         },
       ),
       ContextMenuItem(
         label: 'New folder',
         disabled: component.state.busy,
         onPressed: () {
-          component.onStartCreate?.call(path, FileTreeEntryKind.folder);
+          component.onStartCreate(path, FileTreeEntryKind.folder);
+        },
+      ),
+      ContextMenuItem(
+        label: 'Add from device…',
+        disabled: component.state.busy,
+        onPressed: () {
+          component.onStartAddFile(path);
         },
       ),
       const ContextMenuDivider(),
