@@ -41,10 +41,18 @@ final class ProjectRequest {
   /// `root` is valid and explicitly selects the source root.
   ///
   /// Other query parameters, including the independent `embed` UI option, are
-  /// retained in [query].
+  /// retained in [query]. A remembered sample is used only when neither a
+  /// source nor any project configuration was specified.
   factory ProjectRequest.fromUri(Uri uri, {String? rememberedSampleId}) {
     final parameters = QueryParameters.fromUri(uri);
-    final remembered = parameters.source == null && rememberedSampleId != null
+    final project = parameters.project;
+    final hasProjectConfiguration =
+        project.files.isNotEmpty ||
+        project.root != null ||
+        project.entrypoint != null ||
+        project.sdk != null ||
+        project.mode != null;
+    final remembered = parameters.source == null && !hasProjectConfiguration && rememberedSampleId != null
         ? Examples.getById(rememberedSampleId)
         : null;
     final example = switch (parameters.source) {

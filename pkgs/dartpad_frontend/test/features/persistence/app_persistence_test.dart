@@ -79,6 +79,15 @@ void main() {
     expect(await repositories.single.workspaceResourceApi.readFileAsText('lib/main.dart'), 'most recent');
   });
 
+  testClient('session restore takes precedence over source-relative file options', (tester) async {
+    web.window.localStorage.setItem('dartpad:sample', 'dart');
+    await store.create(savedProject(query: '', text: 'saved project', sessionId: 1));
+    tester.pumpComponent(app('?file=lib/main.dart&s=1'));
+    await pumpEventQueue();
+    expect(sourceLoads, 0);
+    expect(await repositories.single.workspaceResourceApi.readFileAsText('lib/main.dart'), 'saved project');
+  });
+
   testClient('restoring a session saved with another SDK shows no notice', (tester) async {
     final currentSdk = availableSdks.firstWhere((sdk) => !sdk.isFlutter);
     final olderSdk = SdkInfo(

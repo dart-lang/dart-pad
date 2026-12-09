@@ -51,6 +51,7 @@ import 'features/shared/sdk_info.dart';
 import 'features/shared/task_status.dart';
 import 'features/shared/workspace_mode.dart';
 import 'features/startup/analyzer_policy.dart';
+import 'features/startup/examples.g.dart';
 import 'features/startup/initial_project_state.dart';
 import 'features/startup/project_loader.dart';
 import 'features/startup/project_request.dart';
@@ -245,17 +246,18 @@ final class _AppState extends State<App> {
 
   Future<_LoadedProject> _loadProjectFromSource(ProjectRequest request, {String? preferredSdkChannel}) async {
     final contents = await component.loadSource(request.source);
+    final initialState = InitialProjectState.resolve(
+      request,
+      contents,
+      availableSdks,
+      preferredChannel: preferredSdkChannel,
+    );
     if (request.source case SampleProjectSource(:final sampleId?) when !_isEmbedMode) {
       rememberSample(sampleId);
     }
     return _LoadedProject(
       request: request,
-      initialState: InitialProjectState.resolve(
-        request,
-        contents,
-        availableSdks,
-        preferredChannel: preferredSdkChannel,
-      ),
+      initialState: initialState,
       contents: contents,
     );
   }
@@ -704,6 +706,16 @@ final class _AppState extends State<App> {
     unawaited(_loadProject(Uri.base.replace(queryParameters: request.query), preferredSdkChannel: _currentSdk.channel));
   }
 
+  void _openDefaultSample() {
+    final uri = Uri(
+      queryParameters: {
+        QueryParameters.sample: Examples.defaultExample.id,
+        if (_isEmbedMode) QueryParameters.embed: 'true',
+      },
+    );
+    _resetWorkspace(ProjectRequest.fromUri(uri));
+  }
+
   /// Rebuilds worker resources from a copy of the current workspace, keeping the snapshot.
   Future<void> _switchSdk(SdkInfo newSdk) async {
     final oldSession = _activeSession;
@@ -813,7 +825,7 @@ final class _AppState extends State<App> {
                   ],
                 )
               else if (_workspacePreparationFailure case final failure?)
-                ErrorDialog(errorMessage: failure.message)
+                ErrorDialog(errorMessage: failure.message, onOpenDefaultSample: _openDefaultSample)
               else
                 _buildPendingWorkspace(),
             ]),

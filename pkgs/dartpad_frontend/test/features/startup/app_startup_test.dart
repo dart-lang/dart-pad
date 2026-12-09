@@ -1603,6 +1603,26 @@ void main() {
     });
   }
 
+  testClient('a file-only link loads the default instead of the remembered sample', (tester) async {
+    web.window.localStorage.setItem('dartpad:sample', 'dart');
+    final sources = <ProjectSource>[];
+    tester.pumpComponent(
+      App(
+        projectStore: MemoryProjectStore(),
+        initialUri: Uri.parse('?file=lib%2Fmain.dart&s=19'),
+        loadSource: (source) async {
+          sources.add(source);
+          final isDart = (source as SampleProjectSource).sampleId == 'dart';
+          return contents({'${isDart ? 'bin' : 'lib'}/main.dart': 'void main() {}'});
+        },
+      ),
+    );
+    await pumpEventQueue();
+    expect((sources.single as SampleProjectSource).sampleId, isNull);
+    expect(web.document.querySelector('[role="alertdialog"]'), isNull);
+    expect(web.window.localStorage.getItem('dartpad:sample'), 'dart');
+  });
+
   testClient('a sample that fails to load is not remembered', (tester) async {
     web.window.localStorage.setItem('dartpad:sample', 'dart');
     tester.pumpComponent(
@@ -1615,6 +1635,20 @@ void main() {
     await pumpEventQueue();
     expect(web.document.querySelector('[role="alertdialog"]'), isNotNull);
     expect(web.window.localStorage.getItem('dartpad:sample'), 'dart');
+  });
+
+  testClient('a sample with an invalid project configuration is not remembered', (tester) async {
+    web.window.localStorage.setItem('dartpad:sample', 'counter');
+    tester.pumpComponent(
+      App(
+        projectStore: MemoryProjectStore(),
+        initialUri: Uri.parse('?sample=dart&file=missing.dart'),
+        loadSource: (_) async => contents({'bin/main.dart': 'void main() {}'}),
+      ),
+    );
+    await pumpEventQueue();
+    expect(web.document.querySelector('[role="alertdialog"]')?.textContent, contains('Project file not found'));
+    expect(web.window.localStorage.getItem('dartpad:sample'), 'counter');
   });
 
   for (final hasMain in [true, false]) {
@@ -1660,6 +1694,47 @@ void main() {
         expect(web.document.querySelector('.app-bar'), isNull);
       }
       expect(web.document.querySelector('.editor-tab'), isNull);
+    });
+
+    testClient('the error dialog opens a fresh default sample, embed=$embed', (tester) async {
+      final previous = savedProject(query: '', text: 'previous work', sessionId: 1);
+      final store = MemoryProjectStore(previous);
+      final sources = <ProjectSource>[];
+      final repositories = <WorkspaceRepository>[];
+      web.window.localStorage.setItem('dartpad:sample', 'dart');
+      tester.pumpComponent(
+        App(
+          projectStore: store,
+          initialUri: Uri.parse('?file=missing.dart&s=19&embed=$embed'),
+          loadSource: (source) async {
+            sources.add(source);
+            return contents({'lib/main.dart': 'void main() { print("default"); }'});
+          },
+          createRepository: ({required events, required sdk, required taskStatus, localApi, deferWorker = false}) {
+            final repository = WorkspaceRepository(
+              events: events,
+              sdk: sdk,
+              taskStatus: taskStatus,
+              workspaceResourceApi: localApi!,
+              workspaceFuture: Completer<Workspace>().future,
+            );
+            repositories.add(repository);
+            return repository;
+          },
+        ),
+      );
+      await pumpEventQueue();
+      expect(web.document.querySelector('[role="alertdialog"]')?.textContent, contains('Project file not found'));
+      (web.document.querySelector('button[aria-label="Open default sample"]')! as web.HTMLButtonElement).click();
+      await pumpEventQueue();
+      expect((sources.last as SampleProjectSource).sampleId, 'counter');
+      expect(web.document.querySelector('[role="alertdialog"]'), isNull);
+      expect(await repositories.single.workspaceResourceApi.readFileAsText('lib/main.dart'), contains('default'));
+      final query = Uri.base.queryParameters;
+      expect(query['sample'], 'counter');
+      expect(query['file'], isNull);
+      expect(query['embed'], embed ? 'true' : isNull);
+      expect(store.entries['saved']!.state, same(previous));
     });
   }
 

@@ -137,12 +137,27 @@ void main() {
       expect(explicit.files, ['README.md']);
     });
 
-    test('remembered sample replaces the default only when no source is given', () {
-      for (final query in ['', '?s=3', '?file=README.md', '?embed=true']) {
+    test('remembered sample replaces the default only without source or project configuration', () {
+      for (final query in ['', '?s=3', '?embed=true', '?theme=dark&panels=-console']) {
         final request = ProjectRequest.fromUri(Uri.parse(query), rememberedSampleId: 'dart');
         expect((request.source as SampleProjectSource).sampleId, 'dart', reason: query);
         expect(request.sampleInitialFile, 'bin/main.dart', reason: query);
-        expect(request.search, query, reason: query);
+        expect(Uri.parse(request.search).queryParametersAll, Uri.parse(query).queryParametersAll, reason: query);
+      }
+
+      for (final query in [
+        '?file=lib/main.dart&s=19',
+        '?root=',
+        '?root=example',
+        '?entrypoint=lib/main.dart',
+        '?sdk=dart',
+        '?sdk=flutter:3.44.0',
+        '?mode=flutter',
+      ]) {
+        final request = ProjectRequest.fromUri(Uri.parse(query), rememberedSampleId: 'dart');
+        expect((request.source as SampleProjectSource).sampleId, isNull, reason: query);
+        expect(request.sampleInitialFile, 'lib/main.dart', reason: query);
+        expect(Uri.parse(request.search).queryParametersAll, Uri.parse(query).queryParametersAll, reason: query);
       }
 
       for (final remembered in [null, '', 'removed-sample']) {
