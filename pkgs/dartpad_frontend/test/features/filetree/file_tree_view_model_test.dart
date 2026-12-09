@@ -25,6 +25,7 @@ final class FakeTabs extends ChangeNotifier implements FileTreeEditorDelegate {
   final List<String> openedFiles = [];
   final List<String> warnings = [];
   Error? saveError;
+  Exception? openError;
   List<String> dirty = [];
   String currentFile = '';
 
@@ -39,6 +40,10 @@ final class FakeTabs extends ChangeNotifier implements FileTreeEditorDelegate {
 
   @override
   Future<void> openWorkspaceFile(String path) async {
+    final error = openError;
+    if (error != null) {
+      throw error;
+    }
     openedFiles.add(path);
     currentFile = path;
     notifyListeners();
@@ -428,6 +433,23 @@ void main() {
       expect(workspace.files, contains('lib/font.ttf'));
       expect(tabs.openedFiles, isEmpty);
       expect(viewModel.state.operationError, isNull);
+    });
+
+    test('reports an unsupported file type when the added file cannot be decoded as text', () async {
+      tabs.openError = const FormatException('Invalid UTF-8');
+
+      expect(await viewModel.addFile('lib', 'photo.heic', 4, readBytes), isFalse);
+
+      expect(viewModel.state.operationError, 'Unsupported file type: .heic');
+      expect(workspace.files, contains('lib/photo.heic'));
+    });
+
+    test('names the file when an undecodable added file has no extension', () async {
+      tabs.openError = const FormatException('Invalid UTF-8');
+
+      await viewModel.addFile('lib', 'logo', 4, readBytes);
+
+      expect(viewModel.state.operationError, 'Unsupported file type: "logo".');
     });
 
     test('rejects files over the size limit without reading them', () async {
