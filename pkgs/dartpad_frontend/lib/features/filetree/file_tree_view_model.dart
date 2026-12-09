@@ -139,7 +139,8 @@ final class FileTreeViewModel extends ChangeNotifier {
       _setOperationError('File size too large, exceeds ${maxAddedFileBytes ~/ (1024 * 1024)} MB.');
       return false;
     }
-    return _runMutation(() async {
+    var opened = true;
+    final added = await _runMutation(() async {
       await workspace.ensureTargetAvailable(
         sourcePath: '',
         targetPath: targetPath,
@@ -147,9 +148,20 @@ final class FileTreeViewModel extends ChangeNotifier {
       await workspace.writeFileFromBytes(targetPath, await readBytes());
       await refresh();
       if (isSupportedFile(targetPath)) {
-        await tabs.openWorkspaceFile(targetPath);
+        try {
+          await tabs.openWorkspaceFile(targetPath);
+        } on FormatException {
+          // The file is not text and has no preview, but the extension is not
+          // known to be binary. It stays in the tree.
+          opened = false;
+          final dot = name.lastIndexOf('.');
+          _setOperationError(
+            dot == -1 ? 'Unsupported file type: "$name".' : 'Unsupported file type: ${name.substring(dot)}',
+          );
+        }
       }
     });
+    return added && opened;
   }
 
   /// Creates a folder in the target folder.
