@@ -135,7 +135,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
       file.size,
       () async => (await file.arrayBuffer().toDart).toDart.asUint8List(),
     );
-    if (added && mounted) {
+    if (added && mounted && isSupportedFile(file.name)) {
       component.onFileOpened?.call();
     }
   }
@@ -199,7 +199,6 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
             classes: 'file-tree-file-input',
             attributes: {
               'type': 'file',
-              'accept': addableFileExtensions.join(','),
               'hidden': '',
             },
             events: events<List<web.File>>(onChange: _handleFilesPicked),
@@ -449,8 +448,6 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
         height: 100.percent,
         minWidth: 100.px,
         minHeight: .zero,
-        // Visible so the add menu can open over the editor in a narrow tree.
-        // The tree list scrolls on its own.
         overflow: .visible,
         flexDirection: .column,
         backgroundColor: colorContainer,
