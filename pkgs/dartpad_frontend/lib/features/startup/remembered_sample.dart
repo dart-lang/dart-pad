@@ -4,11 +4,20 @@
 
 import 'package:web/web.dart' as web;
 
+import 'examples.g.dart';
+
 const _key = 'dartpad:sample';
 
 String? readRememberedSample() {
   try {
-    return web.window.localStorage.getItem(_key);
+    final storage = web.window.localStorage;
+    final sampleId = storage.getItem(_key);
+    if (sampleId != null && Examples.getById(sampleId) == null) {
+      // Do not revive a removed sample if it is later added back to the catalog.
+      storage.removeItem(_key);
+      return null;
+    }
+    return sampleId;
   } catch (_) {
     return null;
   }

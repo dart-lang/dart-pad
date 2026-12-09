@@ -1582,6 +1582,27 @@ void main() {
     });
   }
 
+  for (final sampleId in ['', 'removed-sample']) {
+    testClient('an unavailable remembered sample is cleared and the default is loaded: "$sampleId"', (tester) async {
+      web.window.localStorage.setItem('dartpad:sample', sampleId);
+      final sources = <ProjectSource>[];
+      tester.pumpComponent(
+        App(
+          projectStore: MemoryProjectStore(),
+          initialUri: Uri.parse(''),
+          loadSource: (source) async {
+            sources.add(source);
+            return contents({'lib/main.dart': 'void main() {}'});
+          },
+        ),
+      );
+      await pumpEventQueue();
+      expect((sources.single as SampleProjectSource).sampleId, isNull);
+      expect(web.window.localStorage.getItem('dartpad:sample'), isNull);
+      expect(web.document.querySelector('[role="alertdialog"]'), isNull);
+    });
+  }
+
   testClient('a sample that fails to load is not remembered', (tester) async {
     web.window.localStorage.setItem('dartpad:sample', 'dart');
     tester.pumpComponent(
