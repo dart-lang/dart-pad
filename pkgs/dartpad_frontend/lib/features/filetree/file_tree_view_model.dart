@@ -107,11 +107,14 @@ final class FileTreeViewModel extends ChangeNotifier {
     });
   }
 
-  /// Adds a file picked from the user's device to the target folder and opens
-  /// it, returning whether it succeeded.
+  /// Adds a file picked from the user's device to the target folder, returning
+  /// whether it succeeded.
   ///
-  /// [readBytes] is only called once the file type, [size], and target path
-  /// have been validated.
+  /// The file is opened in a tab only if it is a text file or a previewable
+  /// image. Other files are only added to the tree.
+  ///
+  /// [readBytes] is only called once the [size] and target path have been
+  /// validated.
   Future<bool> addFile(
     String parentPath,
     String name,
@@ -120,10 +123,6 @@ final class FileTreeViewModel extends ChangeNotifier {
   ) async {
     final targetPath = joinWorkspacePath(parentPath, name);
     if (!_allowPath(parentPath) || !_allowPath(targetPath)) {
-      return false;
-    }
-    if (!isAddableFile(name)) {
-      _setOperationError('File not supported: "$name".');
       return false;
     }
     if (size > maxAddedFileBytes) {
@@ -137,7 +136,9 @@ final class FileTreeViewModel extends ChangeNotifier {
       );
       await workspace.writeFileFromBytes(targetPath, await readBytes());
       await refresh();
-      await tabs.openWorkspaceFile(targetPath);
+      if (isSupportedFile(targetPath)) {
+        await tabs.openWorkspaceFile(targetPath);
+      }
     });
   }
 

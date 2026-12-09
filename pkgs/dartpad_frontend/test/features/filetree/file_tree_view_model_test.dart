@@ -416,18 +416,18 @@ void main() {
       expect(lib.children.map((child) => child.resource.path), contains('lib/logo.png'));
     });
 
-    test('accepts extensions regardless of case', () async {
-      expect(await viewModel.addFile('lib', 'PHOTO.JPG', pngBytes.length, readBytes), isTrue);
+    test('opens an added text file in a tab', () async {
+      await viewModel.addFile('lib', 'notes.txt', 4, readBytes);
 
-      expect(workspace.files, contains('lib/PHOTO.JPG'));
+      expect(tabs.openedFiles, ['lib/notes.txt']);
     });
 
-    test('rejects unsupported file types without reading them', () async {
-      expect(await viewModel.addFile('lib', 'notes.txt', 4, readBytes), isFalse);
+    test('adds a file that cannot be previewed without opening a tab', () async {
+      expect(await viewModel.addFile('lib', 'font.ttf', 4, readBytes), isTrue);
 
-      expect(viewModel.state.operationError, 'File not supported: "notes.txt".');
-      expect(readCount, 0);
-      expect(workspace.files, isNot(contains('lib/notes.txt')));
+      expect(workspace.files, contains('lib/font.ttf'));
+      expect(tabs.openedFiles, isEmpty);
+      expect(viewModel.state.operationError, isNull);
     });
 
     test('rejects files over the size limit without reading them', () async {

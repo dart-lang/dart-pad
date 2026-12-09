@@ -87,23 +87,5 @@ bool isTextFile(String path) {
 /// as a read-only image preview.
 bool isSupportedFile(String path) => isTextFile(path) || isPreviewableImageFile(path);
 
-/// Extensions of files that can be added to the workspace from the user's
-/// device.
-const Set<String> addableFileExtensions = {
-  '.png',
-  '.jpg',
-  '.jpeg',
-};
-
 /// The maximum size, in bytes, of a file added from the user's device.
 const int maxAddedFileBytes = 20 * 1024 * 1024;
-
-/// Whether [path] has an extension that can be added from the user's device.
-bool isAddableFile(String path) {
-  final lower = path.toLowerCase();
-  final dot = lower.lastIndexOf('.');
-  if (dot == -1) {
-    return false;
-  }
-  return addableFileExtensions.contains(lower.substring(dot));
-}
