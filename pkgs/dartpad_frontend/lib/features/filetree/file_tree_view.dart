@@ -215,7 +215,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
         ]),
       ]),
       if (state.operationError case final error?)
-        div(classes: 'file-tree-error', [
+        div(classes: state.operationErrorFading ? 'file-tree-error fading' : 'file-tree-error', [
           .text(error),
         ]),
       div(
@@ -637,10 +637,12 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
       ),
       css('.file-tree-error').styles(
         padding: .symmetric(horizontal: 8.px, vertical: 5.px),
+        transition: Transition('opacity', duration: operationErrorFadeDuration.inMilliseconds.ms, curve: .easeOut),
         color: colorError,
         fontSize: 11.px,
         backgroundColor: colorErrorSurface,
       ),
+      css('.file-tree-error.fading').styles(opacity: 0),
       css('.file-tree-validation').styles(
         position: const .absolute(
           top: Unit.expression('calc(100% - 1px)'),

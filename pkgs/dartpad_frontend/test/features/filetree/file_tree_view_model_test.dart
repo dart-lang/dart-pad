@@ -13,6 +13,7 @@ import 'package:dartpad_frontend/features/filetree/file_tree_editor_delegate.dar
 import 'package:dartpad_frontend/features/filetree/file_tree_models.dart';
 import 'package:dartpad_frontend/features/filetree/file_tree_view_model.dart';
 import 'package:dartpad_frontend/features/shared/supported_file_types.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:test/test.dart';
 
@@ -312,6 +313,71 @@ void main() {
       await viewModel.actions.openWorkspaceFile('example-other/notes.txt');
       expect(tabs.openedFiles, isEmpty);
       expect(viewModel.state.operationError, contains('outside the project root'));
+    });
+
+    group('operation error dismissal', () {
+      test('fades out after the dismiss delay and then clears', () {
+        fakeAsync((async) {
+          viewModel.focusPath('..');
+          async.elapse(operationErrorDismissDelay - const Duration(milliseconds: 1));
+          expect(viewModel.state.operationError, isNotNull);
+          expect(viewModel.state.operationErrorFading, isFalse);
+
+          async.elapse(const Duration(milliseconds: 1));
+          expect(viewModel.state.operationError, isNotNull);
+          expect(viewModel.state.operationErrorFading, isTrue);
+
+          async.elapse(operationErrorFadeDuration);
+          expect(viewModel.state.operationError, isNull);
+          expect(viewModel.state.operationErrorFading, isFalse);
+        });
+      });
+
+      test('a new error restarts the dismiss timer', () {
+        fakeAsync((async) {
+          viewModel.focusPath('..');
+          async.elapse(operationErrorDismissDelay - const Duration(seconds: 1));
+          viewModel.focusPath('..');
+          async.elapse(operationErrorDismissDelay - const Duration(seconds: 1));
+          expect(viewModel.state.operationError, isNotNull);
+          expect(viewModel.state.operationErrorFading, isFalse);
+        });
+      });
+
+      test('a new error while fading stops the fade', () {
+        fakeAsync((async) {
+          viewModel.focusPath('..');
+          async.elapse(operationErrorDismissDelay);
+          expect(viewModel.state.operationErrorFading, isTrue);
+
+          viewModel.focusPath('..');
+          expect(viewModel.state.operationErrorFading, isFalse);
+          async.elapse(operationErrorFadeDuration);
+          expect(viewModel.state.operationError, isNotNull);
+        });
+      });
+
+      test('clearing early cancels the pending dismissal', () {
+        fakeAsync((async) {
+          viewModel.focusPath('..');
+          async.elapse(const Duration(seconds: 2));
+          viewModel.clearOperationError();
+          expect(viewModel.state.operationError, isNull);
+
+          viewModel.focusPath('..');
+          async.elapse(operationErrorDismissDelay - const Duration(seconds: 1));
+          expect(viewModel.state.operationError, isNotNull);
+          expect(viewModel.state.operationErrorFading, isFalse);
+        });
+      });
+
+      test('disposing cancels the pending dismissal', () {
+        fakeAsync((async) {
+          viewModel.focusPath('..');
+          viewModel.dispose();
+          expect(async.pendingTimers, isEmpty);
+        });
+      });
     });
   });
 

@@ -1067,6 +1067,29 @@ void main() {
     });
   }
 
+  for (final fading in [false, true]) {
+    testClient('operation error ${fading ? 'has' : 'lacks'} the fading class when fading is $fading', (tester) {
+      tester.pumpComponent(
+        FileTreeView(
+          state: FileTreeState(
+            root: FileTreeFolderNode(WorkspaceFolder(workspace: workspace, path: ''), children: const []),
+            activeFile: '',
+            operationError: 'Unsupported file type: .heic',
+            operationErrorFading: fading,
+            busy: false,
+            dirtyEntries: const {},
+            focusedPath: '',
+          ),
+          actions: _actions(),
+        ),
+      );
+
+      final error = web.document.querySelector('.file-tree-error') as web.HTMLElement;
+      expect(error.textContent, 'Unsupported file type: .heic');
+      expect(error.classList.contains('fading'), fading);
+    });
+  }
+
   testClient('file creation input does not render confirm or cancel buttons', (tester) async {
     tester.pumpComponent(
       FileTreeView(
