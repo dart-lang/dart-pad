@@ -114,7 +114,7 @@ void main() {
     expect(menuItems.item(2)!.textContent, 'Add from Device…');
   });
 
-  testClient('renders a hidden file input that accepts addable file types', (tester) async {
+  testClient('renders a hidden file input that accepts any file type', (tester) async {
     tester.pumpComponent(
       FileTreeView(
         state: _state(workspace),
@@ -126,7 +126,7 @@ void main() {
     expect(input, isNotNull);
     expect(input!.type, 'file');
     expect(input.hasAttribute('hidden'), isTrue);
-    expect(input.accept, '.png,.jpg,.jpeg');
+    expect(input.accept, isEmpty);
   });
 
   testClient('clicking "Add from Device…" opens the file picker', (tester) async {
