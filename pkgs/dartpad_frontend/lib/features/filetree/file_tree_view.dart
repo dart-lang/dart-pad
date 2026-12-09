@@ -193,8 +193,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
               ),
             ],
           ),
-          Component.element(
-            tag: 'input',
+          input(
             key: _fileInputKey,
             classes: 'file-tree-file-input',
             attributes: {
