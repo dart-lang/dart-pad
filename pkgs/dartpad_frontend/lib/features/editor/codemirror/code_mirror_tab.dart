@@ -141,6 +141,8 @@ final class WorkspaceCodeMirrorTab extends CodeMirrorTab with _WorkspaceMarkdown
         unawaited(codeActionsController.triggerCodeActions());
       },
       onQuickFixRequested: (from, to) {
+        final pos = from.clamp(0, editor.view.state.doc.length);
+        editor.view.dispatch(cm.TransactionSpec(selection: cm.EditorSelection.single(pos)));
         unawaited(codeActionsController.triggerQuickFixes(from: from, to: to));
       },
       onQuickFixAvailabilityRequested: (from, to) {

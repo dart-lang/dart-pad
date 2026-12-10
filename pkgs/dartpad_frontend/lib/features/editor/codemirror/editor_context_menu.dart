@@ -13,6 +13,7 @@ import '../../shared/app_event_bus.dart';
 import '../../shared/components/context_menu.dart';
 import '../../shared/components/shortcut_definitions.dart';
 import '../../shared/events/error_toast_event.dart';
+import 'editor_key_dispatch.dart';
 
 /// Builds the context menu items for a [CodeMirrorEditor].
 List<ContextMenuEntry> buildEditorContextMenu({
@@ -63,34 +64,6 @@ List<ContextMenuEntry> buildEditorContextMenu({
       },
     ),
   ];
-}
-
-/// Dispatches a synthetic keyboard event to CodeMirror's DOM element.
-void dispatchEditorKey(
-  CodeMirrorEditor editor, {
-  required String key,
-  required String code,
-  bool ctrlKey = false,
-  bool altKey = false,
-  bool shiftKey = false,
-  bool metaKey = false,
-}) {
-  editor.focus();
-  final target = editor.view.contentDOM;
-  final event = web.KeyboardEvent(
-    'keydown',
-    web.KeyboardEventInit(
-      key: key,
-      code: code,
-      ctrlKey: ctrlKey,
-      altKey: altKey,
-      shiftKey: shiftKey,
-      metaKey: metaKey,
-      bubbles: true,
-      cancelable: true,
-    ),
-  );
-  target.dispatchEvent(event);
 }
 
 /// Copies selected text (or the active line) to clipboard.
