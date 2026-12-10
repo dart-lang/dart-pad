@@ -17,7 +17,6 @@ dependencies:
   codemirror_dart: any
   dartpad: 0.2.0
   markdown: ^7.3.1
-  meta: ^1.19.0
   path: ^1.9.1
   sanitize_html: ^2.2.0
   web: ^1.1.1
