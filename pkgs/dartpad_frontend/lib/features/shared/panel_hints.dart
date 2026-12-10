@@ -6,7 +6,6 @@ import '../bottom_panel/bottom_panel_state.dart';
 import 'components/split_panel.dart';
 import 'panel_defaults.dart' as panel_defaults;
 import 'panel_layout_state.dart';
-import 'panel_presentation_state.dart';
 import 'workspace_mode.dart';
 
 /// Initial layout hints, not constraints on subsequent user actions.
@@ -21,20 +20,14 @@ final class PanelHints {
     this.console,
     this.problems,
     this.preview,
-    this.editorNavigation,
     this.fileTree,
-    this.appBar,
-    this.statusBar,
     this.preferredBottomTab,
   });
 
   final bool? console;
   final bool? problems;
   final bool? preview;
-  final bool? editorNavigation;
   final bool? fileTree;
-  final bool? appBar;
-  final bool? statusBar;
 
   /// Explicit bottom-tab preference after conflicting hints have been resolved.
   /// Null leaves selection to the contextual layout defaults.
@@ -69,30 +62,13 @@ final class PanelHints {
       false => LeftHidden(defaults.fileTree.value),
       null => defaults.fileTree,
     };
-    final appBar = switch (this.appBar) {
-      true => PanelPresentationState.expanded,
-      false => PanelPresentationState.hidden,
-      null => defaults.appBar,
-    };
-    final statusBar = switch (this.statusBar) {
-      true => PanelPresentationState.expanded,
-      false => PanelPresentationState.hidden,
-      null => defaults.statusBar,
-    };
     final bottom = _resolveBottomPanel(defaults.bottom, mode: WorkspaceMode.embed);
-    final editorNavigation = switch (this.editorNavigation) {
-      true => PanelPresentationState.expanded,
-      false => PanelPresentationState.hidden,
-      null => defaults.editorNavigation,
-    };
     final PanelLayoutState layout = (
       layout: defaults.layout,
-      appBar: appBar,
-      statusBar: statusBar,
       preview: preview,
       fileTree: fileTree,
       bottom: bottom,
-      editorNavigation: editorNavigation,
+      editorNavigation: defaults.editorNavigation,
     );
     return layout;
   }
@@ -111,32 +87,15 @@ final class PanelHints {
             : LeftCollapsed(defaults.fileTree.value),
       null => defaults.fileTree,
     };
-    final appBar = switch (this.appBar) {
-      true => PanelPresentationState.expanded,
-      false => PanelPresentationState.hidden,
-      null => defaults.appBar,
-    };
-    final statusBar = switch (this.statusBar) {
-      true => PanelPresentationState.expanded,
-      false => PanelPresentationState.hidden,
-      null => defaults.statusBar,
-    };
     final bottom = defaults.layout == PanelLayout.smallScreen
         ? defaults.bottom
         : _resolveBottomPanel(defaults.bottom, mode: WorkspaceMode.standalone);
-    final editorNavigation = switch (this.editorNavigation) {
-      true => PanelPresentationState.expanded,
-      false => PanelPresentationState.hidden,
-      null => defaults.editorNavigation,
-    };
     final PanelLayoutState layout = (
       layout: defaults.layout,
-      appBar: appBar,
-      statusBar: statusBar,
       preview: preview,
       fileTree: fileTree,
       bottom: bottom,
-      editorNavigation: editorNavigation,
+      editorNavigation: defaults.editorNavigation,
     );
     return layout;
   }

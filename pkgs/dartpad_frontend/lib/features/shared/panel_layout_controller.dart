@@ -26,8 +26,6 @@ final class PanelLayoutController {
     _fileTree = ValueNotifier(defaults.fileTree);
     _bottom = ValueNotifier(defaults.bottom);
     _bottomSplit = _BottomSplitListenable(_bottom);
-    _appBar = ValueNotifier(defaults.appBar);
-    _statusBar = ValueNotifier(defaults.statusBar);
     _editorNavigation = ValueNotifier(defaults.editorNavigation);
   }
 
@@ -38,8 +36,6 @@ final class PanelLayoutController {
   late final ValueNotifier<SplitState> _fileTree;
   late final ValueNotifier<BottomPanelState> _bottom;
   late final ValueListenable<SplitState> _bottomSplit;
-  late final ValueNotifier<PanelPresentationState> _appBar;
-  late final ValueNotifier<PanelPresentationState> _statusBar;
   late final ValueNotifier<PanelPresentationState> _editorNavigation;
 
   SplitState get preview => _preview.value;
@@ -47,8 +43,6 @@ final class PanelLayoutController {
   bool get isSmallScreen => layout == PanelLayout.smallScreen;
   SplitState get fileTree => _fileTree.value;
   BottomPanelState get bottom => _bottom.value;
-  PanelPresentationState get appBar => _appBar.value;
-  PanelPresentationState get statusBar => _statusBar.value;
   bool get showEditorTabs => _editorNavigation.value == PanelPresentationState.expanded;
   bool get showBreadcrumbs => _editorNavigation.value == PanelPresentationState.expanded;
 
@@ -66,12 +60,6 @@ final class PanelLayoutController {
 
   /// The bottom split derived from the shared bottom-panel state.
   ValueListenable<SplitState> get bottomSplitListenable => _bottomSplit;
-
-  /// Changes to the app-bar presentation only.
-  ValueListenable<PanelPresentationState> get appBarListenable => _appBar;
-
-  /// Changes to the status-bar presentation only.
-  ValueListenable<PanelPresentationState> get statusBarListenable => _statusBar;
 
   /// Changes to the visibility of editor tabs and breadcrumbs only.
   ValueListenable<PanelPresentationState> get editorNavigationListenable => _editorNavigation;
@@ -92,8 +80,6 @@ final class PanelLayoutController {
     _fileTree.value = defaults.fileTree;
     _largeScreenFileTree = hints.resolve(mode: mode).fileTree;
     _bottom.value = defaults.bottom;
-    _appBar.value = defaults.appBar;
-    _statusBar.value = defaults.statusBar;
     _editorNavigation.value = defaults.editorNavigation;
   }
 
@@ -157,8 +143,6 @@ final class PanelLayoutController {
     _layout.dispose();
     _fileTree.dispose();
     _bottom.dispose();
-    _appBar.dispose();
-    _statusBar.dispose();
     _editorNavigation.dispose();
   }
 }
