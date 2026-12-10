@@ -9,11 +9,14 @@ import 'dart:js_interop';
 
 import 'package:codemirror_dart/codemirror_dart.dart' as cm;
 import 'package:dartpad_editor/dartpad_editor.dart';
+import 'package:dartpad_frontend/features/editor/codemirror/code_mirror_tab.dart';
 import 'package:dartpad_frontend/features/editor/codemirror/editor_context_menu.dart';
 import 'package:dartpad_frontend/features/shared/components/context_menu.dart';
 import 'package:dartpad_frontend/features/shared/components/shortcut_definitions.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:web/web.dart' as web;
+
+import '../../../user_agent_fixture.dart';
 
 void main() {
   setUpAll(() async {
@@ -348,6 +351,75 @@ void main() {
       expect(keyEvent.key, 'F12');
       expect(keyEvent.code, 'F12');
       expect(keyEvent.target, equals(editor.view.contentDOM));
+    });
+  });
+
+  group('WorkspaceCodeMirrorTab context menu', () {
+    late WorkspaceCodeMirrorTab tab;
+    late ContextMenuController contextMenu;
+
+    setUp(() {
+      contextMenu = ContextMenuController();
+      tab = WorkspaceCodeMirrorTab(
+        path: 'lib/main.dart',
+        content: 'void main() {}',
+        onSaveAll: () {},
+        workspaceResourceApi: MemoryWorkspaceResourceApi(),
+        contextMenu: contextMenu,
+      );
+      web.document.body?.appendChild(tab.container);
+    });
+
+    tearDown(() {
+      tab.dispose();
+      tab.container.remove();
+      contextMenu.dispose();
+    });
+
+    test('leaves contextmenu native on mobile browsers', () {
+      setUserAgent('Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Mobile Safari/537.36');
+
+      for (final event in [
+        web.PointerEvent(
+          'contextmenu',
+          web.PointerEventInit(bubbles: true, cancelable: true, pointerType: 'touch'),
+        ),
+        // Android Chrome emits pointerType: 'mouse' when releasing a selection handle.
+        web.PointerEvent(
+          'contextmenu',
+          web.PointerEventInit(bubbles: true, cancelable: true, pointerType: 'mouse'),
+        ),
+      ]) {
+        tab.editor.view.contentDOM.dispatchEvent(event);
+
+        expect(event.defaultPrevented, isFalse);
+        expect(contextMenu.isOpen, isFalse);
+      }
+    });
+
+    test('leaves touch PointerEvent contextmenu native on desktop user agents', () {
+      final event = web.PointerEvent(
+        'contextmenu',
+        web.PointerEventInit(bubbles: true, cancelable: true, pointerType: 'touch'),
+      );
+      tab.editor.view.contentDOM.dispatchEvent(event);
+
+      expect(event.defaultPrevented, isFalse);
+      expect(contextMenu.isOpen, isFalse);
+    });
+
+    test('opens custom menu on mouse and keyboard contextmenu on desktop user agents', () {
+      for (final pointerType in ['mouse', '']) {
+        contextMenu.hide();
+        final event = web.PointerEvent(
+          'contextmenu',
+          web.PointerEventInit(bubbles: true, cancelable: true, pointerType: pointerType),
+        );
+        tab.editor.view.contentDOM.dispatchEvent(event);
+
+        expect(event.defaultPrevented, isTrue);
+        expect(contextMenu.isOpen, isTrue);
+      }
     });
   });
 }
