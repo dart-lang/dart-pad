@@ -330,6 +330,7 @@ void main() {
 
   test('sync throw from main in console mode is app output, not a compile failure', () async {
     sandbox.onRun = () async {
+      // ignore: deprecated_member_use
       throw ExecutionFailedException('Exception: ups');
     };
 
@@ -343,6 +344,7 @@ void main() {
 
   test('sync throw from main in Flutter mode is logged to the console', () async {
     sandbox.onRun = () async {
+      // ignore: deprecated_member_use
       throw ExecutionFailedException('Exception: ups');
     };
 
