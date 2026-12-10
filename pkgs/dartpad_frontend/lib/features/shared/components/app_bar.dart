@@ -14,6 +14,7 @@ import '../panel_defaults.dart';
 import 'dropdown_menu.dart';
 import 'icon_button.dart' as dp;
 import 'theme_toggle.dart';
+import 'tooltip.dart';
 
 const _horizontalPadding = 16.0;
 const _sectionGap = 8.0;
@@ -90,17 +91,19 @@ final class AppBar extends StatelessComponent {
         DropdownMenu(
           alignLeft: true,
           disabled: isNewDisabled,
-          trigger: button(
-            classes: isSmallScreen ? 'app-bar-text-button app-bar-icon-only' : 'app-bar-text-button',
-            disabled: isNewDisabled,
-            attributes: {
-              'aria-label': 'New',
-              'title': 'Start new Dart/Flutter project from preset',
-            },
-            [
-              const Icon('add_circle', size: 18),
-              if (!isSmallScreen) const span(classes: 'app-bar-button-label', [.text('New')]),
-            ],
+          trigger: Tooltip(
+            message: 'Start new Dart/Flutter project from preset',
+            child: button(
+              classes: isSmallScreen ? 'app-bar-text-button app-bar-icon-only' : 'app-bar-text-button',
+              disabled: isNewDisabled,
+              attributes: const {
+                'aria-label': 'New',
+              },
+              [
+                const Icon('add_circle', size: 18),
+                if (!isSmallScreen) const span(classes: 'app-bar-button-label', [.text('New')]),
+              ],
+            ),
           ),
           items: _buildExampleItems(),
         ),

@@ -17,6 +17,7 @@ import '../shared/components/context_menu.dart';
 import '../shared/components/dropdown_menu.dart';
 import '../shared/components/icon_button.dart';
 import '../shared/components/split_panel.dart';
+import '../shared/components/tooltip.dart';
 import '../shared/icons.dart';
 import 'components/file_tree_file_item.dart';
 import 'components/file_tree_folder_item.dart';
@@ -175,14 +176,16 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
         div(classes: 'file-tree-header-buttons', [
           DropdownMenu(
             disabled: state.busy,
-            trigger: button(
-              classes: 'file-tree-add-button',
-              attributes: {
-                'title': 'New file or folder',
-                'aria-label': 'New file or folder',
-                if (state.busy) 'disabled': 'true',
-              },
-              [const Icon('add', size: 16)],
+            trigger: Tooltip(
+              message: 'New file or folder',
+              child: button(
+                classes: 'file-tree-add-button',
+                attributes: {
+                  'aria-label': 'New file or folder',
+                  if (state.busy) 'disabled': 'true',
+                },
+                [const Icon('add', size: 16)],
+              ),
             ),
             items: [
               DropdownMenuItem(
@@ -209,14 +212,16 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
             events: events<List<web.File>>(onChange: _handleFilesPicked),
           ),
           if (showCollapse)
-            button(
-              classes: 'file-tree-collapse-button',
-              attributes: const {
-                'title': 'Hide file tree',
-                'aria-label': 'Hide file tree',
-              },
-              onClick: panel.collapse,
-              [const Icon('chevron_left', size: 16)],
+            Tooltip(
+              message: 'Hide file tree',
+              child: button(
+                classes: 'file-tree-collapse-button',
+                attributes: const {
+                  'aria-label': 'Hide file tree',
+                },
+                onClick: panel.collapse,
+                [const Icon('chevron_left', size: 16)],
+              ),
             ),
         ]),
       ]),

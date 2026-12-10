@@ -19,6 +19,7 @@ import 'dropdown_menu.dart';
 import 'icon_button.dart';
 import 'sdk_tag.dart';
 import 'task_status_indicator.dart';
+import 'tooltip.dart';
 
 /// The application footer with links, runtime information, and shortcuts.
 final class Footer extends StatefulComponent {
@@ -126,14 +127,17 @@ class _FooterState extends State<Footer> {
     return DropdownMenu.columns(
       openUp: true,
       disabled: onSelectSdk == null,
-      trigger: button(
-        // A fixed width keeps the footer from shifting when switching between Dart and Flutter.
-        classes: compact ? 'app-footer-sdk-trigger' : 'app-footer-sdk-trigger app-footer-sdk-trigger-fixed',
-        disabled: onSelectSdk == null,
-        attributes: {'aria-label': 'Select DartPad SDK ($label)', 'title': 'Select DartPad SDK'},
-        [
-          span(classes: 'app-footer-sdk-label', _buildSdkLabel(currentSdk, compact: compact)),
-        ],
+      trigger: Tooltip(
+        message: 'Select DartPad SDK',
+        child: button(
+          // A fixed width keeps the footer from shifting when switching between Dart and Flutter.
+          classes: compact ? 'app-footer-sdk-trigger' : 'app-footer-sdk-trigger app-footer-sdk-trigger-fixed',
+          disabled: onSelectSdk == null,
+          attributes: {'aria-label': 'Select DartPad SDK ($label)'},
+          [
+            span(classes: 'app-footer-sdk-label', _buildSdkLabel(currentSdk, compact: compact)),
+          ],
+        ),
       ),
       columns: _sdkColumns(),
     );

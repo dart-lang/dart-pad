@@ -19,6 +19,7 @@ import 'package:dartpad_frontend/features/shared/app_event_bus.dart';
 import 'package:dartpad_frontend/features/shared/components/button_group.dart';
 import 'package:dartpad_frontend/features/shared/components/icon_button.dart' as dp;
 import 'package:dartpad_frontend/features/shared/components/split_panel.dart';
+import 'package:dartpad_frontend/features/shared/components/tooltip.dart';
 import 'package:dartpad_frontend/features/shared/task_status.dart';
 import 'package:dartpad_frontend/features/workspace/data/workspace_repository.dart';
 import 'package:jaspr/dom.dart';
@@ -640,6 +641,58 @@ void main() {
     expect(web.window.getComputedStyle(deviceIcon).fontSize, '15px');
     final rotateIcon = findRotateButton()!.querySelector('.material-symbols-outlined')!;
     expect(web.window.getComputedStyle(rotateIcon).fontSize, '15px');
+  });
+
+  testClient('hovering the last runtime button preserves its border radius, border, and width', (tester) async {
+    Tooltip.resetCooldown();
+    tester.pumpComponent(
+      div([
+        Style(
+          styles: [
+            ...appStyles,
+            ...ButtonGroup.styles,
+            ...DeviceModeDropdown.styles,
+            ...dp.IconButton.styles,
+            ...PreviewContainer.styles,
+            ...RuntimeButton.styles,
+            ...Tooltip.styles,
+          ],
+        ),
+        buildContainer(),
+      ]),
+    );
+    await pumpEventQueue();
+
+    final stopButton = findRuntimeButtons().last;
+    final styleBefore = web.window.getComputedStyle(stopButton);
+    final topRightBefore = styleBefore.borderTopRightRadius;
+    final bottomRightBefore = styleBefore.borderBottomRightRadius;
+    final borderRightBefore = styleBefore.borderRightWidth;
+    final widthBefore = stopButton.getBoundingClientRect().width;
+    expect(topRightBefore, '4px');
+    expect(bottomRightBefore, '4px');
+    expect(borderRightBefore, '0px');
+
+    stopButton.dispatchEvent(web.PointerEvent('pointerenter', web.PointerEventInit(pointerType: 'mouse')));
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    await pumpEventQueue();
+
+    final tooltip = web.document.querySelector('.custom-tooltip');
+    expect(tooltip, isNotNull);
+
+    final styleAfter = web.window.getComputedStyle(stopButton);
+    expect(styleAfter.borderTopRightRadius, topRightBefore);
+    expect(styleAfter.borderBottomRightRadius, bottomRightBefore);
+    expect(styleAfter.borderRightWidth, borderRightBefore);
+    expect(stopButton.getBoundingClientRect().width, widthBefore);
+
+    final tooltipStyle = web.window.getComputedStyle(tooltip!);
+    expect(tooltipStyle.borderTopWidth, '1px');
+    expect(tooltipStyle.borderRightWidth, '1px');
+    expect(tooltipStyle.borderBottomWidth, '1px');
+    expect(tooltipStyle.borderLeftWidth, '1px');
+    expect(tooltipStyle.borderTopLeftRadius, '4px');
+    expect(tooltipStyle.borderTopRightRadius, '4px');
   });
 
   testClient('hides all button and dropdown labels in narrow Flutter toolbar (< 270px)', (tester) async {

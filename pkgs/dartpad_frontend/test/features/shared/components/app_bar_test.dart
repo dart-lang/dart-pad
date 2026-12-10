@@ -131,6 +131,7 @@ void main() {
             )!
             as web.HTMLButtonElement;
     expect(newButton.disabled, isFalse);
+    expect(newButton.getAttribute('title'), isNull);
 
     newButton.click();
     await pumpEventQueue();
