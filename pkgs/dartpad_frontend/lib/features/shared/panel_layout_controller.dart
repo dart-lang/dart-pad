@@ -43,8 +43,6 @@ final class PanelLayoutController {
   bool get isSmallScreen => layout == PanelLayout.smallScreen;
   SplitState get fileTree => _fileTree.value;
   BottomPanelState get bottom => _bottom.value;
-  bool get showEditorTabs => _editorNavigation.value == PanelPresentationState.expanded;
-  bool get showBreadcrumbs => _editorNavigation.value == PanelPresentationState.expanded;
 
   /// Changes to the preview split only.
   ValueListenable<SplitState> get previewListenable => _preview;

@@ -104,7 +104,7 @@ final class _PubspecEditorActionsState extends State<PubspecEditorActions> {
     // Keep the stateful component's root render object stable while switching
     // between editor tabs. Jaspr cannot safely replace an empty fragment root
     // with an element when this component is nested in the editor overlay.
-    return div(classes: 'pubspec-editor-actions-host', [
+    return div([
       if (isPubspecFile)
         EditorFloatingAction(
           className: 'pubspec-editor-actions',

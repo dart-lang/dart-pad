@@ -399,9 +399,3 @@ final shortcutDefinitions = <ShortcutDefinition>[
   ShortcutDefinition.foldAll,
   ShortcutDefinition.unfoldAll,
 ];
-
-/// The number of shortcut rows visible when the dialog is collapsed.
-final primaryShortcutCount = shortcutDefinitions.where((s) => s.isPrimary).length;
-
-/// The total number of shortcut rows when the dialog is expanded.
-final allShortcutCount = shortcutDefinitions.length;

@@ -101,10 +101,7 @@ final class RuntimeButton extends StatelessComponent {
   @override
   Component build(BuildContext context) {
     return button(
-      classes: [
-        'runtime-button',
-        if (!isEnabled) 'disabled',
-      ].join(' '),
+      classes: 'runtime-button',
       disabled: !isEnabled,
       attributes: {
         'title': tooltip ?? title,
