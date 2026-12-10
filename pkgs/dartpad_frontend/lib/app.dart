@@ -45,7 +45,6 @@ import 'features/shared/events/error_toast_event.dart';
 import 'features/shared/events/log_event.dart';
 import 'features/shared/events/open_console_event.dart';
 import 'features/shared/panel_layout_controller.dart';
-import 'features/shared/panel_presentation_state.dart';
 import 'features/shared/project_exceptions.dart';
 import 'features/shared/sdk_info.dart';
 import 'features/shared/task_status.dart';
@@ -890,17 +889,14 @@ final class _AppState extends State<App> {
   }
 
   Component _buildAppBar({bool showNavigation = false}) => Component.fragment([
-    ValueListenableBuilder(
-      listenable: _panels.appBarListenable,
-      builder: (_, state) => PanelVisibility(
-        id: 'app-bar-panel',
-        visible: state == PanelPresentationState.expanded,
-        child: AppBar(
-          isSmallScreen: !_isLargeScreen,
-          onSelectExample: _isInitializingWorkspace
-              ? null
-              : (example) => _resetWorkspace(ProjectRequest.example(example.id)),
-        ),
+    PanelVisibility(
+      id: 'app-bar-panel',
+      visible: !_isEmbedMode,
+      child: AppBar(
+        isSmallScreen: !_isLargeScreen,
+        onSelectExample: _isInitializingWorkspace
+            ? null
+            : (example) => _resetWorkspace(ProjectRequest.example(example.id)),
       ),
     ),
     // Navigation must remain reachable even when the app bar is hidden.
@@ -919,24 +915,21 @@ final class _AppState extends State<App> {
       ),
   ]);
 
-  Component _buildStatusBar({String? statusMessage}) => ValueListenableBuilder(
-    listenable: _panels.statusBarListenable,
-    builder: (_, state) => PanelVisibility(
-      id: 'status-bar-panel',
-      visible: state == PanelPresentationState.expanded,
-      child: Footer(
-        taskStatus: _activeTaskStatus,
-        statusMessage: statusMessage,
-        isSmallScreen: !_isLargeScreen,
-        currentSdk: _currentSdk,
-        onSelectSdk: _isInitializingWorkspace ? null : _switchSdk,
-        onOpenShortcuts: () {
-          setState(() {
-            _isShortcutsOpen = true;
-            _isCommandPaletteOpen = false;
-          });
-        },
-      ),
+  Component _buildStatusBar({String? statusMessage}) => PanelVisibility(
+    id: 'status-bar-panel',
+    visible: !_isEmbedMode,
+    child: Footer(
+      taskStatus: _activeTaskStatus,
+      statusMessage: statusMessage,
+      isSmallScreen: !_isLargeScreen,
+      currentSdk: _currentSdk,
+      onSelectSdk: _isInitializingWorkspace ? null : _switchSdk,
+      onOpenShortcuts: () {
+        setState(() {
+          _isShortcutsOpen = true;
+          _isCommandPaletteOpen = false;
+        });
+      },
     ),
   );
 

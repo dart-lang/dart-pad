@@ -36,8 +36,6 @@ PanelLayoutState resolveInitialPanelLayout({
   return switch (mode) {
     WorkspaceMode.embed => (
       layout: layout,
-      appBar: PanelPresentationState.hidden,
-      statusBar: PanelPresentationState.hidden,
       preview: preview,
       fileTree: const LeftHidden(fileTreeWidth),
       bottom: const BottomPanelCollapsed(BottomPanelTab.problems, editorFraction: editorRatio),
@@ -45,8 +43,6 @@ PanelLayoutState resolveInitialPanelLayout({
     ),
     WorkspaceMode.standalone => (
       layout: layout,
-      appBar: PanelPresentationState.expanded,
-      statusBar: PanelPresentationState.expanded,
       preview: preview,
       fileTree: isSmallScreen ? const LeftHidden(fileTreeWidth) : const Split(fileTreeWidth),
       bottom: isSmallScreen

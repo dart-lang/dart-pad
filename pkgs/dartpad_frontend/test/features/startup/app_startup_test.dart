@@ -22,7 +22,6 @@ import 'package:dartpad_frontend/features/preview/models/run_mode.dart';
 import 'package:dartpad_frontend/features/preview/view/preview_container.dart';
 import 'package:dartpad_frontend/features/shared/components/split_panel.dart';
 import 'package:dartpad_frontend/features/shared/events/log_event.dart';
-import 'package:dartpad_frontend/features/shared/panel_presentation_state.dart';
 import 'package:dartpad_frontend/features/shared/project_exceptions.dart';
 import 'package:dartpad_frontend/features/shared/task_status.dart';
 import 'package:dartpad_frontend/features/startup/project_loader.dart';
@@ -733,9 +732,6 @@ void main() {
           expectConsoleSelected();
           expect(fileTreeSplit().state, const Split(235));
           expect(panels.preview, const RightCollapsed(0.62));
-          final barDefault = embed ? PanelPresentationState.hidden : PanelPresentationState.expanded;
-          expect(panels.appBar, barDefault);
-          expect(panels.statusBar, barDefault);
           expect(panels.showEditorTabs, !embed);
           expect(panels.showBreadcrumbs, !embed);
           await _resizeWindow(width == 1200 ? 600 : 1200);

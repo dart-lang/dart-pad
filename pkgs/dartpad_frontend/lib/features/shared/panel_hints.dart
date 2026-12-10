@@ -65,8 +65,6 @@ final class PanelHints {
     final bottom = _resolveBottomPanel(defaults.bottom, mode: WorkspaceMode.embed);
     final PanelLayoutState layout = (
       layout: defaults.layout,
-      appBar: defaults.appBar,
-      statusBar: defaults.statusBar,
       preview: preview,
       fileTree: fileTree,
       bottom: bottom,
@@ -94,8 +92,6 @@ final class PanelHints {
         : _resolveBottomPanel(defaults.bottom, mode: WorkspaceMode.standalone);
     final PanelLayoutState layout = (
       layout: defaults.layout,
-      appBar: defaults.appBar,
-      statusBar: defaults.statusBar,
       preview: preview,
       fileTree: fileTree,
       bottom: bottom,

@@ -63,10 +63,7 @@ void main() {
       expect(state.bottom, const BottomPanelExpanded(BottomPanelTab.problems, editorFraction: 0.75));
       expect(state.preview, const Split(0.6));
       expect(state.fileTree, const Split(200));
-      final barDefault = embed ? PanelPresentationState.hidden : PanelPresentationState.expanded;
-      expect(state.editorNavigation, barDefault);
-      expect(state.appBar, barDefault);
-      expect(state.statusBar, barDefault);
+      expect(state.editorNavigation, embed ? PanelPresentationState.hidden : PanelPresentationState.expanded);
     });
 
     test('negative hints collapse split panels in standalone and hide them in embeds, embed=$embed', () {
@@ -86,10 +83,7 @@ void main() {
       );
       expect(state.preview, embed ? const RightHidden(0.6) : const RightCollapsed(0.6));
       expect(state.fileTree, embed ? const LeftHidden(200) : const LeftCollapsed(200));
-      final barDefault = embed ? PanelPresentationState.hidden : PanelPresentationState.expanded;
       expect(state.editorNavigation, PanelPresentationState.expanded);
-      expect(state.appBar, barDefault);
-      expect(state.statusBar, barDefault);
     });
 
     for (final (hints, selected) in [
