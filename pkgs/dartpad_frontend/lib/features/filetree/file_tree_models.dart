@@ -105,7 +105,7 @@ enum FileTreeEntryKind {
   folder,
 }
 
-/// How long an operation error stays visible before it starts fading out.
+/// How long an operation error stays fully visible before it starts fading out.
 const operationErrorDismissDelay = Duration(seconds: 5);
 
 /// How long an operation error takes to fade out before it is removed.
@@ -122,7 +122,7 @@ final class FileTreeState {
     required this.dirtyEntries,
     required this.focusedPath,
     this.rootPath = '',
-    this.operationErrorFading = false,
+    this.operationErrorId = 0,
   });
 
   /// The root node whose children are displayed in the tree.
@@ -134,8 +134,8 @@ final class FileTreeState {
   /// The latest user-facing workspace operation error.
   final String? operationError;
 
-  /// Whether [operationError] is fading out before it is dismissed.
-  final bool operationErrorFading;
+  /// Identifies the occurrence of [operationError], so a repeated message restarts its fade-out.
+  final int operationErrorId;
 
   /// Whether a workspace mutation is in progress.
   final bool busy;
