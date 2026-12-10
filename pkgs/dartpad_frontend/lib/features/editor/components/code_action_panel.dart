@@ -12,9 +12,9 @@ import 'package:jaspr/jaspr.dart';
 import 'package:web/web.dart' as web;
 
 import '../../../app_styles.dart';
-import '../codemirror/editor_context_menu.dart' show dispatchEditorKey;
+import '../codemirror/editor_key_dispatch.dart';
 
-/// Displays the quick fixes returned for the current diagnostic or selection.
+/// Displays quick fixes, refactorings, and source actions for the current diagnostic or selection.
 final class CodeActionPanel extends StatefulComponent {
   const CodeActionPanel({required this.controller, super.key});
 
