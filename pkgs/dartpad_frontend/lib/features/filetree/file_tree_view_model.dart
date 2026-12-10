@@ -51,7 +51,7 @@ final class FileTreeViewModel extends ChangeNotifier {
   bool _disposed = false;
   bool _busy = false;
   String? _operationError;
-  bool _operationErrorFading = false;
+  int _operationErrorId = 0;
   Timer? _operationErrorTimer;
 
   FileTreeFolderNode get _focusedRoot {
@@ -66,7 +66,7 @@ final class FileTreeViewModel extends ChangeNotifier {
     root: _focusedRoot,
     activeFile: tabs.activeFile,
     operationError: _operationError,
-    operationErrorFading: _operationErrorFading,
+    operationErrorId: _operationErrorId,
     busy: _busy,
     dirtyEntries: Set.unmodifiable(_pathsWithAncestors(tabs.dirtyFiles)),
     focusedPath: _focusedPath,
@@ -450,7 +450,8 @@ final class FileTreeViewModel extends ChangeNotifier {
   void _setOperationError(String message) {
     _resetOperationError();
     _operationError = message;
-    _operationErrorTimer = Timer(operationErrorDismissDelay, _fadeOutOperationError);
+    _operationErrorId++;
+    _operationErrorTimer = Timer(operationErrorDismissDelay + operationErrorFadeDuration, clearOperationError);
     _notify();
   }
 
@@ -459,13 +460,6 @@ final class FileTreeViewModel extends ChangeNotifier {
     _operationErrorTimer?.cancel();
     _operationErrorTimer = null;
     _operationError = null;
-    _operationErrorFading = false;
-  }
-
-  void _fadeOutOperationError() {
-    _operationErrorFading = true;
-    _operationErrorTimer = Timer(operationErrorFadeDuration, clearOperationError);
-    _notify();
   }
 
   void _notify() {

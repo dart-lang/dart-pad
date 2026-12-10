@@ -316,44 +316,31 @@ void main() {
     });
 
     group('operation error dismissal', () {
-      test('fades out after the dismiss delay and then clears', () {
+      final lifetime = operationErrorDismissDelay + operationErrorFadeDuration;
+
+      test('clears after the dismiss delay and fade duration', () {
         fakeAsync((async) {
           viewModel.focusPath('..');
-          async.elapse(operationErrorDismissDelay - const Duration(milliseconds: 1));
+          async.elapse(lifetime - const Duration(milliseconds: 1));
           expect(viewModel.state.operationError, isNotNull);
-          expect(viewModel.state.operationErrorFading, isFalse);
 
           async.elapse(const Duration(milliseconds: 1));
-          expect(viewModel.state.operationError, isNotNull);
-          expect(viewModel.state.operationErrorFading, isTrue);
-
-          async.elapse(operationErrorFadeDuration);
           expect(viewModel.state.operationError, isNull);
-          expect(viewModel.state.operationErrorFading, isFalse);
         });
       });
 
-      test('a new error restarts the dismiss timer', () {
+      test('a new error restarts the timer and gets a new id', () {
         fakeAsync((async) {
           viewModel.focusPath('..');
-          async.elapse(operationErrorDismissDelay - const Duration(seconds: 1));
+          final firstId = viewModel.state.operationErrorId;
+          async.elapse(lifetime - const Duration(seconds: 1));
           viewModel.focusPath('..');
-          async.elapse(operationErrorDismissDelay - const Duration(seconds: 1));
+          expect(viewModel.state.operationErrorId, isNot(firstId));
+          async.elapse(lifetime - const Duration(seconds: 1));
           expect(viewModel.state.operationError, isNotNull);
-          expect(viewModel.state.operationErrorFading, isFalse);
-        });
-      });
 
-      test('a new error while fading stops the fade', () {
-        fakeAsync((async) {
-          viewModel.focusPath('..');
-          async.elapse(operationErrorDismissDelay);
-          expect(viewModel.state.operationErrorFading, isTrue);
-
-          viewModel.focusPath('..');
-          expect(viewModel.state.operationErrorFading, isFalse);
-          async.elapse(operationErrorFadeDuration);
-          expect(viewModel.state.operationError, isNotNull);
+          async.elapse(const Duration(seconds: 1));
+          expect(viewModel.state.operationError, isNull);
         });
       });
 
@@ -365,9 +352,8 @@ void main() {
           expect(viewModel.state.operationError, isNull);
 
           viewModel.focusPath('..');
-          async.elapse(operationErrorDismissDelay - const Duration(seconds: 1));
+          async.elapse(lifetime - const Duration(seconds: 1));
           expect(viewModel.state.operationError, isNotNull);
-          expect(viewModel.state.operationErrorFading, isFalse);
         });
       });
 
