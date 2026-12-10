@@ -105,4 +105,73 @@ void main() {
     await pumpEventQueue();
     expect(web.document.querySelector('.custom-tooltip'), isNotNull);
   });
+
+  testClient('shows tooltip immediately on keyboard focus with ARIA attributes and hides on blur', (tester) async {
+    tester.pumpComponent(
+      const Tooltip(
+        message: 'Keyboard tooltip',
+        waitDuration: Duration(milliseconds: 500),
+        cooldownDuration: Duration(milliseconds: 200),
+        child: button([.text('Target')]),
+      ),
+    );
+    await pumpEventQueue();
+
+    final target = web.document.querySelector('button')! as web.HTMLButtonElement;
+    expect(target.getAttribute('aria-describedby'), isNull);
+
+    target.focus();
+    await pumpEventQueue();
+
+    final tooltip = web.document.querySelector('.custom-tooltip');
+    expect(tooltip, isNotNull);
+    expect(tooltip!.textContent, 'Keyboard tooltip');
+    expect(tooltip.getAttribute('role'), 'tooltip');
+    expect(tooltip.id, isNotEmpty);
+    expect(target.getAttribute('aria-describedby'), tooltip.id);
+
+    target.blur();
+    await pumpEventQueue();
+
+    expect(web.document.querySelector('.custom-tooltip'), isNull);
+    expect(target.getAttribute('aria-describedby'), isNull);
+  });
+
+  testClient('hides tooltip on Escape while focused', (tester) async {
+    tester.pumpComponent(
+      const Tooltip(
+        message: 'Dismissible tooltip',
+        child: button([.text('Target')]),
+      ),
+    );
+    await pumpEventQueue();
+
+    final target = web.document.querySelector('button')! as web.HTMLButtonElement;
+    target.focus();
+    await pumpEventQueue();
+    expect(web.document.querySelector('.custom-tooltip'), isNotNull);
+
+    target.dispatchEvent(web.KeyboardEvent('keydown', web.KeyboardEventInit(key: 'Escape', bubbles: true)));
+    await pumpEventQueue();
+
+    expect(web.document.querySelector('.custom-tooltip'), isNull);
+    expect(target.getAttribute('aria-describedby'), isNull);
+  });
+
+  testClient('does not show tooltip or aria-describedby on focus when message is empty', (tester) async {
+    tester.pumpComponent(
+      const Tooltip(
+        message: '',
+        child: button([.text('Target')]),
+      ),
+    );
+    await pumpEventQueue();
+
+    final target = web.document.querySelector('button')! as web.HTMLButtonElement;
+    target.focus();
+    await pumpEventQueue();
+
+    expect(web.document.querySelector('.custom-tooltip'), isNull);
+    expect(target.getAttribute('aria-describedby'), isNull);
+  });
 }

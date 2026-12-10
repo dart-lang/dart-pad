@@ -39,6 +39,9 @@ class Tooltip extends StatefulComponent {
 }
 
 class _TooltipState extends State<Tooltip> {
+  static int _counter = 0;
+
+  late final String _tooltipId;
   final GlobalNodeKey<web.HTMLElement> _tooltipKey = GlobalNodeKey();
   web.HTMLElement? _targetElement;
   Timer? _showTimer;
@@ -46,6 +49,12 @@ class _TooltipState extends State<Tooltip> {
 
   static Timer? _cooldownTimer;
   static bool _showImmediately = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tooltipId = 'tooltip-${_counter++}';
+  }
 
   void _startCooldown() {
     _cooldownTimer?.cancel();
@@ -56,6 +65,14 @@ class _TooltipState extends State<Tooltip> {
 
   void _enterAnchor() {
     _cooldownTimer?.cancel();
+  }
+
+  void _showTooltip() {
+    setState(() {
+      _isTooltipVisible = true;
+      _showImmediately = true;
+    });
+    context.binding.addPostFrameCallback(_adjustTooltipPosition);
   }
 
   void _onPointerEnter(web.Event event) {
@@ -72,19 +89,32 @@ class _TooltipState extends State<Tooltip> {
     _enterAnchor();
 
     if (_showImmediately) {
-      setState(() {
-        _isTooltipVisible = true;
-      });
-      context.binding.addPostFrameCallback(_adjustTooltipPosition);
+      _showTooltip();
     } else {
       _showTimer?.cancel();
-      _showTimer = Timer(component.waitDuration, () {
-        setState(() {
-          _isTooltipVisible = true;
-          _showImmediately = true;
-        });
-        context.binding.addPostFrameCallback(_adjustTooltipPosition);
-      });
+      _showTimer = Timer(component.waitDuration, _showTooltip);
+    }
+  }
+
+  void _onFocusIn(web.Event event) {
+    final target = event.currentTarget as web.HTMLElement?;
+    if (target == null || !target.matches(':focus-visible')) {
+      return;
+    }
+    final message = component.message;
+    if (message == null || message.isEmpty) {
+      return;
+    }
+
+    _targetElement = target;
+    _enterAnchor();
+    _showTimer?.cancel();
+    _showTooltip();
+  }
+
+  void _onKeyDown(web.Event event) {
+    if ((event as web.KeyboardEvent).key == 'Escape') {
+      _hideTooltip(event);
     }
   }
 
@@ -146,17 +176,23 @@ class _TooltipState extends State<Tooltip> {
 
     return Component.fragment([
       Component.apply(
+        attributes: _isTooltipVisible ? {'aria-describedby': _tooltipId} : null,
         events: {
           'pointerenter': _onPointerEnter,
           'pointerleave': _hideTooltip,
           'pointerdown': _hideTooltip,
+          'focusin': _onFocusIn,
+          'focusout': _hideTooltip,
+          'keydown': _onKeyDown,
         },
         child: component.child,
       ),
       if (_isTooltipVisible)
         div(
           key: _tooltipKey,
+          id: _tooltipId,
           classes: 'custom-tooltip${message.contains('\n') ? ' rich-tooltip' : ''}',
+          attributes: const {'role': 'tooltip'},
           [
             if (message.contains('\n')) ...[
               span(classes: 'tooltip-title', [.text(message.split('\n')[0])]),
