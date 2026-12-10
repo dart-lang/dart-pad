@@ -7,6 +7,7 @@ import 'package:jaspr/jaspr.dart';
 
 import '../../../app_styles.dart';
 import '../../shared/components/dropdown_menu.dart';
+import '../../shared/components/tooltip.dart';
 import '../../shared/icons.dart';
 import '../models/device_mode.dart';
 
@@ -27,18 +28,20 @@ class DeviceModeDropdown extends StatelessComponent {
     return DropdownMenu(
       alignLeft: true,
       disabled: disabled,
-      trigger: button(
-        classes: 'device-dropdown-trigger${disabled ? ' disabled' : ''}',
-        attributes: {
-          'title': 'Switch preview device mode',
-          'aria-label': mode.title,
-          if (disabled) 'disabled': 'true',
-        },
-        [
-          Icon(mode.icon, size: 15.0),
-          span(classes: 'device-dropdown-label', [.text(mode.title)]),
-          const Icon('keyboard_arrow_down', size: 16.0),
-        ],
+      trigger: Tooltip(
+        message: 'Switch preview device mode',
+        child: button(
+          classes: 'device-dropdown-trigger${disabled ? ' disabled' : ''}',
+          attributes: {
+            'aria-label': mode.title,
+            if (disabled) 'disabled': 'true',
+          },
+          [
+            Icon(mode.icon, size: 15.0),
+            span(classes: 'device-dropdown-label', [.text(mode.title)]),
+            const Icon('keyboard_arrow_down', size: 16.0),
+          ],
+        ),
       ),
       items: [
         for (final m in DeviceMode.values)

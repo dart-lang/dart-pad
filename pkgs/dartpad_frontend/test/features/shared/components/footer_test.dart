@@ -87,6 +87,7 @@ void main() {
     );
 
     final sdkButton = web.document.querySelector('.app-footer-sdk-trigger') as web.HTMLButtonElement;
+    expect(sdkButton.getAttribute('title'), isNull);
     expect(sdkButton.textContent, _triggerText(flutter));
     expect(sdkButton.querySelectorAll('.sdk-logo').length, 2);
 
