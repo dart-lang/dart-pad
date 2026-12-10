@@ -41,13 +41,24 @@ final class ProjectRequest {
   /// `root` is valid and explicitly selects the source root.
   ///
   /// Other query parameters, including the independent `embed` UI option, are
-  /// retained in [query].
-  factory ProjectRequest.fromUri(Uri uri) {
+  /// retained in [query]. A remembered sample is used only when neither a
+  /// source nor any project configuration was specified.
+  factory ProjectRequest.fromUri(Uri uri, {String? rememberedSampleId}) {
     final parameters = QueryParameters.fromUri(uri);
+    final project = parameters.project;
+    final hasProjectConfiguration =
+        project.files.isNotEmpty ||
+        project.root != null ||
+        project.entrypoint != null ||
+        project.sdk != null ||
+        project.mode != null;
+    final remembered = parameters.source == null && !hasProjectConfiguration && rememberedSampleId != null
+        ? Examples.getById(rememberedSampleId)
+        : null;
     final example = switch (parameters.source) {
       UrlSourceSelection() || PackageSourceSelection() || GistSourceSelection() => null,
       SampleSourceSelection(:final sampleId) => Examples.getById(sampleId),
-      _ => Examples.defaultExample,
+      _ => remembered ?? Examples.defaultExample,
     };
     return ProjectRequest._(
       source: switch (parameters.source) {
@@ -59,7 +70,7 @@ final class ProjectRequest {
           channel: channel,
         ),
         SampleSourceSelection(:final sampleId) => SampleProjectSource(sampleId),
-        null => const SampleProjectSource(),
+        null => SampleProjectSource(remembered?.id),
       },
       parameters: parameters,
       sampleInitialFile: example?.initialFile,

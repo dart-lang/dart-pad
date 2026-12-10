@@ -24,7 +24,10 @@ The repository root is a Dart workspace with these packages:
 
 ### Project source
 
-Choose one source per URL.
+Choose one source per URL. A matching saved session takes precedence. Otherwise,
+without a source or project configuration, DartPad opens the last sample loaded
+in this browser, or `counter` if none is remembered. Project configuration
+without a source uses `counter`.
 
 | Query                              | Source                                                                                  |
 | ---------------------------------- | --------------------------------------------------------------------------------------- |

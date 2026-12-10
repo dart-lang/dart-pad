@@ -136,6 +136,47 @@ void main() {
       final explicit = ProjectRequest.fromUri(Uri.parse('?sample=counter&file=README.md'));
       expect(explicit.files, ['README.md']);
     });
+
+    test('remembered sample replaces the default only without source or project configuration', () {
+      for (final query in ['', '?s=3', '?embed=true', '?theme=dark&panels=-console']) {
+        final request = ProjectRequest.fromUri(Uri.parse(query), rememberedSampleId: 'dart');
+        expect((request.source as SampleProjectSource).sampleId, 'dart', reason: query);
+        expect(request.sampleInitialFile, 'bin/main.dart', reason: query);
+        expect(Uri.parse(request.search).queryParametersAll, Uri.parse(query).queryParametersAll, reason: query);
+      }
+
+      for (final query in [
+        '?file=lib/main.dart&s=19',
+        '?root=',
+        '?root=example',
+        '?entrypoint=lib/main.dart',
+        '?sdk=dart',
+        '?sdk=flutter:3.44.0',
+        '?mode=flutter',
+      ]) {
+        final request = ProjectRequest.fromUri(Uri.parse(query), rememberedSampleId: 'dart');
+        expect((request.source as SampleProjectSource).sampleId, isNull, reason: query);
+        expect(request.sampleInitialFile, 'lib/main.dart', reason: query);
+        expect(Uri.parse(request.search).queryParametersAll, Uri.parse(query).queryParametersAll, reason: query);
+      }
+
+      for (final remembered in [null, '', 'removed-sample']) {
+        final request = ProjectRequest.fromUri(Uri.parse(''), rememberedSampleId: remembered);
+        expect((request.source as SampleProjectSource).sampleId, isNull, reason: remembered);
+        expect(request.sampleInitialFile, 'lib/main.dart', reason: remembered);
+      }
+
+      final sample = ProjectRequest.fromUri(Uri.parse('?sample=sunflower'), rememberedSampleId: 'dart');
+      expect((sample.source as SampleProjectSource).sampleId, 'sunflower');
+      for (final query in ['?gist=abc', '?package=foo', '?url=https://example.com/a.tar']) {
+        final request = ProjectRequest.fromUri(Uri.parse(query), rememberedSampleId: 'dart');
+        expect(request.source, isNot(isA<SampleProjectSource>()), reason: query);
+        expect(request.sampleInitialFile, isNull, reason: query);
+      }
+      final apiDocs = ProjectRequest.fromUri(Uri.parse('?sample_id=material.AppBar.1'), rememberedSampleId: 'dart');
+      expect(apiDocs.source, isA<FlutterApiDocsProjectSource>());
+      expect(apiDocs.sampleInitialFile, 'lib/main.dart');
+    });
   });
 
   group('InitialProjectState', () {
