@@ -10,6 +10,7 @@ import 'dart:js_interop';
 import 'package:codemirror_dart/codemirror_dart.dart' as cm;
 import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:dartpad_frontend/features/editor/codemirror/editor_context_menu.dart';
+import 'package:dartpad_frontend/features/editor/codemirror/editor_key_dispatch.dart';
 import 'package:dartpad_frontend/features/shared/components/context_menu.dart';
 import 'package:dartpad_frontend/features/shared/components/shortcut_definitions.dart';
 import 'package:jaspr_test/client_test.dart';

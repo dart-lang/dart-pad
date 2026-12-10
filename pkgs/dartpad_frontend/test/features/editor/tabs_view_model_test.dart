@@ -209,6 +209,50 @@ void main() {
     await pumpEventQueue();
   }
 
+  Future<void> attachFakeLsp(
+    WorkspaceCodeMirrorTab tab, {
+    Object? Function(String method, Map<String, Object?> params)? onRequest,
+  }) async {
+    final messages = StreamController<Object?>();
+    final client = LanguageServerClient(
+      languageServer: null,
+      rootWorkspaceUri: Uri.parse('file:///workspace/'),
+      editorRootUri: Uri.parse('file:///workspace/'),
+      workspaceChangeEvents: const Stream.empty(),
+      languageServerMessages: messages.stream,
+      sendToLanguageServer: (message) {
+        final map = message! as Map<String, Object?>;
+        final id = map['id'];
+        if (id == null) {
+          return;
+        }
+        final method = map['method']! as String;
+        final params = (map['params'] as Map?)?.cast<String, Object?>() ?? const <String, Object?>{};
+        final result = method == 'initialize'
+            ? <String, Object?>{
+                'capabilities': <String, Object?>{
+                  'renameProvider': <String, Object?>{'prepareProvider': true},
+                  'documentFormattingProvider': true,
+                  'codeActionProvider': true,
+                },
+              }
+            : onRequest?.call(method, params);
+        scheduleMicrotask(() {
+          if (!messages.isClosed) {
+            messages.add(<String, Object?>{'jsonrpc': '2.0', 'id': id, 'result': result});
+          }
+        });
+      },
+    );
+    addTearDown(() async {
+      tab.editor.attachLanguageServerClient(null);
+      await client.dispose();
+      await messages.close();
+    });
+    tab.editor.attachLanguageServerClient(client);
+    await pumpEventQueue();
+  }
+
   test('missing workspace files report an opening error', () async {
     await expectLater(tabs!.openWorkspaceFile('missing.dart'), throwsStateError);
     expect(tabs!.errorMessage, 'Could not open missing.dart.');
@@ -937,9 +981,11 @@ void main() {
     await pumpEventQueue();
 
     final buttons = web.document.querySelectorAll('.code-action-btn');
-    expect(buttons.length, 2);
+    expect(buttons.length, 4);
     expect(buttons.item(0)!.textContent, 'Use const');
     expect(buttons.item(1)!.textContent, 'Suppress lint');
+    expect(buttons.item(2)!.textContent, 'Rename symbol');
+    expect(buttons.item(3)!.textContent, 'Format document');
     expect(web.document.activeElement, equals(buttons.item(0)));
 
     buttons
@@ -985,6 +1031,35 @@ void main() {
     expect(controller.codeActions, isNull);
   });
 
+  testClient('ArrowDown from the last quick fix lands on Rename symbol', (tester) async {
+    final mainTab = tabs!.activeTab! as WorkspaceCodeMirrorTab;
+    mainTab.codeActionsController
+      ..showFloatingPanel = true
+      ..codeActions = [
+        LSPCodeAction({'title': 'Use const', 'kind': 'quickfix'}.jsify() as JSObject),
+        LSPCodeAction({'title': 'Suppress lint', 'kind': 'quickfix'}.jsify() as JSObject),
+      ];
+
+    tester.pumpComponent(mainTab.build());
+    await pumpEventQueue();
+
+    final buttons = web.document.querySelectorAll('.code-action-btn');
+    expect(buttons.item(1)!.textContent, 'Suppress lint');
+    expect(buttons.item(2)!.textContent, 'Rename symbol');
+
+    (buttons.item(1)! as web.HTMLButtonElement).focus();
+    buttons
+        .item(1)!
+        .dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(key: 'ArrowDown', bubbles: true, cancelable: true),
+          ),
+        );
+
+    expect(web.document.activeElement, equals(buttons.item(2)));
+  });
+
   testClient('Escape closes the quick-fix panel and restores editor focus', (tester) async {
     final mainTab = tabs!.activeTab! as WorkspaceCodeMirrorTab;
     final controller = mainTab.codeActionsController
@@ -1012,6 +1087,7 @@ void main() {
   testClient('quick-fix panel reports no results and closes on outside click', (tester) async {
     final mainTab = tabs!.activeTab! as WorkspaceCodeMirrorTab;
     final controller = mainTab.codeActionsController
+      ..file = 'pubspec.yaml'
       ..showFloatingPanel = true
       ..codeActions = [];
 
@@ -1026,6 +1102,175 @@ void main() {
     await pumpEventQueue();
 
     expect(controller.showFloatingPanel, isFalse);
+  });
+
+  testClient('quick-fix panel includes rename symbol and format document for dart files', (tester) async {
+    final mainTab = tabs!.activeTab! as WorkspaceCodeMirrorTab;
+    final controller = mainTab.codeActionsController
+      ..file = 'lib/main.dart'
+      ..showFloatingPanel = true
+      ..codeActions = [];
+
+    tester.pumpComponent(CodeActionPanel(controller: controller));
+    await pumpEventQueue();
+
+    final buttons = web.document.querySelectorAll('.code-action-btn');
+    final buttonTexts = [for (var i = 0; i < buttons.length; i++) buttons.item(i)!.textContent];
+    expect(buttonTexts, contains('Rename symbol'));
+    expect(buttonTexts, contains('Format document'));
+
+    final headers = web.document.querySelectorAll('.code-action-group-header');
+    final headerTexts = [for (var i = 0; i < headers.length; i++) headers.item(i)!.textContent];
+    expect(headerTexts, contains('Refactor'));
+    expect(headerTexts, contains('Source'));
+  });
+
+  testClient('activating rename symbol in quick-fix panel closes panel', (tester) async {
+    final mainTab = tabs!.activeTab! as WorkspaceCodeMirrorTab;
+    final controller = mainTab.codeActionsController
+      ..file = 'lib/main.dart'
+      ..showFloatingPanel = true
+      ..codeActions = [];
+
+    tester.pumpComponent(CodeActionPanel(controller: controller));
+    await pumpEventQueue();
+
+    final buttons = web.document.querySelectorAll('.code-action-btn');
+    web.HTMLButtonElement? renameBtn;
+    for (var i = 0; i < buttons.length; i++) {
+      final btn = buttons.item(i) as web.HTMLButtonElement;
+      if (btn.textContent == 'Rename symbol') {
+        renameBtn = btn;
+        break;
+      }
+    }
+    expect(renameBtn, isNotNull);
+    renameBtn!.click();
+    await pumpEventQueue();
+
+    expect(controller.showFloatingPanel, isFalse);
+  });
+
+  testClient('hover quick fix moves cursor to diagnostic before renaming symbol', (tester) async {
+    final mainTab = tabs!.activeTab! as WorkspaceCodeMirrorTab;
+    const source = 'void main() { final alpha = 1; final beta = 2; }';
+    mainTab.editor.text = source;
+    final alphaOffset = source.indexOf('alpha');
+    final betaFrom = source.indexOf('beta');
+    final betaTo = betaFrom + 'beta'.length;
+
+    await attachFakeLsp(
+      mainTab,
+      onRequest: (method, _) => switch (method) {
+        'textDocument/codeAction' => [
+          {'title': 'Remove unused', 'kind': 'quickfix'},
+        ],
+        'textDocument/prepareRename' => {'defaultBehavior': true},
+        _ => null,
+      },
+    );
+
+    mountEditors(tester);
+    await settleEditorLayout();
+
+    mainTab.editor.view.dispatch(TransactionSpec(selection: EditorSelection.single(alphaOffset)));
+    mainTab.editor.view.dispatch(
+      setDiagnostics(
+        mainTab.editor.view.state,
+        [
+          CMDiagnostic(
+            {'from': betaFrom, 'to': betaTo, 'severity': 'warning', 'message': 'Unused'}.jsify() as JSObject,
+          ),
+        ].toJS,
+      ),
+    );
+    await settleEditorLayout();
+
+    final rect = mainTab.editor.view.coordsAtPos(betaFrom + 1)!;
+    mainTab.editor.view.contentDOM.dispatchEvent(
+      web.MouseEvent(
+        'mousemove',
+        web.MouseEventInit(
+          bubbles: true,
+          clientX: ((rect.left + rect.right) / 2).round(),
+          clientY: ((rect.top + rect.bottom) / 2).round(),
+        ),
+      ),
+    );
+
+    web.HTMLButtonElement? quickFixButton;
+    for (var i = 0; i < 40 && quickFixButton == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      quickFixButton = web.document.querySelector('.cm-diagnostic-toolbar-btn') as web.HTMLButtonElement?;
+    }
+    expect(quickFixButton, isNotNull);
+
+    quickFixButton!.click();
+    await pumpEventQueue();
+
+    expect(mainTab.editor.view.state.selection.main.head, betaFrom);
+
+    final buttons = web.document.querySelectorAll('.code-action-btn');
+    web.HTMLButtonElement? renameButton;
+    for (var i = 0; i < buttons.length; i++) {
+      final button = buttons.item(i)! as web.HTMLButtonElement;
+      if (button.textContent == 'Rename symbol') {
+        renameButton = button;
+        break;
+      }
+    }
+    expect(renameButton, isNotNull);
+    renameButton!.click();
+    await pumpEventQueue();
+
+    final renameInput = web.document.querySelector('.cm-lsp-rename-panel input[name=name]') as web.HTMLInputElement?;
+    expect(renameInput?.value, 'beta');
+  });
+
+  testClient('activating format document in quick-fix panel closes panel and formats document', (tester) async {
+    final mainTab = tabs!.activeTab! as WorkspaceCodeMirrorTab;
+    const unformatted = 'void main(){print(1);}';
+    const formatted = 'void main() {\n  print(1);\n}\n';
+    mainTab.editor.text = unformatted;
+
+    await attachFakeLsp(
+      mainTab,
+      onRequest: (method, _) => method == 'textDocument/formatting'
+          ? [
+              {
+                'range': {
+                  'start': {'line': 0, 'character': 0},
+                  'end': {'line': 0, 'character': unformatted.length},
+                },
+                'newText': formatted,
+              },
+            ]
+          : null,
+    );
+
+    final controller = mainTab.codeActionsController
+      ..file = 'lib/main.dart'
+      ..showFloatingPanel = true
+      ..codeActions = [];
+
+    tester.pumpComponent(CodeActionPanel(controller: controller));
+    await pumpEventQueue();
+
+    final buttons = web.document.querySelectorAll('.code-action-btn');
+    web.HTMLButtonElement? formatBtn;
+    for (var i = 0; i < buttons.length; i++) {
+      final btn = buttons.item(i) as web.HTMLButtonElement;
+      if (btn.textContent == 'Format document') {
+        formatBtn = btn;
+        break;
+      }
+    }
+    expect(formatBtn, isNotNull);
+    formatBtn!.click();
+    await pumpEventQueue();
+
+    expect(controller.showFloatingPanel, isFalse);
+    expect(mainTab.editor.text, formatted);
   });
 
   testClient('quick-fix panel adjusts position above when near screen bottom', (tester) async {
