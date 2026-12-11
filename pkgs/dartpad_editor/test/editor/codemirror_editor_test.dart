@@ -17,7 +17,7 @@ void main() {
   setUpAll(() async {
     final script = web.document.createElement('script') as web.HTMLScriptElement;
     final loaded = web.EventStreamProviders.loadEvent.forTarget(script).first;
-    script.src = 'packages/codemirror_dart/assets/codemirror-dart.bundle.js';
+    script.src = 'packages/codemirror_dart/assets/codemirror-dart.bundle.min.js';
     web.document.head!.appendChild(script);
     await loaded;
   });

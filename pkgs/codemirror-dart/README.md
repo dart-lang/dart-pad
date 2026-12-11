@@ -27,14 +27,14 @@ npm ci
 npm run build
 ```
 
-The build produces `lib/assets/codemirror-dart.bundle.js` and its corresponding
+The build produces `lib/assets/codemirror-dart.bundle.min.js` and its corresponding
 `THIRD_PARTY_NOTICES.txt`. Both generated files are checked in. The build script
 normalizes them so that rebuilding is deterministic and passes repository
 whitespace checks.
 
 ## Use from Dart
 
-Load `lib/assets/codemirror-dart.bundle.js` before calling any package API. The
+Load `lib/assets/codemirror-dart.bundle.min.js` before calling any package API. The
 bundle installs the `window._codemirror` namespace used by the Dart bindings.
 
 ```dart

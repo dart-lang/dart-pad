@@ -37,7 +37,7 @@ int workerCount(String field) {
 
 void main() {
   setUpAll(() async {
-    final script = web.HTMLScriptElement()..src = 'packages/codemirror_dart/assets/codemirror-dart.bundle.js';
+    final script = web.HTMLScriptElement()..src = 'packages/codemirror_dart/assets/codemirror-dart.bundle.min.js';
     final loaded = web.EventStreamProviders.loadEvent.forTarget(script).first;
     web.document.head!.appendChild(script);
     await loaded;
