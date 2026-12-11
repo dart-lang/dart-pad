@@ -3,7 +3,14 @@
 // BSD-style license that can be found in the LICENSE file.
 
 import { Extension, Text } from "@codemirror/state";
-import { EditorView, getDialog, hoverTooltip, keymap } from "@codemirror/view";
+import {
+  EditorView,
+  closeHoverTooltips,
+  getDialog,
+  hasHoverTooltips,
+  hoverTooltip,
+  keymap,
+} from "@codemirror/view";
 import {
   LSPClient,
   Workspace,
@@ -98,6 +105,14 @@ function lspHoverTooltips() {
   );
 }
 
+const closeHoverTooltipsOnScroll = EditorView.domEventObservers({
+  scroll(_, view) {
+    if (hasHoverTooltips(view.state)) {
+      view.dispatch({ effects: closeHoverTooltips });
+    }
+  },
+});
+
 /**
  * Connects a shared CodeMirror LSP client to the supplied transport callbacks.
  *
@@ -179,7 +194,7 @@ export function createLspClient(
         },
       },
       serverCompletion(),
-      [lspHoverTooltips()],
+      [lspHoverTooltips(), closeHoverTooltipsOnScroll],
       [
         keymap.of([
           ...formatKeymap,
