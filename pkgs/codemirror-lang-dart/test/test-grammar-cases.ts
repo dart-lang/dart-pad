@@ -22,6 +22,7 @@ import { EditorState } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
 import { printTree } from "./test-helper.js";
 import * as assert from "assert";
+import { describe, it } from "node:test";
 import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
