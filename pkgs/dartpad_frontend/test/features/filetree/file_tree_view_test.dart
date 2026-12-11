@@ -897,6 +897,147 @@ void main() {
     expect(focusedPath, 'src');
   });
 
+  testClient('folder context menu adds a picked file to that folder', (tester) async {
+    final parents = <String>[];
+    final contextMenu = ContextMenuController();
+    tester.pumpComponent(
+      FileTreeView(
+        state: _stateWithFolder(workspace),
+        actions: _actions(
+          addFile: (parentPath, name, size, readBytes) async {
+            parents.add(parentPath);
+            return true;
+          },
+        ),
+        contextMenu: contextMenu,
+      ),
+    );
+    final input = _stubFilePicker();
+
+    (web.document.querySelector('.file-tree-item.folder') as web.HTMLElement).dispatchEvent(
+      web.MouseEvent(
+        'contextmenu',
+        web.MouseEventInit(clientX: 100, clientY: 100, bubbles: true, cancelable: true),
+      ),
+    );
+    await pumpEventQueue();
+    contextMenu.items.whereType<ContextMenuItem>().firstWhere((item) => item.label == 'Add from device…').onPressed();
+    await _pickFile(input, 'logo.png');
+
+    expect(parents, ['src']);
+  });
+
+  testClient('nested folder context menu adds a picked file to the nested folder', (tester) async {
+    final parents = <String>[];
+    final contextMenu = ContextMenuController();
+    tester.pumpComponent(
+      FileTreeView(
+        state: FileTreeState(
+          root: FileTreeFolderNode(
+            WorkspaceFolder(workspace: workspace, path: ''),
+            children: [
+              FileTreeFolderNode(
+                WorkspaceFolder(workspace: workspace, path: 'lib'),
+                children: [
+                  FileTreeFolderNode(
+                    WorkspaceFolder(workspace: workspace, path: 'lib/assets'),
+                    children: const [],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          activeFile: '',
+          operationError: null,
+          busy: false,
+          dirtyEntries: const {},
+          focusedPath: '',
+        ),
+        actions: _actions(
+          addFile: (parentPath, name, size, readBytes) async {
+            parents.add(parentPath);
+            return true;
+          },
+        ),
+        contextMenu: contextMenu,
+      ),
+    );
+    final input = _stubFilePicker();
+
+    (web.document.querySelectorAll('.file-tree-item.folder').item(1) as web.HTMLElement).dispatchEvent(
+      web.MouseEvent(
+        'contextmenu',
+        web.MouseEventInit(clientX: 100, clientY: 100, bubbles: true, cancelable: true),
+      ),
+    );
+    await pumpEventQueue();
+    contextMenu.items.whereType<ContextMenuItem>().firstWhere((item) => item.label == 'Add from device…').onPressed();
+    await _pickFile(input, 'logo.png');
+
+    expect(parents, ['lib/assets']);
+  });
+
+  testClient('context menu add from device items are disabled when state is busy', (tester) async {
+    final contextMenu = ContextMenuController();
+    tester.pumpComponent(
+      FileTreeView(
+        state: _stateWithFolder(workspace, busy: true),
+        actions: _actions(),
+        contextMenu: contextMenu,
+      ),
+    );
+
+    for (final selector in ['.file-tree-item.folder', '.file-tree-list']) {
+      (web.document.querySelector(selector) as web.HTMLElement).dispatchEvent(
+        web.MouseEvent(
+          'contextmenu',
+          web.MouseEventInit(clientX: 50, clientY: 50, bubbles: true, cancelable: true),
+        ),
+      );
+      await pumpEventQueue();
+      final item = contextMenu.items.whereType<ContextMenuItem>().firstWhere(
+        (item) => item.label == 'Add from device…',
+      );
+      expect(item.disabled, isTrue, reason: selector);
+      contextMenu.hide();
+      await pumpEventQueue();
+    }
+  });
+
+  testClient('tree background context menu adds a picked file to the root while a folder is selected', (
+    tester,
+  ) async {
+    final parents = <String>[];
+    final contextMenu = ContextMenuController();
+    tester.pumpComponent(
+      FileTreeView(
+        state: _stateWithFolder(workspace),
+        actions: _actions(
+          addFile: (parentPath, name, size, readBytes) async {
+            parents.add(parentPath);
+            return true;
+          },
+        ),
+        contextMenu: contextMenu,
+      ),
+    );
+    final input = _stubFilePicker();
+
+    (web.document.querySelector('.file-tree-item.folder') as web.HTMLElement).click();
+    await pumpEventQueue();
+    (web.document.querySelector('.file-tree-list') as web.HTMLElement).dispatchEvent(
+      web.MouseEvent(
+        'contextmenu',
+        web.MouseEventInit(clientX: 50, clientY: 50, bubbles: true, cancelable: true),
+      ),
+    );
+    await pumpEventQueue();
+    contextMenu.items.whereType<ContextMenuItem>().firstWhere((item) => item.label == 'Add from device…').onPressed();
+    await _pickFile(input, 'logo.png');
+
+    expect(parents, ['']);
+  });
+
   for (final focusedPath in ['', 'example', 'example/assets']) {
     testClient('tree background context menu offers creation actions at $focusedPath', (tester) async {
       final contextMenu = ContextMenuController();
@@ -919,7 +1060,10 @@ void main() {
       await pumpEventQueue();
 
       expect(contextMenu.isOpen, isTrue);
-      expect(contextMenu.items.whereType<ContextMenuItem>().map((item) => item.label), ['New file', 'New folder']);
+      expect(
+        contextMenu.items.whereType<ContextMenuItem>().map((item) => item.label),
+        ['New file', 'New folder', 'Add from device…'],
+      );
     });
   }
 
@@ -1435,7 +1579,7 @@ FileTreeState _state(
   );
 }
 
-FileTreeState _stateWithFolder(WorkspaceResourceApi workspace) {
+FileTreeState _stateWithFolder(WorkspaceResourceApi workspace, {bool busy = false}) {
   return FileTreeState(
     root: FileTreeFolderNode(
       WorkspaceFolder(workspace: workspace, path: ''),
@@ -1453,7 +1597,7 @@ FileTreeState _stateWithFolder(WorkspaceResourceApi workspace) {
     ),
     activeFile: '',
     operationError: null,
-    busy: false,
+    busy: busy,
     dirtyEntries: const {},
     focusedPath: '',
   );
@@ -1529,3 +1673,26 @@ enum _Platform { macOS, windows }
 final _hostPlatform = isMac ? _Platform.macOS : _Platform.windows;
 
 Future<void> _noOpPathAsync(String _) async {}
+
+/// Stops the hidden file input from opening the browser file picker.
+web.HTMLInputElement _stubFilePicker() {
+  final input = web.document.querySelector('.file-tree-file-input') as web.HTMLInputElement;
+  input.addEventListener('click', ((web.Event event) => event.preventDefault()).toJS);
+  return input;
+}
+
+/// Simulates picking a file named [name] in the hidden file [input].
+Future<void> _pickFile(web.HTMLInputElement input, String name) async {
+  final transfer = web.DataTransfer();
+  transfer.items.add(
+    web.File(
+      [
+        Uint8List.fromList([1, 2, 3]).toJS,
+      ].toJS,
+      name,
+    ),
+  );
+  input.files = transfer.files;
+  input.dispatchEvent(web.Event('change'));
+  await pumpEventQueue();
+}

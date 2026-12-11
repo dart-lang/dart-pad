@@ -111,9 +111,9 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
 
   void _startCreateFolder() => _startCreate(FileTreeEntryKind.folder, _createTargetFolder);
 
-  /// Opens the browser file picker for a file to add to the target folder.
-  void _startAddFile() {
-    _addFileTargetFolder = _createTargetFolder;
+  /// Opens the browser file picker for a file to add to [folderPath].
+  void _startAddFile(String folderPath) {
+    _addFileTargetFolder = folderPath;
     _fileInputKey.currentNode?.click();
   }
 
@@ -189,7 +189,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
               ),
               DropdownMenuItem(
                 label: 'Add from Device…',
-                onPressed: _startAddFile,
+                onPressed: () => _startAddFile(_createTargetFolder),
               ),
             ],
           ),
@@ -340,6 +340,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
                 onStartCreate: (folderPath, kind) {
                   _startCreate(kind, folderPath);
                 },
+                onStartAddFile: _startAddFile,
                 onConfirmCreate: (name) async {
                   final parentPath = _creatingInFolder!;
                   final kind = _creatingEntry!;
@@ -423,6 +424,11 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
         label: 'New folder',
         disabled: state.busy,
         onPressed: _startCreateFolderInRoot,
+      ),
+      ContextMenuItem(
+        label: 'Add from device…',
+        disabled: state.busy,
+        onPressed: () => _startAddFile(state.focusedPath),
       ),
     ];
   }
