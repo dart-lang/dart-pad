@@ -3,6 +3,7 @@
 // BSD-style license that can be found in the LICENSE file.
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:jaspr/jaspr.dart';
@@ -72,6 +73,7 @@ final class FileTreeViewModel extends ChangeNotifier {
   /// The actions that the file-tree view can invoke.
   FileTreeActions get actions => FileTreeActions(
     createFile: createFile,
+    addFile: addFile,
     createFolder: createFolder,
     renameFile: renameFile,
     renameFolder: renameFolder,
@@ -103,6 +105,53 @@ final class FileTreeViewModel extends ChangeNotifier {
       await refresh();
       await tabs.openWorkspaceFile(targetPath);
     });
+  }
+
+  /// Adds a file picked from the user's device to the target folder, returning
+  /// whether it succeeded.
+  ///
+  /// The file is opened in a tab only if it is a text file or a previewable
+  /// image. Other files are only added to the tree.
+  ///
+  /// [readBytes] is only called once the [size] and target path have been
+  /// validated.
+  Future<bool> addFile(
+    String parentPath,
+    String name,
+    int size,
+    Future<Uint8List> Function() readBytes,
+  ) async {
+    final targetPath = joinWorkspacePath(parentPath, name);
+    if (!_allowPath(parentPath) || !_allowPath(targetPath)) {
+      return false;
+    }
+    if (size > maxAddedFileBytes) {
+      _setOperationError('File size too large, exceeds ${maxAddedFileBytes ~/ (1024 * 1024)} MB.');
+      return false;
+    }
+    var opened = true;
+    final added = await _runMutation(() async {
+      await workspace.ensureTargetAvailable(
+        sourcePath: '',
+        targetPath: targetPath,
+      );
+      await workspace.writeFileFromBytes(targetPath, await readBytes());
+      await refresh();
+      if (isSupportedFile(targetPath)) {
+        try {
+          await tabs.openWorkspaceFile(targetPath);
+        } on FormatException {
+          // The file is not text and has no preview, but the extension is not
+          // known to be binary. It stays in the tree.
+          opened = false;
+          final dot = name.lastIndexOf('.');
+          _setOperationError(
+            dot == -1 ? 'Unsupported file type: "$name".' : 'Unsupported file type: ${name.substring(dot)}',
+          );
+        }
+      }
+    });
+    return added && opened;
   }
 
   /// Creates a folder in the target folder.

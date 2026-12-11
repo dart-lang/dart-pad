@@ -86,3 +86,6 @@ bool isTextFile(String path) {
 /// Whether [path] can be opened in a tab, either as text or
 /// as a read-only image preview.
 bool isSupportedFile(String path) => isTextFile(path) || isPreviewableImageFile(path);
+
+/// The maximum size, in bytes, of a file added from the user's device.
+const int maxAddedFileBytes = 20 * 1024 * 1024;
