@@ -6,6 +6,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
@@ -22,6 +23,7 @@ import 'package:dartpad_frontend/features/editor/components/editor_stack.dart';
 import 'package:dartpad_frontend/features/editor/components/editor_tab_bar.dart';
 import 'package:dartpad_frontend/features/editor/components/markdown_view_switch.dart';
 import 'package:dartpad_frontend/features/editor/editor_link_handler.dart';
+import 'package:dartpad_frontend/features/editor/image/image_tab.dart';
 import 'package:dartpad_frontend/features/editor/view_models/tabs_view_model.dart';
 import 'package:dartpad_frontend/features/shared/components/split_panel.dart';
 import 'package:dartpad_frontend/features/shared/panel_layout_controller.dart';
@@ -37,6 +39,7 @@ final class FakeWorkspaceController implements WorkspaceResourceApi {
     'lib/main.dart': 'void main() {}',
     'pubspec.yaml': 'name: test',
   };
+  final Map<String, Uint8List> binaryFiles = {};
   Error? readError;
   Error? writeError;
   final changes = StreamController<WorkspaceChangeEvent>.broadcast();
@@ -45,7 +48,11 @@ final class FakeWorkspaceController implements WorkspaceResourceApi {
   Stream<WorkspaceChangeEvent> get changeEvents => changes.stream;
 
   void moveFile(String oldPath, String newPath) {
-    files[newPath] = files.remove(oldPath)!;
+    if (files.containsKey(oldPath)) {
+      files[newPath] = files.remove(oldPath)!;
+    } else {
+      binaryFiles[newPath] = binaryFiles.remove(oldPath)!;
+    }
     changes.add(WorkspaceChangeEvent(type: WorkspaceChangeEventType.move, path: newPath, oldPath: oldPath));
   }
 
@@ -55,6 +62,13 @@ final class FakeWorkspaceController implements WorkspaceResourceApi {
       files.remove(entry.key);
       files[rebaseWorkspacePath(entry.key, oldPath, newPath)] = entry.value;
     }
+    final binaryDescendants = binaryFiles.entries
+        .where((entry) => isWithinWorkspaceFolder(entry.key, oldPath))
+        .toList();
+    for (final entry in binaryDescendants) {
+      binaryFiles.remove(entry.key);
+      binaryFiles[rebaseWorkspacePath(entry.key, oldPath, newPath)] = entry.value;
+    }
     changes.add(WorkspaceChangeEvent(type: WorkspaceChangeEventType.move, path: newPath, oldPath: oldPath));
   }
 
@@ -62,7 +76,7 @@ final class FakeWorkspaceController implements WorkspaceResourceApi {
   Future<void> get changeEventsReady => Future.value();
 
   @override
-  Future<bool> fileExist(String path) async => files.containsKey(path);
+  Future<bool> fileExist(String path) async => files.containsKey(path) || binaryFiles.containsKey(path);
 
   @override
   Future<bool> folderExist(String path) async => false;
@@ -84,7 +98,8 @@ final class FakeWorkspaceController implements WorkspaceResourceApi {
   }
 
   @override
-  Future<Uint8List> readFileAsBytes(String path) async => Uint8List.fromList(files[path]!.codeUnits);
+  Future<Uint8List> readFileAsBytes(String path) async =>
+      binaryFiles[path] ?? Uint8List.fromList(files[path]!.codeUnits);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -116,6 +131,7 @@ void main() {
       workspaceResourceApi: workspace,
       adapters: [
         CodeMirrorTabAdapter(
+          projectRoot: '',
           onOpenLink: (sourcePath, href, preventDefault) => openEditorLink(
             sourcePath,
             href,
@@ -272,6 +288,7 @@ void main() {
       workspaceResourceApi: workspace,
       adapters: [
         CodeMirrorTabAdapter(
+          projectRoot: 'example',
           onOpenLink: (sourcePath, href, preventDefault) => openEditorLink(
             sourcePath,
             href,
@@ -364,6 +381,105 @@ void main() {
     await pumpEventQueue();
     expect(tabs!.activeFile, readme);
     expect(tabs!.errorMessage, isNull);
+  });
+
+  testClient('Markdown preview renders project and external images and opens linked images', (tester) async {
+    const oneByOnePngBase64 =
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+    final pngBytes = base64Decode(oneByOnePngBase64);
+    final svgBytes = Uint8List.fromList(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>'.codeUnits,
+    );
+
+    late final TabsViewModel projectTabs;
+    projectTabs = TabsViewModel(
+      workspaceResourceApi: workspace,
+      adapters: [
+        ImageTabAdapter(workspaceResourceApi: workspace),
+        CodeMirrorTabAdapter(
+          projectRoot: 'example',
+          onOpenLink: (sourcePath, href, preventDefault) => openEditorLink(
+            sourcePath,
+            href,
+            projectRoot: 'example',
+            tabs: projectTabs,
+            preventDefault: preventDefault,
+          ),
+        ),
+      ],
+    );
+    addTearDown(projectTabs.dispose);
+
+    const readme = 'example/docs/README.md';
+    workspace.files[readme] = '''
+[![Pixel](images/Pixel%20Art.png)](/assets/logo.svg)
+
+![Root](/assets/logo.svg)
+
+![External](https://example.invalid/logo.png)
+
+![Outside](../../secret.png)
+
+<picture>
+  <source srcset="/assets/logo.svg 1x, images/Pixel%20Art.png 2x">
+  <img src="images/Pixel%20Art.png" alt="Picture fallback">
+</picture>
+''';
+    workspace.binaryFiles['example/docs/images/Pixel Art.png'] = pngBytes;
+    workspace.binaryFiles['example/assets/logo.svg'] = svgBytes;
+    workspace.binaryFiles['secret.png'] = pngBytes;
+
+    await projectTabs.openWorkspaceFile(readme);
+    mountEditors(tester, viewModel: projectTabs);
+    await pumpEventQueue();
+
+    final expectedPngUrl = 'data:image/png;base64,$oneByOnePngBase64';
+    final expectedSvgUrl = 'data:image/svg+xml;base64,${base64Encode(svgBytes)}';
+
+    final images = web.document.querySelectorAll('.markdown-preview img');
+    final pixelImg = images.item(0)! as web.HTMLImageElement;
+    final rootImg = images.item(1)! as web.HTMLImageElement;
+    final externalImg = images.item(2)! as web.HTMLImageElement;
+    final outsideImg = images.item(3)! as web.HTMLImageElement;
+    final pictureImg = images.item(4)! as web.HTMLImageElement;
+    final source = web.document.querySelector('.markdown-preview picture source')!;
+
+    expect(pixelImg.getAttribute('src'), expectedPngUrl);
+    expect(rootImg.getAttribute('src'), expectedSvgUrl);
+    expect(externalImg.getAttribute('src'), 'https://example.invalid/logo.png');
+    expect(outsideImg.hasAttribute('src'), isFalse);
+    expect(pictureImg.getAttribute('src'), expectedPngUrl);
+    expect(source.hasAttribute('srcset'), isFalse);
+
+    if (!pixelImg.complete) {
+      await web.EventStreamProviders.loadEvent.forTarget(pixelImg).first;
+    }
+    expect(pixelImg.naturalWidth, 1);
+    expect(pixelImg.naturalHeight, 1);
+
+    final click = web.MouseEvent('click', web.MouseEventInit(bubbles: true, cancelable: true));
+    pixelImg.dispatchEvent(click);
+    expect(click.defaultPrevented, isTrue);
+    await pumpEventQueue();
+    expect(projectTabs.activeFile, 'example/assets/logo.svg');
+    expect(projectTabs.activeTab, isA<ImageTab>());
+  });
+
+  testClient('Markdown preview re-resolves relative images when its folder moves', (tester) async {
+    final svgBytes = Uint8List.fromList('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>'.codeUnits);
+    final expectedUrl = 'data:image/svg+xml;base64,${base64Encode(svgBytes)}';
+
+    workspace.files['docs/README.md'] = '![Diagram](diagram.svg)';
+    workspace.binaryFiles['docs/diagram.svg'] = svgBytes;
+    await tabs!.openWorkspaceFile('docs/README.md');
+    mountEditors(tester);
+    await pumpEventQueue();
+    expect(web.document.querySelector('.markdown-preview img')!.getAttribute('src'), expectedUrl);
+
+    workspace.moveFolder('docs/', 'guide/');
+    await pumpEventQueue();
+    expect(tabs!.activeFile, 'guide/README.md');
+    expect(web.document.querySelector('.markdown-preview img')!.getAttribute('src'), expectedUrl);
   });
 
   testClient('Markdown opens in preview and switches modes with a floating action', (tester) async {
