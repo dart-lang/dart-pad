@@ -23,7 +23,7 @@ execFileSync(process.execPath, [rollupBin, "-c"], {
 });
 
 for (const relativePath of [
-  "lib/assets/codemirror-dart.bundle.js",
+  "lib/assets/codemirror-dart.bundle.min.js",
   "lib/assets/THIRD_PARTY_NOTICES.txt",
 ]) {
   const filePath = resolve(packageDir, relativePath);
