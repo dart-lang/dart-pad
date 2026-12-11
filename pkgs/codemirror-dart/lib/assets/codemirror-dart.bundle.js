@@ -18175,6 +18175,12 @@
         let found = plugin.manager.tooltips.indexOf(tooltip);
         return found < 0 ? null : plugin.manager.tooltipViews[found];
     }
+    /**
+    Returns true if any hover tooltips are currently active.
+    */
+    function hasHoverTooltips(state) {
+        return state.facet(showHoverTooltip).some(x => x);
+    }
     const closeHoverTooltipEffect = /*@__PURE__*/StateEffect.define();
     /**
     Transaction effect that closes all hover tooltips.
@@ -39989,6 +39995,13 @@ ${text}</tr>
             hoverTime: 300,
         });
     }
+    const closeHoverTooltipsOnScroll = EditorView.domEventObservers({
+        scroll(_, view) {
+            if (hasHoverTooltips(view.state)) {
+                view.dispatch({ effects: closeHoverTooltips });
+            }
+        },
+    });
     /**
      * Connects a shared CodeMirror LSP client to the supplied transport callbacks.
      *
@@ -40061,7 +40074,7 @@ ${text}</tr>
                     },
                 },
                 serverCompletion(),
-                [lspHoverTooltips()],
+                [lspHoverTooltips(), closeHoverTooltipsOnScroll],
                 [
                     keymap.of([
                         ...formatKeymap,
