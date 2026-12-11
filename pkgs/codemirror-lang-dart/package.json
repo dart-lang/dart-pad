@@ -16,10 +16,8 @@
     "test": "node tool/run_tests.js"
   },
   "devDependencies": {
-    "@types/mocha": "^10.0.10",
     "@types/node": "^25.6.0",
-    "mocha": "^11.7.5",
-    "ts-node": "^10.9.2",
+    "tsx": "^4.20.0",
     "typescript": "^5.4.4"
   },
   "dependencies": {
@@ -27,8 +25,5 @@
     "@codemirror/state": "^6.4.1",
     "@lezer/common": "^1.2.1",
     "@lezer/highlight": "^1.2.0"
-  },
-  "overrides": {
-    "serialize-javascript": "^7.0.5"
   }
 }

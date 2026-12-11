@@ -22,6 +22,7 @@ import { EditorState } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
 import { printTree } from "./test-helper.js";
 import * as assert from "assert";
+import { describe, it } from "node:test";
 
 describe("Dart Analyzer Incremental Parsing & Bleeding", () => {
   it("handles unmodified isolated edits properly", () => {

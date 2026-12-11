@@ -4,15 +4,13 @@
 
 // Runs the codemirror-lang-dart test suite.
 //
-// Usage: node tool/run_tests.mjs
+// Usage: node tool/run_tests.js
 
-import { mkdirSync } from 'fs';
-import { execSync } from 'child_process';
-import { resolve, delimiter } from 'path';
+import { mkdirSync, readdirSync } from 'node:fs';
+import { execFileSync, execSync } from 'node:child_process';
+import { join } from 'node:path';
 
-const localBin = resolve('node_modules', '.bin');
-const env = { ...process.env, PATH: localBin + delimiter + process.env.PATH };
-const opts = { stdio: 'inherit', env };
+const opts = { stdio: 'inherit' };
 
 // Ensure the test output directory exists.
 mkdirSync('test/dist', { recursive: true });
@@ -23,8 +21,23 @@ execSync(
   opts,
 );
 
-// Run the Mocha test suite.
-execSync(
-  'mocha --node-option loader=ts-node/esm test/test-*.ts',
+// Run the Node.js test suite.
+const testFiles = readdirSync('test')
+  .filter(
+    (file) =>
+      file.startsWith('test-') &&
+      file.endsWith('.ts') &&
+      file !== 'test-helper.ts',
+  )
+  .sort()
+  .map((file) => join('test', file));
+
+if (testFiles.length === 0) {
+  throw new Error('No test files found matching test/test-*.ts');
+}
+
+execFileSync(
+  process.execPath,
+  ['--import', 'tsx', '--test', ...testFiles],
   opts,
 );
