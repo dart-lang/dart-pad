@@ -18,6 +18,7 @@ import 'code_mirror_tab.dart';
 final class CodeMirrorTabAdapter extends EditorTabAdapter<Component> {
   /// Creates an adapter for files using the codemirror editor.
   CodeMirrorTabAdapter({
+    required this.onOpenLink,
     this.contextMenu,
     this.analyzerEnabled = true,
     this.events,
@@ -25,6 +26,7 @@ final class CodeMirrorTabAdapter extends EditorTabAdapter<Component> {
     this.readSystemFile,
   });
 
+  final void Function(String sourcePath, String href, void Function() preventDefault) onOpenLink;
   final ContextMenuController? contextMenu;
   final bool analyzerEnabled;
   final AppEventBus? events;
@@ -68,6 +70,7 @@ final class CodeMirrorTabAdapter extends EditorTabAdapter<Component> {
       path: path,
       content: content,
       onSaveAll: _saveAll,
+      onOpenLink: onOpenLink,
       onRun: onRun,
       workspaceResourceApi: tabs.workspaceResourceApi,
       languageServerClient: _languageServerClient,
