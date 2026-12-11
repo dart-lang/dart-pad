@@ -51,6 +51,8 @@ final class FileTreeViewModel extends ChangeNotifier {
   bool _disposed = false;
   bool _busy = false;
   String? _operationError;
+  int _operationErrorId = 0;
+  Timer? _operationErrorTimer;
 
   FileTreeFolderNode get _focusedRoot {
     if (_focusedPath.isEmpty) {
@@ -64,6 +66,7 @@ final class FileTreeViewModel extends ChangeNotifier {
     root: _focusedRoot,
     activeFile: tabs.activeFile,
     operationError: _operationError,
+    operationErrorId: _operationErrorId,
     busy: _busy,
     dirtyEntries: Set.unmodifiable(_pathsWithAncestors(tabs.dirtyFiles)),
     focusedPath: _focusedPath,
@@ -298,7 +301,7 @@ final class FileTreeViewModel extends ChangeNotifier {
   }
 
   void clearOperationError() {
-    _operationError = null;
+    _resetOperationError();
     _notify();
   }
 
@@ -325,7 +328,7 @@ final class FileTreeViewModel extends ChangeNotifier {
       return false;
     }
     _busy = true;
-    _operationError = null;
+    _resetOperationError();
     tabs.clearMessages();
     _notify();
     try {
@@ -435,8 +438,18 @@ final class FileTreeViewModel extends ChangeNotifier {
   void _handleTabsChanged() => _notify();
 
   void _setOperationError(String message) {
+    _resetOperationError();
     _operationError = message;
+    _operationErrorId++;
+    _operationErrorTimer = Timer(operationErrorDismissDelay + operationErrorFadeDuration, clearOperationError);
     _notify();
+  }
+
+  /// Clears the error and cancels any pending dismissal, without notifying.
+  void _resetOperationError() {
+    _operationErrorTimer?.cancel();
+    _operationErrorTimer = null;
+    _operationError = null;
   }
 
   void _notify() {
@@ -452,6 +465,7 @@ final class FileTreeViewModel extends ChangeNotifier {
     }
     _disposed = true;
     _refreshDebounce?.cancel();
+    _operationErrorTimer?.cancel();
     tabs.removeListener(_handleTabsChanged);
     unawaited(_workspaceSubscription?.cancel());
     _workspaceSubscription = null;

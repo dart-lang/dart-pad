@@ -23,6 +23,7 @@ import 'package:dartpad_frontend/features/shared/panel_layout_controller.dart';
 import 'package:dartpad_frontend/features/shared/workspace_mode.dart';
 import 'package:dartpad_frontend/features/workspace/workspace_layout.dart';
 import 'package:jaspr/dom.dart' hide path;
+import 'package:jaspr/jaspr.dart' show BuildContext, Component, State, StatefulComponent;
 import 'package:jaspr_test/client_test.dart';
 import 'package:web/web.dart' as web;
 
@@ -1067,6 +1068,30 @@ void main() {
     });
   }
 
+  testClient('operation error is re-rendered only when its id changes', (tester) async {
+    late void Function(int id) setId;
+    tester.pumpComponent(
+      _ErrorIdHost(
+        workspace: workspace,
+        actions: _actions(),
+        onReady: (callback) => setId = callback,
+      ),
+    );
+    await pumpEventQueue();
+    final first = web.document.querySelector('.file-tree-error') as web.HTMLElement;
+    expect(first.textContent, 'Unsupported file type: .heic');
+
+    setId(1);
+    await pumpEventQueue();
+    expect(first.isSameNode(web.document.querySelector('.file-tree-error')), isTrue);
+
+    setId(2);
+    await pumpEventQueue();
+    final second = web.document.querySelector('.file-tree-error') as web.HTMLElement;
+    expect(first.isSameNode(second), isFalse);
+    expect(second.textContent, 'Unsupported file type: .heic');
+  });
+
   testClient('file creation input does not render confirm or cancel buttons', (tester) async {
     tester.pumpComponent(
       FileTreeView(
@@ -1695,4 +1720,42 @@ Future<void> _pickFile(web.HTMLInputElement input, String name) async {
   input.files = transfer.files;
   input.dispatchEvent(web.Event('change'));
   await pumpEventQueue();
+}
+
+/// Renders a [FileTreeView] whose error occurrence id can be changed from a test.
+final class _ErrorIdHost extends StatefulComponent {
+  const _ErrorIdHost({required this.workspace, required this.actions, required this.onReady});
+
+  final WorkspaceResourceApi workspace;
+  final FileTreeActions actions;
+  final void Function(void Function(int id)) onReady;
+
+  @override
+  State<_ErrorIdHost> createState() => _ErrorIdHostState();
+}
+
+final class _ErrorIdHostState extends State<_ErrorIdHost> {
+  int _id = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    component.onReady((id) => setState(() => _id = id));
+  }
+
+  @override
+  Component build(BuildContext context) {
+    return FileTreeView(
+      state: FileTreeState(
+        root: FileTreeFolderNode(WorkspaceFolder(workspace: component.workspace, path: ''), children: const []),
+        activeFile: '',
+        operationError: 'Unsupported file type: .heic',
+        operationErrorId: _id,
+        busy: false,
+        dirtyEntries: const {},
+        focusedPath: '',
+      ),
+      actions: component.actions,
+    );
+  }
 }

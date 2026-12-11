@@ -13,6 +13,7 @@ import 'package:dartpad_frontend/features/filetree/file_tree_editor_delegate.dar
 import 'package:dartpad_frontend/features/filetree/file_tree_models.dart';
 import 'package:dartpad_frontend/features/filetree/file_tree_view_model.dart';
 import 'package:dartpad_frontend/features/shared/supported_file_types.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:test/test.dart';
 
@@ -312,6 +313,57 @@ void main() {
       await viewModel.actions.openWorkspaceFile('example-other/notes.txt');
       expect(tabs.openedFiles, isEmpty);
       expect(viewModel.state.operationError, contains('outside the project root'));
+    });
+
+    group('operation error dismissal', () {
+      final lifetime = operationErrorDismissDelay + operationErrorFadeDuration;
+
+      test('clears after the dismiss delay and fade duration', () {
+        fakeAsync((async) {
+          viewModel.focusPath('..');
+          async.elapse(lifetime - const Duration(milliseconds: 1));
+          expect(viewModel.state.operationError, isNotNull);
+
+          async.elapse(const Duration(milliseconds: 1));
+          expect(viewModel.state.operationError, isNull);
+        });
+      });
+
+      test('a new error restarts the timer and gets a new id', () {
+        fakeAsync((async) {
+          viewModel.focusPath('..');
+          final firstId = viewModel.state.operationErrorId;
+          async.elapse(lifetime - const Duration(seconds: 1));
+          viewModel.focusPath('..');
+          expect(viewModel.state.operationErrorId, isNot(firstId));
+          async.elapse(lifetime - const Duration(seconds: 1));
+          expect(viewModel.state.operationError, isNotNull);
+
+          async.elapse(const Duration(seconds: 1));
+          expect(viewModel.state.operationError, isNull);
+        });
+      });
+
+      test('clearing early cancels the pending dismissal', () {
+        fakeAsync((async) {
+          viewModel.focusPath('..');
+          async.elapse(const Duration(seconds: 2));
+          viewModel.clearOperationError();
+          expect(viewModel.state.operationError, isNull);
+
+          viewModel.focusPath('..');
+          async.elapse(lifetime - const Duration(seconds: 1));
+          expect(viewModel.state.operationError, isNotNull);
+        });
+      });
+
+      test('disposing cancels the pending dismissal', () {
+        fakeAsync((async) {
+          viewModel.focusPath('..');
+          viewModel.dispose();
+          expect(async.pendingTimers, isEmpty);
+        });
+      });
     });
   });
 
