@@ -7,6 +7,7 @@ library;
 
 import 'package:dartpad_frontend/features/shared/components/shortcut_definitions.dart';
 import 'package:dartpad_frontend/features/shared/components/shortcuts_dialog.dart';
+import 'package:jaspr/dom.dart' show Style, div;
 import 'package:jaspr_test/client_test.dart';
 import 'package:web/web.dart' as web;
 
@@ -254,6 +255,76 @@ void main() {
     await pumpEventQueue();
 
     expect(web.document.activeElement, equals(input));
+  });
+
+  testClient('matches normalized key combinations without unrelated shortcuts', (tester) async {
+    tester.pumpComponent(ShortcutsDialog(onClose: () {}));
+
+    final input = web.document.querySelector('.shortcuts-dialog-search-input') as web.HTMLInputElement?;
+    expect(input, isNotNull);
+
+    Future<List<String?>> searchLabels(String query) async {
+      input!.value = query;
+      input.dispatchEvent(web.Event('input'));
+      await pumpEventQueue();
+      final rows = web.document.querySelectorAll('.shortcuts-dialog-row');
+      return [
+        for (var i = 0; i < rows.length; i++)
+          (rows.item(i) as web.HTMLElement).querySelector('.shortcuts-dialog-command')?.textContent,
+      ];
+    }
+
+    final modGLabels = await searchLabels('mod + g');
+    expect(modGLabels, ['Find next']);
+    expect(await searchLabels('cmd + g'), modGLabels);
+    expect(await searchLabels('ctrl + g'), ['Find next']);
+    expect(await searchLabels('cmd + f'), ['Find']);
+    expect(await searchLabels('shift + f3'), ['Find previous']);
+    expect(await searchLabels('+'), isEmpty);
+  });
+
+  testClient('filters shortcuts by partial label query', (tester) async {
+    tester.pumpComponent(ShortcutsDialog(onClose: () {}));
+
+    final input = web.document.querySelector('.shortcuts-dialog-search-input') as web.HTMLInputElement?;
+    input!.value = 'quick';
+    input.dispatchEvent(web.Event('input'));
+    await pumpEventQueue();
+
+    final rows = web.document.querySelectorAll('.shortcuts-dialog-row');
+    expect(rows.length, 1);
+    final label = (rows.item(0) as web.HTMLElement).querySelector('.shortcuts-dialog-command')?.textContent;
+    expect(label, 'Quick fix');
+  });
+
+  testClient('keeps dialog height constant regardless of search results', (tester) async {
+    tester.pumpComponent(
+      div([
+        Style(styles: ShortcutsDialog.styles),
+        ShortcutsDialog(onClose: () {}),
+      ]),
+    );
+    await pumpEventQueue();
+
+    final dialog = web.document.querySelector('.shortcuts-dialog') as web.HTMLElement?;
+    final input = web.document.querySelector('.shortcuts-dialog-search-input') as web.HTMLInputElement?;
+    expect(dialog, isNotNull);
+    expect(input, isNotNull);
+
+    final initialHeight = dialog!.getBoundingClientRect().height;
+    expect(initialHeight, greaterThan(0));
+
+    input!.value = 'quick';
+    input.dispatchEvent(web.Event('input'));
+    await pumpEventQueue();
+    expect(web.document.querySelectorAll('.shortcuts-dialog-row').length, 1);
+    expect(dialog.getBoundingClientRect().height, initialHeight);
+
+    input.value = 'nonexistent_query';
+    input.dispatchEvent(web.Event('input'));
+    await pumpEventQueue();
+    expect(web.document.querySelectorAll('.shortcuts-dialog-row').length, 0);
+    expect(dialog.getBoundingClientRect().height, initialHeight);
   });
 
   group('ShortcutDefinition', () {

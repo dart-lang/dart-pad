@@ -40,26 +40,21 @@ class ShortcutsDialog extends StatefulComponent {
     if (shortcut.category?.label.toLowerCase().contains(trimmed) ?? false) {
       return true;
     }
-    for (final key in shortcut.resolvedDisplayKeys) {
-      if (key.toLowerCase().contains(trimmed)) {
-        return true;
-      }
+    final normalizedQuery = _normalizeKey(trimmed);
+    if (normalizedQuery.isEmpty) {
+      return false;
     }
-    for (final key in shortcut.displayKeys) {
-      if (key.toLowerCase().contains(trimmed)) {
-        return true;
-      }
-    }
-    final tokens = trimmed.split(RegExp(r'\s+')).where((t) => t.isNotEmpty);
-    if (tokens.length > 1) {
-      final combined =
-          '${shortcut.label} ${shortcut.category?.label ?? ''} ${shortcut.resolvedDisplayKey} ${shortcut.displayKey}'
-              .toLowerCase();
-      if (tokens.every(combined.contains)) {
-        return true;
-      }
-    }
-    return false;
+    return shortcut.resolvedDisplayKeys.any((key) => _normalizeKey(key).contains(normalizedQuery)) ||
+        shortcut.displayKeys.any((key) => _normalizeKey(key).contains(normalizedQuery));
+  }
+
+  static String _normalizeKey(String value) {
+    return value
+        .toLowerCase()
+        .replaceAll(RegExp('command|cmd|control|ctrl|⌘|⌃'), 'mod')
+        .replaceAll(RegExp('option|opt|⌥'), 'alt')
+        .replaceAll('⇧', 'shift')
+        .replaceAll(RegExp(r'[\s+]'), '');
   }
 }
 
@@ -309,6 +304,7 @@ class _ShortcutsDialogState extends State<ShortcutsDialog> {
     css('.shortcuts-dialog').styles(
       display: .flex,
       width: 440.px,
+      height: 600.px,
       minWidth: 340.px,
       maxWidth: 90.percent,
       maxHeight: 85.vh,
