@@ -125,16 +125,23 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
       return;
     }
     final file = files.first;
-    setState(() {
-      _selectedPath = joinWorkspacePath(parentPath, file.name);
-    });
     final result = await component.actions.addFile(
       parentPath,
       file.name,
       file.size,
       () async => (await file.arrayBuffer().toDart).toDart.asUint8List(),
     );
-    if (result == FileActionResult.opened && mounted) {
+    if (!mounted) {
+      return;
+    }
+    // Select the new row only once it exists, so a rejected file keeps the
+    // current selection and the next add targets the same folder.
+    if (result != FileActionResult.failed) {
+      setState(() {
+        _selectedPath = joinWorkspacePath(parentPath, file.name);
+      });
+    }
+    if (result == FileActionResult.opened) {
       component.onFileOpened?.call();
     }
   }
