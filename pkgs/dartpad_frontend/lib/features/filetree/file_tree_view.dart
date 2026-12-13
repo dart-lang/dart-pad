@@ -18,7 +18,6 @@ import '../shared/components/dropdown_menu.dart';
 import '../shared/components/icon_button.dart';
 import '../shared/components/split_panel.dart';
 import '../shared/icons.dart';
-import '../shared/supported_file_types.dart';
 import 'components/file_tree_file_item.dart';
 import 'components/file_tree_folder_item.dart';
 import 'components/file_tree_input_item.dart';
@@ -129,13 +128,13 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
     setState(() {
       _selectedPath = joinWorkspacePath(parentPath, file.name);
     });
-    final added = await component.actions.addFile(
+    final result = await component.actions.addFile(
       parentPath,
       file.name,
       file.size,
       () async => (await file.arrayBuffer().toDart).toDart.asUint8List(),
     );
-    if (added && mounted && isSupportedFile(file.name)) {
+    if (result == FileActionResult.opened && mounted) {
       component.onFileOpened?.call();
     }
   }
@@ -307,7 +306,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
               if (kind == FileTreeEntryKind.folder) {
                 await actions.createFolder(state.focusedPath, name);
               } else {
-                if (await actions.createFile(state.focusedPath, name) && mounted) {
+                if (await actions.createFile(state.focusedPath, name) == FileActionResult.opened && mounted) {
                   component.onFileOpened?.call();
                 }
               }
@@ -352,7 +351,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
                   if (kind == FileTreeEntryKind.folder) {
                     await actions.createFolder(parentPath, name);
                   } else {
-                    if (await actions.createFile(parentPath, name) && mounted) {
+                    if (await actions.createFile(parentPath, name) == FileActionResult.opened && mounted) {
                       component.onFileOpened?.call();
                     }
                   }

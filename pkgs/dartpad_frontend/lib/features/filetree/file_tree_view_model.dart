@@ -89,13 +89,15 @@ final class FileTreeViewModel extends ChangeNotifier {
     focusPath: focusPath,
   );
 
-  /// Creates and opens a file in the target folder, returning whether it succeeded.
-  Future<bool> createFile(String parentPath, String name) async {
+  /// Creates a file in the target folder and opens it if it can be shown in a
+  /// tab.
+  Future<FileActionResult> createFile(String parentPath, String name) async {
     final targetPath = joinWorkspacePath(parentPath, name);
     if (!_allowPath(parentPath) || !_allowPath(targetPath)) {
-      return false;
+      return FileActionResult.failed;
     }
-    return _runMutation(() async {
+    var result = FileActionResult.failed;
+    final succeeded = await _runMutation(() async {
       await workspace.ensureTargetAvailable(
         sourcePath: '',
         targetPath: targetPath,
@@ -103,19 +105,19 @@ final class FileTreeViewModel extends ChangeNotifier {
       final parent = workspace.root.getFolder(parentPath);
       await parent.getFile(name).writeContent('');
       await refresh();
-      await tabs.openWorkspaceFile(targetPath);
+      result = await _openIfSupported(targetPath);
     });
+    return succeeded ? result : FileActionResult.failed;
   }
 
-  /// Adds a file picked from the user's device to the target folder, returning
-  /// whether it succeeded.
+  /// Adds a file picked from the user's device to the target folder.
   ///
   /// The file is opened in a tab only if it is a text file or a previewable
   /// image. Other files are only added to the tree.
   ///
   /// [readBytes] is only called once the [size] and target path have been
   /// validated.
-  Future<bool> addFile(
+  Future<FileActionResult> addFile(
     String parentPath,
     String name,
     int size,
@@ -123,35 +125,43 @@ final class FileTreeViewModel extends ChangeNotifier {
   ) async {
     final targetPath = joinWorkspacePath(parentPath, name);
     if (!_allowPath(parentPath) || !_allowPath(targetPath)) {
-      return false;
+      return FileActionResult.failed;
     }
     if (size > maxAddedFileBytes) {
       _setOperationError('File size too large, exceeds ${maxAddedFileBytes ~/ (1024 * 1024)} MB.');
-      return false;
+      return FileActionResult.failed;
     }
-    var opened = true;
-    final added = await _runMutation(() async {
+    var result = FileActionResult.failed;
+    final succeeded = await _runMutation(() async {
       await workspace.ensureTargetAvailable(
         sourcePath: '',
         targetPath: targetPath,
       );
       await workspace.writeFileFromBytes(targetPath, await readBytes());
       await refresh();
-      if (isSupportedFile(targetPath)) {
-        try {
-          await tabs.openWorkspaceFile(targetPath);
-        } on FormatException {
-          // The file is not text and has no preview, but the extension is not
-          // known to be binary. It stays in the tree.
-          opened = false;
-          final dot = name.lastIndexOf('.');
-          _setOperationError(
-            dot == -1 ? 'Unsupported file type: "$name".' : 'Unsupported file type: ${name.substring(dot)}',
-          );
-        }
+      try {
+        result = await _openIfSupported(targetPath);
+      } on FormatException {
+        // The file is not text and has no preview, but the extension is not
+        // known to be binary. It stays in the tree.
+        result = FileActionResult.added;
+        final dot = name.lastIndexOf('.');
+        _setOperationError(
+          dot == -1 ? 'Unsupported file type: "$name".' : 'Unsupported file type: ${name.substring(dot)}',
+        );
       }
     });
-    return added && opened;
+    return succeeded ? result : FileActionResult.failed;
+  }
+
+  /// Opens the saved file at [path] in a tab if it is a text file or a
+  /// previewable image.
+  Future<FileActionResult> _openIfSupported(String path) async {
+    if (!isSupportedFile(path)) {
+      return FileActionResult.added;
+    }
+    await tabs.openWorkspaceFile(path);
+    return FileActionResult.opened;
   }
 
   /// Creates a folder in the target folder.

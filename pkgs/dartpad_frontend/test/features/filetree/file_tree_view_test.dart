@@ -166,32 +166,14 @@ void main() {
         actions: _actions(
           addFile: (parentPath, name, size, readBytes) async {
             calls.add((parentPath, name, size, await readBytes()));
-            return true;
+            return FileActionResult.opened;
           },
         ),
         onFileOpened: () => opened++,
       ),
     );
 
-    final input = web.document.querySelector('.file-tree-file-input') as web.HTMLInputElement;
-    input.addEventListener('click', ((web.Event event) => event.preventDefault()).toJS);
-    (web.document.querySelector('.file-tree-add-button') as web.HTMLButtonElement).click();
-    await pumpEventQueue();
-    (web.document.querySelectorAll('.dropdown-menu-item').item(2) as web.HTMLButtonElement).click();
-    await pumpEventQueue();
-
-    final transfer = web.DataTransfer();
-    transfer.items.add(
-      web.File(
-        [
-          Uint8List.fromList([1, 2, 3]).toJS,
-        ].toJS,
-        'logo.png',
-      ),
-    );
-    input.files = transfer.files;
-    input.dispatchEvent(web.Event('change'));
-    await pumpEventQueue();
+    final input = await _pickFile('logo.png', [1, 2, 3]);
 
     expect(calls, hasLength(1));
     expect(calls.single.$1, '');
@@ -201,6 +183,40 @@ void main() {
     expect(opened, 1);
     expect(input.value, isEmpty);
   });
+
+  for (final result in [FileActionResult.added, FileActionResult.failed]) {
+    testClient('does not report an opened file when addFile returns ${result.name}', (tester) async {
+      var opened = 0;
+      tester.pumpComponent(
+        FileTreeView(
+          state: _state(workspace),
+          actions: _actions(addFile: (_, _, _, _) async => result),
+          onFileOpened: () => opened++,
+        ),
+      );
+
+      await _pickFile('font.ttf', [1, 2, 3]);
+
+      expect(opened, 0);
+    });
+  }
+
+  for (final result in FileActionResult.values) {
+    testClient('reports an opened file from createFile only if it returns opened (${result.name})', (tester) async {
+      var opened = 0;
+      tester.pumpComponent(
+        FileTreeView(
+          state: _state(workspace),
+          actions: _actions(createFileResult: result),
+          onFileOpened: () => opened++,
+        ),
+      );
+
+      await _createViaHeaderMenu(itemIndex: 0, name: 'logo.ttf');
+
+      expect(opened, result == FileActionResult.opened ? 1 : 0);
+    });
+  }
 
   testClient('clicking "New File" in dropdown menu triggers file creation input', (tester) async {
     tester.pumpComponent(
@@ -1394,6 +1410,24 @@ Future<void> _createViaHeaderMenu({
   await _confirmCreationInput(name);
 }
 
+/// Chooses "Add from Device…" in the header menu and picks a file named
+/// [name] containing [bytes], returning the hidden file input.
+Future<web.HTMLInputElement> _pickFile(String name, List<int> bytes) async {
+  final input = web.document.querySelector('.file-tree-file-input') as web.HTMLInputElement;
+  input.addEventListener('click', ((web.Event event) => event.preventDefault()).toJS);
+  (web.document.querySelector('.file-tree-add-button') as web.HTMLButtonElement).click();
+  await pumpEventQueue();
+  (web.document.querySelectorAll('.dropdown-menu-item').item(2) as web.HTMLButtonElement).click();
+  await pumpEventQueue();
+
+  final transfer = web.DataTransfer();
+  transfer.items.add(web.File([Uint8List.fromList(bytes).toJS].toJS, name));
+  input.files = transfer.files;
+  input.dispatchEvent(web.Event('change'));
+  await pumpEventQueue();
+  return input;
+}
+
 /// Types [name] into the open creation input and confirms it with Enter.
 Future<void> _confirmCreationInput(String name) async {
   final input = web.document.querySelector('.file-tree-input') as web.HTMLInputElement;
@@ -1461,7 +1495,9 @@ FileTreeState _stateWithFolder(WorkspaceResourceApi workspace) {
 
 FileTreeActions _actions({
   Future<void> Function(String parentPath, String name)? createFile,
-  Future<bool> Function(String parentPath, String name, int size, Future<Uint8List> Function() readBytes)? addFile,
+  FileActionResult createFileResult = FileActionResult.opened,
+  Future<FileActionResult> Function(String parentPath, String name, int size, Future<Uint8List> Function() readBytes)?
+  addFile,
   Future<void> Function(String parentPath, String name)? createFolder,
   Future<void> Function(String path)? deleteFile,
   Future<void> Function(String path)? deleteFolder,
@@ -1472,9 +1508,9 @@ FileTreeActions _actions({
   return FileTreeActions(
     createFile: (parent, name) async {
       await createFile?.call(parent, name);
-      return true;
+      return createFileResult;
     },
-    addFile: addFile ?? (_, _, _, _) async => true,
+    addFile: addFile ?? (_, _, _, _) async => FileActionResult.opened,
     createFolder: createFolder ?? (_, _) async {},
     renameFile: (_, _) async {},
     renameFolder: (_, _) async {},
