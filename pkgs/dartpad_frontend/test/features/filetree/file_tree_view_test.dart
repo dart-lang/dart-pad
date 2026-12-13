@@ -23,6 +23,7 @@ import 'package:dartpad_frontend/features/shared/panel_layout_controller.dart';
 import 'package:dartpad_frontend/features/shared/workspace_mode.dart';
 import 'package:dartpad_frontend/features/workspace/workspace_layout.dart';
 import 'package:jaspr/dom.dart' hide path;
+import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:web/web.dart' as web;
 
@@ -198,6 +199,84 @@ void main() {
       await _pickFile('font.ttf', [1, 2, 3]);
 
       expect(opened, 0);
+    });
+  }
+
+  testClient('keeps the selected folder when addFile fails', (tester) async {
+    final parents = <String>[];
+    tester.pumpComponent(
+      FileTreeView(
+        state: _libState(workspace),
+        actions: _actions(
+          addFile: (parentPath, _, _, _) async {
+            parents.add(parentPath);
+            return FileActionResult.failed;
+          },
+        ),
+      ),
+    );
+
+    _libRow().click();
+    await pumpEventQueue();
+    expect(_libRow().classList.contains('selected'), isTrue);
+
+    await _pickFile('big.bin', [1, 2, 3]);
+    expect(_libRow().classList.contains('selected'), isTrue);
+
+    await _pickFile('small.txt', [1]);
+    expect(parents, ['lib', 'lib']);
+  });
+
+  for (final result in [FileActionResult.added, FileActionResult.opened]) {
+    testClient('selects the new file row when addFile returns ${result.name}', (tester) async {
+      final tree = ValueNotifier(_libState(workspace));
+      addTearDown(() async {
+        tester.binding.detachRootComponent();
+        await pumpEventQueue();
+        tree.dispose();
+      });
+      final parents = <String>[];
+      final added = <String>[];
+      tester.pumpComponent(
+        ListenableBuilder(
+          listenable: tree,
+          builder: (_) => FileTreeView(
+            state: tree.value,
+            actions: _actions(
+              addFile: (parentPath, name, _, _) async {
+                parents.add(parentPath);
+                final path = joinWorkspacePath(parentPath, name);
+                added.add(path);
+                // Opening a tab changes the active file, which clears the
+                // selection in didUpdateComponent before addFile returns.
+                tree.value = _libState(
+                  workspace,
+                  extraLibFiles: added,
+                  activeFile: result == FileActionResult.opened ? path : '',
+                );
+                return result;
+              },
+            ),
+          ),
+        ),
+      );
+
+      // The first click collapses the initially expanded lib folder; the
+      // second expands it again so the new row is visible. Both select lib.
+      _libRow().click();
+      await pumpEventQueue();
+      _libRow().click();
+      await pumpEventQueue();
+      expect(_libRow().getAttribute('aria-expanded'), 'true');
+
+      await _pickFile('notes.txt', [1]);
+
+      final newRow = web.document.querySelector('.file-tree-item.file[title="lib/notes.txt"]')!;
+      expect(newRow.classList.contains('selected'), isTrue);
+      expect(_libRow().classList.contains('selected'), isFalse);
+
+      await _pickFile('more.txt', [1]);
+      expect(parents, ['lib', 'lib']);
     });
   }
 
@@ -1492,6 +1571,35 @@ FileTreeState _stateWithFolder(WorkspaceResourceApi workspace) {
     focusedPath: '',
   );
 }
+
+/// A tree with a `lib` folder holding `lib/main.dart` plus [extraLibFiles].
+FileTreeState _libState(
+  WorkspaceResourceApi workspace, {
+  List<String> extraLibFiles = const [],
+  String activeFile = '',
+}) {
+  return FileTreeState(
+    root: FileTreeFolderNode(
+      WorkspaceFolder(workspace: workspace, path: ''),
+      children: [
+        FileTreeFolderNode(
+          WorkspaceFolder(workspace: workspace, path: 'lib'),
+          children: [
+            for (final path in {'lib/main.dart', ...extraLibFiles})
+              FileTreeFileNode(WorkspaceFile(workspace: workspace, path: path), openable: true),
+          ],
+        ),
+      ],
+    ),
+    activeFile: activeFile,
+    operationError: null,
+    busy: false,
+    dirtyEntries: const {},
+    focusedPath: '',
+  );
+}
+
+web.HTMLElement _libRow() => web.document.querySelector('.file-tree-item.folder[title="lib"]') as web.HTMLElement;
 
 FileTreeActions _actions({
   Future<void> Function(String parentPath, String name)? createFile,
