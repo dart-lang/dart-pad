@@ -8,6 +8,7 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:clock/clock.dart';
 import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:dartpad_frontend/features/filetree/file_tree_editor_delegate.dart';
 import 'package:dartpad_frontend/features/filetree/file_tree_models.dart';
@@ -353,12 +354,29 @@ void main() {
         });
       });
 
+      test('records when each error was shown and forgets it on dismissal', () {
+        fakeAsync((async) {
+          final firstShownAt = clock.now();
+          viewModel.focusPath('..');
+          expect(viewModel.state.operationErrorShownAt, firstShownAt);
+
+          async.elapse(const Duration(seconds: 1));
+          viewModel.focusPath('..');
+          expect(viewModel.state.operationErrorShownAt, firstShownAt.add(const Duration(seconds: 1)));
+
+          async.elapse(lifetime);
+          expect(viewModel.state.operationError, isNull);
+          expect(viewModel.state.operationErrorShownAt, isNull);
+        });
+      });
+
       test('clearing early cancels the pending dismissal', () {
         fakeAsync((async) {
           viewModel.focusPath('..');
           async.elapse(const Duration(seconds: 2));
           viewModel.clearOperationError();
           expect(viewModel.state.operationError, isNull);
+          expect(viewModel.state.operationErrorShownAt, isNull);
 
           viewModel.focusPath('..');
           async.elapse(lifetime - const Duration(seconds: 1));

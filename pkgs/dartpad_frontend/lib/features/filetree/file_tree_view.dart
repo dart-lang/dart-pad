@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:js_interop';
 
+import 'package:clock/clock.dart';
 import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -221,9 +222,11 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
         ]),
       ]),
       if (state.operationError case final error?)
-        div(key: ValueKey('error-${state.operationErrorId}'), classes: 'file-tree-error', [
-          .text(error),
-        ]),
+        _FileTreeError(
+          key: ValueKey('error-${state.operationErrorId}'),
+          message: error,
+          shownAt: state.operationErrorShownAt,
+        ),
       div(
         key: _treeKey,
         classes: [
@@ -682,4 +685,39 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
       css('.file-tree-header .dropdown-menu-panel').styles(raw: {'left': '0', 'right': 'auto'}),
     ]),
   ];
+}
+
+/// An operation error that fades out [operationErrorDismissDelay] after [shownAt].
+///
+/// The fade-out animation restarts whenever the element is created, for example
+/// when a collapsed tree is reopened, so its delay is shortened by the time the
+/// error has already been shown. The delay is computed once per element, since
+/// changing it later would shift the running animation.
+final class _FileTreeError extends StatefulComponent {
+  const _FileTreeError({required this.message, required this.shownAt, super.key});
+
+  final String message;
+  final DateTime? shownAt;
+
+  @override
+  State<_FileTreeError> createState() => _FileTreeErrorState();
+}
+
+final class _FileTreeErrorState extends State<_FileTreeError> {
+  late final Duration? _fadeDelay = switch (component.shownAt) {
+    final shownAt? => operationErrorDismissDelay - clock.now().difference(shownAt),
+    null => null,
+  };
+
+  @override
+  Component build(BuildContext context) {
+    return div(
+      classes: 'file-tree-error',
+      styles: switch (_fadeDelay) {
+        final delay? => Styles(raw: {'animation-delay': '${delay.inMilliseconds}ms'}),
+        null => null,
+      },
+      [.text(component.message)],
+    );
+  }
 }
