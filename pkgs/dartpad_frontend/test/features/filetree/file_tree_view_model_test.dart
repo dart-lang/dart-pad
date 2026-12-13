@@ -285,6 +285,15 @@ void main() {
       });
     }
 
+    test('fails to create or add files outside root', () async {
+      expect(await viewModel.createFile('', 'outside.txt'), FileActionResult.failed);
+      expect(
+        await viewModel.addFile('', 'outside.txt', 4, () async => Uint8List(4)),
+        FileActionResult.failed,
+      );
+      expect(workspace.files, isNot(contains('outside.txt')));
+    });
+
     test('allows creating, renaming, moving and deleting within root', () async {
       await viewModel.createFolder('example', 'new');
       await viewModel.createFile('example/new', 'file.txt');
@@ -373,15 +382,23 @@ void main() {
   });
 
   test('creates text files in the selected folder and opens them', () async {
-    expect(await viewModel.createFile('lib', 'counter.dart'), isTrue);
+    expect(await viewModel.createFile('lib', 'counter.dart'), FileActionResult.opened);
 
     expect(workspace.files, contains('lib/counter.dart'));
     expect(tabs.openedFiles, ['lib/counter.dart']);
     expect(viewModel.state.operationError, isNull);
   });
 
+  test('creates files that cannot be shown in a tab without opening them', () async {
+    expect(await viewModel.createFile('lib', 'logo.ttf'), FileActionResult.added);
+
+    expect(workspace.files, contains('lib/logo.ttf'));
+    expect(tabs.openedFiles, isEmpty);
+    expect(tabs.warnings, isEmpty);
+  });
+
   test('rejects destination collisions before mutations', () async {
-    expect(await viewModel.createFile('lib', 'main.dart'), isFalse);
+    expect(await viewModel.createFile('lib', 'main.dart'), FileActionResult.failed);
 
     expect(viewModel.state.operationError, isNotNull);
     expect(operationLog, isEmpty);
@@ -401,7 +418,7 @@ void main() {
     });
 
     test('writes the picked bytes to the target folder', () async {
-      expect(await viewModel.addFile('lib', 'logo.png', pngBytes.length, readBytes), isTrue);
+      expect(await viewModel.addFile('lib', 'logo.png', pngBytes.length, readBytes), FileActionResult.opened);
 
       expect(workspace.files['lib/logo.png'], pngBytes);
       expect(workspace.textWriteCount, 0);
@@ -422,13 +439,13 @@ void main() {
     });
 
     test('opens an added text file in a tab', () async {
-      await viewModel.addFile('lib', 'notes.txt', 4, readBytes);
+      expect(await viewModel.addFile('lib', 'notes.txt', 4, readBytes), FileActionResult.opened);
 
       expect(tabs.openedFiles, ['lib/notes.txt']);
     });
 
     test('adds a file that cannot be previewed without opening a tab', () async {
-      expect(await viewModel.addFile('lib', 'font.ttf', 4, readBytes), isTrue);
+      expect(await viewModel.addFile('lib', 'font.ttf', 4, readBytes), FileActionResult.added);
 
       expect(workspace.files, contains('lib/font.ttf'));
       expect(tabs.openedFiles, isEmpty);
@@ -438,7 +455,7 @@ void main() {
     test('reports an unsupported file type when the added file cannot be decoded as text', () async {
       tabs.openError = const FormatException('Invalid UTF-8');
 
-      expect(await viewModel.addFile('lib', 'photo.heic', 4, readBytes), isFalse);
+      expect(await viewModel.addFile('lib', 'photo.heic', 4, readBytes), FileActionResult.added);
 
       expect(viewModel.state.operationError, 'Unsupported file type: .heic');
       expect(workspace.files, contains('lib/photo.heic'));
@@ -447,13 +464,14 @@ void main() {
     test('names the file when an undecodable added file has no extension', () async {
       tabs.openError = const FormatException('Invalid UTF-8');
 
-      await viewModel.addFile('lib', 'logo', 4, readBytes);
+      expect(await viewModel.addFile('lib', 'logo', 4, readBytes), FileActionResult.added);
 
       expect(viewModel.state.operationError, 'Unsupported file type: "logo".');
+      expect(workspace.files, contains('lib/logo'));
     });
 
     test('rejects files over the size limit without reading them', () async {
-      expect(await viewModel.addFile('lib', 'huge.png', maxAddedFileBytes + 1, readBytes), isFalse);
+      expect(await viewModel.addFile('lib', 'huge.png', maxAddedFileBytes + 1, readBytes), FileActionResult.failed);
 
       expect(viewModel.state.operationError, 'File size too large, exceeds 20 MB.');
       expect(readCount, 0);
@@ -461,13 +479,13 @@ void main() {
     });
 
     test('accepts files exactly at the size limit', () async {
-      expect(await viewModel.addFile('lib', 'big.png', maxAddedFileBytes, readBytes), isTrue);
+      expect(await viewModel.addFile('lib', 'big.png', maxAddedFileBytes, readBytes), FileActionResult.opened);
     });
 
     test('rejects destination collisions without reading or overwriting', () async {
       workspace.addTextFile('lib/logo.png', 'existing');
 
-      expect(await viewModel.addFile('lib', 'logo.png', pngBytes.length, readBytes), isFalse);
+      expect(await viewModel.addFile('lib', 'logo.png', pngBytes.length, readBytes), FileActionResult.failed);
 
       expect(viewModel.state.operationError, isNotNull);
       expect(readCount, 0);
