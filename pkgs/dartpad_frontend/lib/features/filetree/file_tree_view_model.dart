@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:clock/clock.dart';
 import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:jaspr/jaspr.dart';
 
@@ -52,6 +53,7 @@ final class FileTreeViewModel extends ChangeNotifier {
   bool _busy = false;
   String? _operationError;
   int _operationErrorId = 0;
+  DateTime? _operationErrorShownAt;
   Timer? _operationErrorTimer;
 
   FileTreeFolderNode get _focusedRoot {
@@ -67,6 +69,7 @@ final class FileTreeViewModel extends ChangeNotifier {
     activeFile: tabs.activeFile,
     operationError: _operationError,
     operationErrorId: _operationErrorId,
+    operationErrorShownAt: _operationErrorShownAt,
     busy: _busy,
     dirtyEntries: Set.unmodifiable(_pathsWithAncestors(tabs.dirtyFiles)),
     focusedPath: _focusedPath,
@@ -451,6 +454,7 @@ final class FileTreeViewModel extends ChangeNotifier {
     _resetOperationError();
     _operationError = message;
     _operationErrorId++;
+    _operationErrorShownAt = clock.now();
     _operationErrorTimer = Timer(operationErrorDismissDelay + operationErrorFadeDuration, clearOperationError);
     _notify();
   }
@@ -460,6 +464,7 @@ final class FileTreeViewModel extends ChangeNotifier {
     _operationErrorTimer?.cancel();
     _operationErrorTimer = null;
     _operationError = null;
+    _operationErrorShownAt = null;
   }
 
   void _notify() {
