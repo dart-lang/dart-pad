@@ -48,4 +48,4 @@ npm test
 This command will automatically:
 
 1. Compile the Dart testing environment (`test/dart_test_env.dart`) to a Node-compatible JS bundle.
-2. Run the Mocha test suite (`test/test-*.ts`) against the bundled environment using `ts-node`.
+2. Run the Node.js test suite (`test/test-*.ts`) against the bundled environment using `tsx`.

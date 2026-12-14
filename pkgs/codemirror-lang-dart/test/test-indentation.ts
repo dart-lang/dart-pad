@@ -21,6 +21,7 @@ import { dartLanguage } from "../src/index.js";
 import { EditorState } from "@codemirror/state";
 import { getIndentation } from "@codemirror/language";
 import * as assert from "node:assert";
+import { describe, it } from "node:test";
 
 describe("Dart Auto-Indentation", () => {
   it("indents after opening parenthesis (e.g. return Container()", () => {
