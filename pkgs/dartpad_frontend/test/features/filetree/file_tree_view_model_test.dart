@@ -8,7 +8,6 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:clock/clock.dart';
 import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:dartpad_frontend/features/filetree/file_tree_editor_delegate.dart';
 import 'package:dartpad_frontend/features/filetree/file_tree_models.dart';
@@ -354,19 +353,25 @@ void main() {
         });
       });
 
-      test('records when each error was shown and forgets it on dismissal', () {
+      test('restarting the dismissal delays it by a full lifetime from now', () {
         fakeAsync((async) {
-          final firstShownAt = clock.now();
           viewModel.focusPath('..');
-          expect(viewModel.state.operationErrorShownAt, firstShownAt);
+          final id = viewModel.state.operationErrorId;
+          async.elapse(lifetime - const Duration(seconds: 1));
+          viewModel.restartOperationErrorDismissal();
+          async.elapse(lifetime - const Duration(milliseconds: 1));
+          expect(viewModel.state.operationError, isNotNull);
+          expect(viewModel.state.operationErrorId, id);
 
-          async.elapse(const Duration(seconds: 1));
-          viewModel.focusPath('..');
-          expect(viewModel.state.operationErrorShownAt, firstShownAt.add(const Duration(seconds: 1)));
-
-          async.elapse(lifetime);
+          async.elapse(const Duration(milliseconds: 1));
           expect(viewModel.state.operationError, isNull);
-          expect(viewModel.state.operationErrorShownAt, isNull);
+        });
+      });
+
+      test('restarting the dismissal without an error does nothing', () {
+        fakeAsync((async) {
+          viewModel.restartOperationErrorDismissal();
+          expect(async.pendingTimers, isEmpty);
         });
       });
 
@@ -376,7 +381,6 @@ void main() {
           async.elapse(const Duration(seconds: 2));
           viewModel.clearOperationError();
           expect(viewModel.state.operationError, isNull);
-          expect(viewModel.state.operationErrorShownAt, isNull);
 
           viewModel.focusPath('..');
           async.elapse(lifetime - const Duration(seconds: 1));

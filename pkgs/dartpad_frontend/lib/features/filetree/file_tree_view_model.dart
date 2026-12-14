@@ -5,7 +5,6 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:clock/clock.dart';
 import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:jaspr/jaspr.dart';
 
@@ -53,7 +52,6 @@ final class FileTreeViewModel extends ChangeNotifier {
   bool _busy = false;
   String? _operationError;
   int _operationErrorId = 0;
-  DateTime? _operationErrorShownAt;
   Timer? _operationErrorTimer;
 
   FileTreeFolderNode get _focusedRoot {
@@ -69,7 +67,6 @@ final class FileTreeViewModel extends ChangeNotifier {
     activeFile: tabs.activeFile,
     operationError: _operationError,
     operationErrorId: _operationErrorId,
-    operationErrorShownAt: _operationErrorShownAt,
     busy: _busy,
     dirtyEntries: Set.unmodifiable(_pathsWithAncestors(tabs.dirtyFiles)),
     focusedPath: _focusedPath,
@@ -92,6 +89,7 @@ final class FileTreeViewModel extends ChangeNotifier {
       }
     },
     clearOperationError: clearOperationError,
+    restartOperationErrorDismissal: restartOperationErrorDismissal,
     focusPath: focusPath,
   );
 
@@ -318,6 +316,18 @@ final class FileTreeViewModel extends ChangeNotifier {
     _notify();
   }
 
+  /// Restarts the dismissal of the current error from now.
+  ///
+  /// The view calls this whenever it creates the error element, for example
+  /// when a collapsed tree is reopened, because the fade-out animation starts
+  /// over with the new element.
+  void restartOperationErrorDismissal() {
+    if (_operationError == null) {
+      return;
+    }
+    _startOperationErrorTimer();
+  }
+
   void focusPath(String path) {
     if (!_allowPath(path)) {
       return;
@@ -454,9 +464,13 @@ final class FileTreeViewModel extends ChangeNotifier {
     _resetOperationError();
     _operationError = message;
     _operationErrorId++;
-    _operationErrorShownAt = clock.now();
-    _operationErrorTimer = Timer(operationErrorDismissDelay + operationErrorFadeDuration, clearOperationError);
+    _startOperationErrorTimer();
     _notify();
+  }
+
+  void _startOperationErrorTimer() {
+    _operationErrorTimer?.cancel();
+    _operationErrorTimer = Timer(operationErrorDismissDelay + operationErrorFadeDuration, clearOperationError);
   }
 
   /// Clears the error and cancels any pending dismissal, without notifying.
@@ -464,7 +478,6 @@ final class FileTreeViewModel extends ChangeNotifier {
     _operationErrorTimer?.cancel();
     _operationErrorTimer = null;
     _operationError = null;
-    _operationErrorShownAt = null;
   }
 
   void _notify() {

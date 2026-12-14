@@ -10,7 +10,6 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
-import 'package:clock/clock.dart';
 import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:dartpad_frontend/app_styles.dart';
 import 'package:dartpad_frontend/features/editor/components/editor_shell.dart';
@@ -1165,51 +1164,63 @@ void main() {
 
   testClient('operation error is re-rendered only when its id changes', (tester) async {
     late void Function(int id) setId;
+    var restarts = 0;
     tester.pumpComponent(
       _ErrorIdHost(
         workspace: workspace,
-        actions: _actions(),
+        actions: _actions(restartOperationErrorDismissal: () => restarts++),
         onReady: (callback) => setId = callback,
       ),
     );
     await pumpEventQueue();
     final first = web.document.querySelector('.file-tree-error') as web.HTMLElement;
     expect(first.textContent, 'Unsupported file type: .heic');
+    expect(restarts, 1);
 
     setId(1);
     await pumpEventQueue();
     expect(first.isSameNode(web.document.querySelector('.file-tree-error')), isTrue);
+    expect(restarts, 1, reason: 'A rebuild must not restart the dismissal.');
 
     setId(2);
     await pumpEventQueue();
     final second = web.document.querySelector('.file-tree-error') as web.HTMLElement;
     expect(first.isSameNode(second), isFalse);
     expect(second.textContent, 'Unsupported file type: .heic');
+    expect(restarts, 2);
   });
 
-  testClient('operation error keeps its fade-out timing when the collapsed tree is reopened', (tester) async {
-    final shownAt = clock.now().subtract(const Duration(seconds: 2));
+  testClient('reopening the collapsed tree restarts the operation error dismissal', (tester) async {
+    var restarts = 0;
     tester.pumpComponent(
-      div([
-        Style(styles: FileTreeView.styles),
-        withSplitOwner(
-          tester,
-          const Split(0.5),
-          (state, onChanged) => SplitPanel(
-            state: state,
-            onStateChanged: onChanged,
-            canCollapseLeft: true,
-            left: FileTreeView(
-              state: _errorState(workspace, shownAt: shownAt),
-              actions: _actions(),
+      withSplitOwner(
+        tester,
+        const Split(0.5),
+        (state, onChanged) => SplitPanel(
+          state: state,
+          onStateChanged: onChanged,
+          canCollapseLeft: true,
+          left: FileTreeView(
+            state: FileTreeState(
+              root: FileTreeFolderNode(
+                WorkspaceFolder(workspace: workspace, path: ''),
+                children: const [],
+              ),
+              activeFile: '',
+              operationError: 'File size too large, exceeds 20 MB.',
+              operationErrorId: 1,
+              busy: false,
+              dirtyEntries: const {},
+              focusedPath: '',
             ),
-            right: const div([]),
+            actions: _actions(restartOperationErrorDismissal: () => restarts++),
           ),
+          right: const div([]),
         ),
-      ]),
+      ),
     );
     await pumpEventQueue();
-    final before = web.document.querySelector('.file-tree-error')!;
+    expect(restarts, 1);
 
     (web.document.querySelector('.file-tree-collapse-button') as web.HTMLElement).click();
     await pumpEventQueue();
@@ -1217,30 +1228,8 @@ void main() {
     (web.document.querySelector('.file-tree-rail button') as web.HTMLElement).click();
     await pumpEventQueue();
 
-    final after = web.document.querySelector('.file-tree-error')!;
-    expect(after.isSameNode(before), isFalse);
-    // The re-created element starts fading when the error has been visible for
-    // the dismiss delay, not a full dismiss delay after reopening.
-    final remaining = operationErrorDismissDelay - clock.now().difference(shownAt);
-    expect(_fadeStartsInMs(after), closeTo(remaining.inMilliseconds, 150));
-  });
-
-  testClient('operation error rendered past its fade start is already fading', (tester) async {
-    tester.pumpComponent(
-      div([
-        Style(styles: FileTreeView.styles),
-        FileTreeView(
-          state: _errorState(
-            workspace,
-            shownAt: clock.now().subtract(operationErrorDismissDelay + operationErrorFadeDuration ~/ 2),
-          ),
-          actions: _actions(),
-        ),
-      ]),
-    );
-    await pumpEventQueue();
-
-    expect(_fadeStartsInMs(web.document.querySelector('.file-tree-error')!), isNegative);
+    expect(web.document.querySelector('.file-tree-error'), isNotNull);
+    expect(restarts, 2);
   });
 
   testClient('file creation input does not render confirm or cancel buttons', (tester) async {
@@ -1837,6 +1826,7 @@ FileTreeActions _actions({
   FutureOr<void> Function(String path)? openWorkspaceFile,
   void Function(String path)? focusPath,
   Future<void> Function(String sourcePath, String targetFolderPath)? moveEntry,
+  void Function()? restartOperationErrorDismissal,
 }) {
   return FileTreeActions(
     createFile: (parent, name) async {
@@ -1852,6 +1842,7 @@ FileTreeActions _actions({
     moveEntry: moveEntry ?? (_, _) async {},
     openWorkspaceFile: openWorkspaceFile ?? _noOpPathAsync,
     clearOperationError: () {},
+    restartOperationErrorDismissal: restartOperationErrorDismissal ?? () {},
     focusPath: focusPath ?? (_) {},
   );
 }
@@ -1920,31 +1911,6 @@ Future<void> _pickFileFrom(web.HTMLInputElement input, String name) async {
   input.files = transfer.files;
   input.dispatchEvent(web.Event('change'));
   await pumpEventQueue();
-}
-
-/// An empty tree showing an operation error that was set at [shownAt].
-FileTreeState _errorState(WorkspaceResourceApi workspace, {required DateTime shownAt}) {
-  return FileTreeState(
-    root: FileTreeFolderNode(
-      WorkspaceFolder(workspace: workspace, path: ''),
-      children: const [],
-    ),
-    activeFile: '',
-    operationError: 'File size too large, exceeds 20 MB.',
-    operationErrorId: 1,
-    operationErrorShownAt: shownAt,
-    busy: false,
-    dirtyEntries: const {},
-    focusedPath: '',
-  );
-}
-
-/// How long until the fade-out animation of the error [element] starts.
-double _fadeStartsInMs(web.Element element) {
-  final animations = element.getAnimations().toDart;
-  expect(animations, hasLength(1));
-  final timing = animations.single.effect!.getComputedTiming();
-  return timing.delay - (timing.localTime.dartify()! as num);
 }
 
 /// Renders a [FileTreeView] whose error occurrence id can be changed from a test.
