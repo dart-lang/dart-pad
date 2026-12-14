@@ -411,8 +411,8 @@ interface class PreviewViewModel extends ChangeNotifier implements RunAvailabili
 
   /// Runs [launch]. A sync throw from `main()` rejects with `ExecutionFailedException`;
   /// report it as app output, like an uncaught async error.
-  /// Dart 3.15+ SDKs report these on the sandbox console instead, so remove once
-  /// the stable channel is on 3.15.
+  /// Newer `sandbox.js` bundles (Flutter bundles, Dart `main`) report these on the
+  /// sandbox console instead. Remove once the stable and beta Dart bundles do too.
   Future<({String log})> _guardMainThrow(Future<({String log})> Function() launch) async {
     try {
       return await launch();
