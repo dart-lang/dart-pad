@@ -117,6 +117,10 @@ class ExamplesBuilder {
   static const _webExamplesDir = '../dartpad_frontend/web/examples';
   static const _generatedCodePath = '../dartpad_frontend/lib/features/startup/examples.g.dart';
 
+  // Unix mode 0644 gives the owner read/write access and everyone else read
+  // access. Permission modes are conventionally written in octal (radix 8).
+  static final _archiveFileMode = int.parse('644', radix: 8);
+
   void parse() {
     final jsonFile = File('examples.json');
     if (!jsonFile.existsSync()) {
@@ -274,7 +278,7 @@ ${_generateAllList()}
 
     for (final file in _projectFiles(projectDir)) {
       final relativePath = _relativeProjectPath(file, projectDir);
-      sink.add(TarEntry.data(TarHeader(name: relativePath, mode: int.parse('644', radix: 8)), file.readAsBytesSync()));
+      sink.add(TarEntry.data(TarHeader(name: relativePath, mode: _archiveFileMode), file.readAsBytesSync()));
     }
 
     sink.close();
