@@ -123,7 +123,6 @@ final class FileTreeState {
     required this.focusedPath,
     this.rootPath = '',
     this.operationErrorId = 0,
-    this.operationErrorShownAt,
   });
 
   /// The root node whose children are displayed in the tree.
@@ -137,10 +136,6 @@ final class FileTreeState {
 
   /// Identifies the occurrence of [operationError], so a repeated message restarts its fade-out.
   final int operationErrorId;
-
-  /// When [operationError] was set, so its fade-out keeps its timing when the
-  /// error element is re-created, for example after reopening a collapsed tree.
-  final DateTime? operationErrorShownAt;
 
   /// Whether a workspace mutation is in progress.
   final bool busy;
@@ -196,6 +191,7 @@ final class FileTreeActions {
     required this.moveEntry,
     required this.openWorkspaceFile,
     required this.clearOperationError,
+    required this.restartOperationErrorDismissal,
     required this.focusPath,
   });
 
@@ -237,6 +233,10 @@ final class FileTreeActions {
 
   /// Clears the current operation error.
   final void Function() clearOperationError;
+
+  /// Restarts the pending dismissal of the current operation error, so it
+  /// matches a fade-out animation that has started over.
+  final void Function() restartOperationErrorDismissal;
 
   /// Focuses the file tree on the folder at the supplied path.
   final void Function(String path) focusPath;
