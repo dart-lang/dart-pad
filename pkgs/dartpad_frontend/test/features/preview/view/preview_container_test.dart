@@ -709,7 +709,7 @@ void main() {
       final label = btn.querySelector('.runtime-button-label') as web.HTMLElement;
       expect(web.window.getComputedStyle(label).display, 'none');
     }
-    tester.pumpComponent(const div([]));
+    tester.binding.detachRootComponent();
     await pumpEventQueue();
     dartPreview.dispose();
   });
@@ -725,7 +725,7 @@ void main() {
 
     expect(web.window.getComputedStyle(firstLabel).display, isNot('none'));
     expect(web.window.getComputedStyle(secondLabel).display, 'none');
-    tester.pumpComponent(const div([]));
+    tester.binding.detachRootComponent();
     await pumpEventQueue();
     dartPreview.dispose();
   });
@@ -740,7 +740,7 @@ void main() {
       final label = btn.querySelector('.runtime-button-label') as web.HTMLElement;
       expect(web.window.getComputedStyle(label).display, isNot('none'));
     }
-    tester.pumpComponent(const div([]));
+    tester.binding.detachRootComponent();
     await pumpEventQueue();
     dartPreview.dispose();
   });

@@ -109,11 +109,11 @@ file and show the Code and Output tabs in both modes.
 
 Requirements:
 
-- Dart 3.12 or later.
+- Dart 3.13 or later.
 - Jaspr CLI: `jaspr_cli` is a dev dependency of `dartpad_frontend`, so
   `dart pub get` installs it. Run it with `dart run jaspr_cli:jaspr`. Avoid
   `dart pub global activate jaspr_cli`; a global install ignores the Jaspr
-  version pinned in the root `pubspec.yaml`.
+  version specified in `pkgs/dartpad_frontend/pubspec.yaml`.
 - Chrome for tests.
 
 From the repository root:

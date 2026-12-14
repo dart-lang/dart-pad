@@ -237,6 +237,9 @@ void main() {
     await pumpEventQueue();
     expect(Uri.parse(web.window.location.href).queryParameters['s'], '1');
 
+    tester.binding.detachRootComponent();
+    await store.closed.future.timeout(const Duration(seconds: 3));
+
     // Re-opening the same sourced URL without its `s` session id (e.g. a second
     // tab, modeled here as a fresh App instance over the same store) must
     // not reuse the first session id.

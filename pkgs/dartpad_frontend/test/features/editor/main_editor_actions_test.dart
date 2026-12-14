@@ -159,6 +159,7 @@ void main() {
     await pumpEventQueue();
     expect(web.document.querySelector('.main-editor-actions'), isNull);
 
+    tester.binding.detachRootComponent();
     tester.pumpComponent(
       createActions(
         activeFile: 'lib/main.dart',
@@ -183,6 +184,7 @@ void main() {
     await pumpEventQueue();
     expect(web.document.querySelector('.main-editor-actions'), isNotNull);
 
+    tester.binding.detachRootComponent();
     tester.pumpComponent(
       createActions(
         activeFile: 'lib/main.dart',

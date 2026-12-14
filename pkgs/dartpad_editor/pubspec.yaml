@@ -13,7 +13,7 @@ environment:
 resolution: workspace
 
 dependencies:
-  analyzer: ^12.1.0
+  analyzer: '>=13.3.0 <15.0.0'
   codemirror_dart: any
   dartpad: 0.2.0
   markdown: ^7.3.1

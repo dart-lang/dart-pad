@@ -84,6 +84,7 @@ void main() {
     await pumpEventQueue();
     expect(web.document.querySelector('.pubspec-editor-actions'), isNull);
 
+    tester.binding.detachRootComponent();
     tester.pumpComponent(
       PubspecEditorActions(
         activeFile: 'pubspec.yaml',
