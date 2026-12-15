@@ -277,10 +277,45 @@ void main() {
     final modGLabels = await searchLabels('mod + g');
     expect(modGLabels, ['Find next']);
     expect(await searchLabels('cmd + g'), modGLabels);
-    expect(await searchLabels('ctrl + g'), ['Find next']);
+    expect(await searchLabels('ctrl + g'), isMac ? isEmpty : ['Find next']);
     expect(await searchLabels('cmd + f'), ['Find']);
     expect(await searchLabels('shift + f3'), ['Find previous']);
-    expect(await searchLabels('+'), isEmpty);
+  });
+
+  test('distinguishes a plus key from a separator', () {
+    const plus = ShortcutDefinition(label: 'Plus', displayKey: 'Alt + +');
+    const minus = ShortcutDefinition(label: 'Minus', displayKey: 'Alt + -');
+
+    expect(ShortcutsDialog.matchesShortcut(plus, 'Alt + +'), isTrue);
+    expect(ShortcutsDialog.matchesShortcut(minus, 'Alt + +'), isFalse);
+    expect(ShortcutsDialog.matchesShortcut(plus, '+'), isTrue);
+    expect(ShortcutsDialog.matchesShortcut(minus, '+'), isFalse);
+  });
+
+  test('distinguishes Mac control from command shortcuts', () {
+    const control = ShortcutDefinition(label: 'Control', displayKey: 'Ctrl + Space');
+    const command = ShortcutDefinition(label: 'Command', displayKey: 'Mod + Space');
+
+    expect(ShortcutsDialog.matchesShortcut(control, 'Ctrl + Space'), isTrue);
+    expect(ShortcutsDialog.matchesShortcut(command, 'Cmd + Space'), isTrue);
+    if (isMac) {
+      expect(ShortcutsDialog.matchesShortcut(control, 'Cmd + Space'), isFalse);
+      expect(ShortcutsDialog.matchesShortcut(command, 'Ctrl + Space'), isFalse);
+    }
+  });
+
+  testClient('shows a focus indicator on the search input', (tester) async {
+    tester.pumpComponent(
+      div([
+        Style(styles: ShortcutsDialog.styles),
+        ShortcutsDialog(onClose: () {}),
+      ]),
+    );
+    await pumpEventQueue();
+
+    final input = web.document.querySelector('.shortcuts-dialog-search-input')! as web.HTMLInputElement;
+    expect(web.document.activeElement, equals(input));
+    expect(web.window.getComputedStyle(input).outlineStyle, isNot('none'));
   });
 
   testClient('filters shortcuts by partial label query', (tester) async {

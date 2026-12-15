@@ -49,12 +49,15 @@ class ShortcutsDialog extends StatefulComponent {
   }
 
   static String _normalizeKey(String value) {
-    return value
+    final compact = value
         .toLowerCase()
-        .replaceAll(RegExp('command|cmd|control|ctrl|⌘|⌃'), 'mod')
+        .replaceAll(RegExp('command|cmd|⌘|mod'), isMac ? 'cmd' : 'mod')
+        .replaceAll(RegExp('control|ctrl|⌃'), isMac ? 'ctrl' : 'mod')
         .replaceAll(RegExp('option|opt|⌥'), 'alt')
         .replaceAll('⇧', 'shift')
-        .replaceAll(RegExp(r'[\s+]'), '');
+        .replaceAll(RegExp(r'\s'), '');
+    final hasPlusKey = compact == '+' || compact.endsWith('++');
+    return compact.replaceAll('+', '') + (hasPlusKey ? '+' : '');
   }
 }
 
@@ -349,7 +352,6 @@ class _ShortcutsDialogState extends State<ShortcutsDialog> {
     css('.shortcuts-dialog-search-input').styles(
       padding: .symmetric(vertical: 4.px),
       border: .unset,
-      outline: .unset,
       flex: const .grow(1),
       color: colorOnSurface,
       fontFamily: defaultFontFamily,
