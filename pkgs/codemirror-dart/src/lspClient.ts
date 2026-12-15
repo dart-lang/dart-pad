@@ -10,6 +10,7 @@ import {
   hasHoverTooltips,
   hoverTooltip,
   keymap,
+  ViewPlugin,
 } from "@codemirror/view";
 import {
   LSPClient,
@@ -105,13 +106,42 @@ function lspHoverTooltips() {
   );
 }
 
-const closeHoverTooltipsOnScroll = EditorView.domEventObservers({
-  scroll(_, view) {
-    if (hasHoverTooltips(view.state)) {
-      view.dispatch({ effects: closeHoverTooltips });
-    }
+/**
+ * Closes hover popups when the editor scrolls, then asks CodeMirror to look
+ * for a new hover under the resting pointer.
+ *
+ * `hoverTooltip` only starts from a `mousemove`, and scrolling under a still
+ * pointer fires none. A synthetic `mousemove` re-arms its normal 300 ms hover
+ * timer, which restarts on every scroll event, so the popup returns only after
+ * the scrolling stops.
+ */
+const refreshHoverTooltipsOnScroll = ViewPlugin.define(
+  () => ({ pointer: null as { x: number; y: number } | null }),
+  {
+    eventObservers: {
+      mousemove(event) {
+        this.pointer = { x: event.clientX, y: event.clientY };
+      },
+      mouseleave() {
+        this.pointer = null;
+      },
+      scroll(_, view) {
+        if (hasHoverTooltips(view.state)) {
+          view.dispatch({ effects: closeHoverTooltips });
+        }
+        if (!this.pointer) return;
+        const { x, y } = this.pointer;
+        document.elementFromPoint(x, y)?.dispatchEvent(
+          new MouseEvent("mousemove", {
+            bubbles: true,
+            clientX: x,
+            clientY: y,
+          }),
+        );
+      },
+    },
   },
-});
+);
 
 /**
  * Connects a shared CodeMirror LSP client to the supplied transport callbacks.
@@ -194,7 +224,7 @@ export function createLspClient(
         },
       },
       serverCompletion(),
-      [lspHoverTooltips(), closeHoverTooltipsOnScroll],
+      [lspHoverTooltips(), refreshHoverTooltipsOnScroll],
       [
         keymap.of([
           ...formatKeymap,

@@ -89,6 +89,15 @@ void main() {
     expect(hoverTooltip(view), isNull);
   });
 
+  test('hover shows again once scrolling stops with the pointer resting on text', () async {
+    view.scrollDOM.scrollTop = 40;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(hoverTooltip(view), isNull);
+
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    expect(hoverTooltip(view), isNotNull);
+  });
+
   test('scrolling inside the hover tooltip keeps it open', () async {
     final tooltip = hoverTooltip(view)!
       ..style.maxHeight = '40px'
