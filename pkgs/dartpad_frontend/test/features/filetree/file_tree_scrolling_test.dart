@@ -312,6 +312,7 @@ class _ScrollFixtureState extends State<_ScrollFixture> {
                   moveEntry: (_, _) async {},
                   openWorkspaceFile: (_) async {},
                   clearOperationError: () {},
+                  dismissOperationError: (_) {},
                   focusPath: (_) {},
                 ),
               ),

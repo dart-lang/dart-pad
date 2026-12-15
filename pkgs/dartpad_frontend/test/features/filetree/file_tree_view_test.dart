@@ -1164,10 +1164,11 @@ void main() {
 
   testClient('operation error is re-rendered only when its id changes', (tester) async {
     late void Function(int id) setId;
+    final dismissed = <int>[];
     tester.pumpComponent(
       _ErrorIdHost(
         workspace: workspace,
-        actions: _actions(),
+        actions: _actions(dismissOperationError: dismissed.add),
         onReady: (callback) => setId = callback,
       ),
     );
@@ -1178,12 +1179,64 @@ void main() {
     setId(1);
     await pumpEventQueue();
     expect(first.isSameNode(web.document.querySelector('.file-tree-error')), isTrue);
+    expect(dismissed, isEmpty);
 
     setId(2);
     await pumpEventQueue();
     final second = web.document.querySelector('.file-tree-error') as web.HTMLElement;
     expect(first.isSameNode(second), isFalse);
     expect(second.textContent, 'Unsupported file type: .heic');
+    // The replaced element dismisses only its own id, which the view model ignores.
+    expect(dismissed, [1]);
+  });
+
+  testClient('operation error is dismissed when it stops being rendered', (tester) async {
+    late void Function() hide;
+    final dismissed = <int>[];
+    tester.pumpComponent(
+      _HiddenHost(
+        onReady: (callback) => hide = callback,
+        child: FileTreeView(
+          state: _errorState(workspace),
+          actions: _actions(dismissOperationError: dismissed.add),
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    await _nextAnimationFrame();
+    expect(dismissed, isEmpty);
+
+    hide();
+    await pumpEventQueue();
+    await _nextAnimationFrame();
+    expect(dismissed, [1]);
+  });
+
+  testClient('operation error is dismissed when the collapsed tree removes it', (tester) async {
+    final dismissed = <int>[];
+    tester.pumpComponent(
+      withSplitOwner(
+        tester,
+        const Split(0.5),
+        (state, onChanged) => SplitPanel(
+          state: state,
+          onStateChanged: onChanged,
+          canCollapseLeft: true,
+          left: FileTreeView(
+            state: _errorState(workspace),
+            actions: _actions(dismissOperationError: dismissed.add),
+          ),
+          right: const div([]),
+        ),
+      ),
+    );
+    await pumpEventQueue();
+
+    (web.document.querySelector('.file-tree-collapse-button') as web.HTMLElement).click();
+    await pumpEventQueue();
+
+    expect(web.document.querySelector('.file-tree-error'), isNull);
+    expect(dismissed, [1]);
   });
 
   testClient('file creation input does not render confirm or cancel buttons', (tester) async {
@@ -1780,6 +1833,7 @@ FileTreeActions _actions({
   FutureOr<void> Function(String path)? openWorkspaceFile,
   void Function(String path)? focusPath,
   Future<void> Function(String sourcePath, String targetFolderPath)? moveEntry,
+  void Function(int id)? dismissOperationError,
 }) {
   return FileTreeActions(
     createFile: (parent, name) async {
@@ -1795,6 +1849,7 @@ FileTreeActions _actions({
     moveEntry: moveEntry ?? (_, _) async {},
     openWorkspaceFile: openWorkspaceFile ?? _noOpPathAsync,
     clearOperationError: () {},
+    dismissOperationError: dismissOperationError ?? (_) {},
     focusPath: focusPath ?? (_) {},
   );
 }
@@ -1863,6 +1918,58 @@ Future<void> _pickFileFrom(web.HTMLInputElement input, String name) async {
   input.files = transfer.files;
   input.dispatchEvent(web.Event('change'));
   await pumpEventQueue();
+}
+
+/// An empty tree showing an operation error with id 1.
+FileTreeState _errorState(WorkspaceResourceApi workspace) {
+  return FileTreeState(
+    root: FileTreeFolderNode(
+      WorkspaceFolder(workspace: workspace, path: ''),
+      children: const [],
+    ),
+    activeFile: '',
+    operationError: 'File size too large, exceeds 20 MB.',
+    operationErrorId: 1,
+    busy: false,
+    dirtyEntries: const {},
+    focusedPath: '',
+  );
+}
+
+/// Waits until the browser has laid out and delivered resize observations.
+Future<void> _nextAnimationFrame() async {
+  for (var i = 0; i < 2; i++) {
+    final frame = Completer<void>();
+    web.window.requestAnimationFrame(((num _) => frame.complete()).toJS);
+    await frame.future;
+  }
+  await pumpEventQueue();
+}
+
+/// Wraps [child] in an element that a test can hide with `display: none`.
+final class _HiddenHost extends StatefulComponent {
+  const _HiddenHost({required this.child, required this.onReady});
+
+  final Component child;
+  final void Function(void Function() hide) onReady;
+
+  @override
+  State<_HiddenHost> createState() => _HiddenHostState();
+}
+
+final class _HiddenHostState extends State<_HiddenHost> {
+  bool _hidden = false;
+
+  @override
+  void initState() {
+    super.initState();
+    component.onReady(() => setState(() => _hidden = true));
+  }
+
+  @override
+  Component build(BuildContext context) {
+    return div(styles: _hidden ? const Styles(display: .none) : null, [component.child]);
+  }
 }
 
 /// Renders a [FileTreeView] whose error occurrence id can be changed from a test.
