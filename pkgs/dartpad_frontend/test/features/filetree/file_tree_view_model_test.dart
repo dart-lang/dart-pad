@@ -353,26 +353,11 @@ void main() {
         });
       });
 
-      test('restarting the dismissal delays it by a full lifetime from now', () {
-        fakeAsync((async) {
-          viewModel.focusPath('..');
-          final id = viewModel.state.operationErrorId;
-          async.elapse(lifetime - const Duration(seconds: 1));
-          viewModel.restartOperationErrorDismissal();
-          async.elapse(lifetime - const Duration(milliseconds: 1));
-          expect(viewModel.state.operationError, isNotNull);
-          expect(viewModel.state.operationErrorId, id);
-
-          async.elapse(const Duration(milliseconds: 1));
-          expect(viewModel.state.operationError, isNull);
-        });
-      });
-
-      test('restarting the dismissal without an error does nothing', () {
-        fakeAsync((async) {
-          viewModel.restartOperationErrorDismissal();
-          expect(async.pendingTimers, isEmpty);
-        });
+      test('clearing without an error does not notify', () {
+        var notifications = 0;
+        viewModel.addListener(() => notifications++);
+        viewModel.clearOperationError();
+        expect(notifications, 0);
       });
 
       test('clearing early cancels the pending dismissal', () {

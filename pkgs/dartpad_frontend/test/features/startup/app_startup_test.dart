@@ -17,6 +17,7 @@ import 'package:dartpad_frontend/features/editor/codemirror/codemirror_styles.da
 import 'package:dartpad_frontend/features/editor/components/editor_shell.dart';
 import 'package:dartpad_frontend/features/editor/components/editor_stack.dart';
 import 'package:dartpad_frontend/features/editor/components/small_screen_tab_bar.dart';
+import 'package:dartpad_frontend/features/filetree/file_tree_view.dart';
 import 'package:dartpad_frontend/features/preview/models/preview_state.dart';
 import 'package:dartpad_frontend/features/preview/models/run_mode.dart';
 import 'package:dartpad_frontend/features/preview/view/preview_container.dart';
@@ -377,6 +378,37 @@ void main() {
       final editorArea = web.document.querySelector('.editor-area')! as web.HTMLElement;
       expect(editorArea.style.flexGrow, '0.6');
     }
+
+    group('hiding the file tree dismisses its operation error', () {
+      Future<void> showError() async {
+        (find.byType(FileTreeView).evaluate().single.component as FileTreeView).actions.focusPath('..');
+        await pumpEventQueue();
+        expect(web.document.querySelector('.file-tree-error'), isNotNull);
+      }
+
+      testClient('on desktop collapse', (tester) async {
+        await mountApp(tester, width: 1200, embed: false, files: ['lib/main.dart']);
+        await showError();
+
+        await click('.file-tree-collapse-button');
+        await click('.file-tree-rail button');
+
+        expect(fileTreeSplit().state.isSplit, isTrue);
+        expect(web.document.querySelector('.file-tree-error'), isNull);
+      });
+
+      testClient('on mobile drawer close', (tester) async {
+        await mountApp(tester, width: 600, embed: false, files: ['lib/main.dart']);
+        await click('.small-screen-file-tree-button');
+        await showError();
+
+        await click('.file-tree-drawer-backdrop');
+        await click('.small-screen-file-tree-button');
+
+        expect(fileTreeSplit().state.isSplit, isTrue);
+        expect(web.document.querySelector('.file-tree-error'), isNull);
+      });
+    });
 
     group('MobileDrawer', () {
       testClient('preserves the output', (tester) async {

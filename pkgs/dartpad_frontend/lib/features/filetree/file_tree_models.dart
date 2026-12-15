@@ -191,7 +191,6 @@ final class FileTreeActions {
     required this.moveEntry,
     required this.openWorkspaceFile,
     required this.clearOperationError,
-    required this.restartOperationErrorDismissal,
     required this.focusPath,
   });
 
@@ -233,10 +232,6 @@ final class FileTreeActions {
 
   /// Clears the current operation error.
   final void Function() clearOperationError;
-
-  /// Restarts the pending dismissal of the current operation error, so it
-  /// matches a fade-out animation that has started over.
-  final void Function() restartOperationErrorDismissal;
 
   /// Focuses the file tree on the folder at the supplied path.
   final void Function(String path) focusPath;

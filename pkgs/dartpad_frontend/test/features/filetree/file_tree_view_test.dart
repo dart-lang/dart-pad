@@ -1164,72 +1164,26 @@ void main() {
 
   testClient('operation error is re-rendered only when its id changes', (tester) async {
     late void Function(int id) setId;
-    var restarts = 0;
     tester.pumpComponent(
       _ErrorIdHost(
         workspace: workspace,
-        actions: _actions(restartOperationErrorDismissal: () => restarts++),
+        actions: _actions(),
         onReady: (callback) => setId = callback,
       ),
     );
     await pumpEventQueue();
     final first = web.document.querySelector('.file-tree-error') as web.HTMLElement;
     expect(first.textContent, 'Unsupported file type: .heic');
-    expect(restarts, 1);
 
     setId(1);
     await pumpEventQueue();
     expect(first.isSameNode(web.document.querySelector('.file-tree-error')), isTrue);
-    expect(restarts, 1, reason: 'A rebuild must not restart the dismissal.');
 
     setId(2);
     await pumpEventQueue();
     final second = web.document.querySelector('.file-tree-error') as web.HTMLElement;
     expect(first.isSameNode(second), isFalse);
     expect(second.textContent, 'Unsupported file type: .heic');
-    expect(restarts, 2);
-  });
-
-  testClient('reopening the collapsed tree restarts the operation error dismissal', (tester) async {
-    var restarts = 0;
-    tester.pumpComponent(
-      withSplitOwner(
-        tester,
-        const Split(0.5),
-        (state, onChanged) => SplitPanel(
-          state: state,
-          onStateChanged: onChanged,
-          canCollapseLeft: true,
-          left: FileTreeView(
-            state: FileTreeState(
-              root: FileTreeFolderNode(
-                WorkspaceFolder(workspace: workspace, path: ''),
-                children: const [],
-              ),
-              activeFile: '',
-              operationError: 'File size too large, exceeds 20 MB.',
-              operationErrorId: 1,
-              busy: false,
-              dirtyEntries: const {},
-              focusedPath: '',
-            ),
-            actions: _actions(restartOperationErrorDismissal: () => restarts++),
-          ),
-          right: const div([]),
-        ),
-      ),
-    );
-    await pumpEventQueue();
-    expect(restarts, 1);
-
-    (web.document.querySelector('.file-tree-collapse-button') as web.HTMLElement).click();
-    await pumpEventQueue();
-    expect(web.document.querySelector('.file-tree-error'), isNull);
-    (web.document.querySelector('.file-tree-rail button') as web.HTMLElement).click();
-    await pumpEventQueue();
-
-    expect(web.document.querySelector('.file-tree-error'), isNotNull);
-    expect(restarts, 2);
   });
 
   testClient('file creation input does not render confirm or cancel buttons', (tester) async {
@@ -1826,7 +1780,6 @@ FileTreeActions _actions({
   FutureOr<void> Function(String path)? openWorkspaceFile,
   void Function(String path)? focusPath,
   Future<void> Function(String sourcePath, String targetFolderPath)? moveEntry,
-  void Function()? restartOperationErrorDismissal,
 }) {
   return FileTreeActions(
     createFile: (parent, name) async {
@@ -1842,7 +1795,6 @@ FileTreeActions _actions({
     moveEntry: moveEntry ?? (_, _) async {},
     openWorkspaceFile: openWorkspaceFile ?? _noOpPathAsync,
     clearOperationError: () {},
-    restartOperationErrorDismissal: restartOperationErrorDismissal ?? () {},
     focusPath: focusPath ?? (_) {},
   );
 }
