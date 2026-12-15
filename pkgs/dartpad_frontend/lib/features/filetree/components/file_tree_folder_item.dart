@@ -111,7 +111,18 @@ class _FileTreeFolderItemState extends State<FileTreeFolderItem> {
       component.state.focusedPath,
       'lib',
     );
-    _isCollapsed = component.node.resource.path != expectedLibPath && !_isRevealed;
+    _isCollapsed = component.node.resource.path != expectedLibPath && !_isRevealed && !_containsActiveFile;
+  }
+
+  /// Whether the active file lies inside this folder.
+  ///
+  /// A folder that remounts after an ancestor was collapsed only sees the
+  /// latest reveal request, which may point elsewhere, so it also checks the
+  /// active file to stay open on the way to it.
+  bool get _containsActiveFile {
+    final folderPath = component.node.resource.path;
+    final activeFile = component.state.activeFile;
+    return folderPath.isNotEmpty && activeFile != folderPath && isWithinWorkspaceFolder(activeFile, folderPath);
   }
 
   /// Whether [FileTreeFolderItem.revealRequest] targets this folder or a path inside it.

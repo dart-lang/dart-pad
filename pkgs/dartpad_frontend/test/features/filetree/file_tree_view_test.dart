@@ -1513,6 +1513,65 @@ void main() {
     expect(_folderRow('assets/images').getAttribute('aria-expanded'), 'true');
   });
 
+  testClient('keeps the active file visible after a cancelled create elsewhere and a collapse and expand', (
+    tester,
+  ) async {
+    tester.pumpComponent(
+      FileTreeView(
+        state: _nestedState(workspace, activeFile: 'assets/images/logo.png'),
+        actions: _actions(),
+      ),
+    );
+
+    // Select docs, start a new folder in it and cancel. The reveal request now
+    // points at docs instead of the active file.
+    _folderRow('docs').click();
+    await pumpEventQueue();
+    web.document
+        .querySelector('.file-tree-header .file-tree-add-button')!
+        .dispatchEvent(web.MouseEvent('click', web.MouseEventInit(bubbles: true)));
+    await pumpEventQueue();
+    (web.document.querySelectorAll('.dropdown-menu-item').item(1) as web.HTMLButtonElement).click();
+    await pumpEventQueue();
+    web.document
+        .querySelector('.file-tree-input')!
+        .dispatchEvent(
+          web.KeyboardEvent('keydown', web.KeyboardEventInit(key: 'Escape', bubbles: true, cancelable: true)),
+        );
+    await pumpEventQueue();
+
+    final disclosure = _folderRow('assets').querySelector('.file-tree-disclosure') as web.HTMLElement;
+    disclosure.click();
+    await pumpEventQueue();
+    disclosure.click();
+    await pumpEventQueue();
+
+    expect(_folderRow('assets/images').getAttribute('aria-expanded'), 'true');
+  });
+
+  testClient('keeps the active file visible after adding a file elsewhere and a collapse and expand', (tester) async {
+    tester.pumpComponent(
+      FileTreeView(
+        state: _nestedState(workspace, activeFile: 'assets/images/logo.png'),
+        actions: _actions(),
+      ),
+    );
+
+    // The added file opens no tab, so the active file stays in assets/images
+    // while the reveal request moves to the new file in docs.
+    _folderRow('docs').click();
+    await pumpEventQueue();
+    await _pickFile('archive.zip', [1]);
+
+    final disclosure = _folderRow('assets').querySelector('.file-tree-disclosure') as web.HTMLElement;
+    disclosure.click();
+    await pumpEventQueue();
+    disclosure.click();
+    await pumpEventQueue();
+
+    expect(_folderRow('assets/images').getAttribute('aria-expanded'), 'true');
+  });
+
   testClient('expands the collapsed ancestors of a newly active file', (tester) async {
     final tree = ValueNotifier(_nestedState(workspace));
     addTearDown(() async {
