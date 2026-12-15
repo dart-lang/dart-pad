@@ -344,15 +344,6 @@ abstract mixin class TabsController<T> {
     didUpdate();
   }
 
-  /// Reverts all editors with unsaved changes to their last saved content.
-  void discardUnsavedChanges() {
-    final dirtyTabs = allTabs.where((tab) => tab.hasUnsavedChanges).toList();
-    for (final tab in dirtyTabs) {
-      tab.discardUnsavedChanges();
-    }
-    didUpdate();
-  }
-
   void _handleWorkspaceEvent(WorkspaceChangeEvent event) {
     if (event.type == WorkspaceChangeEventType.move) {
       _handleFileMoved(event.oldPath!, event.path);

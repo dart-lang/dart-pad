@@ -3,8 +3,9 @@
 // BSD-style license that can be found in the LICENSE file.
 
 // Integration test using the bundled Flutter SDK, real workers and preview
-// iframes: dart test test/integration/embed_worker_lifecycle_test.dart
+// iframes: dart test -P sdk-assets test/integration/embed_worker_lifecycle_test.dart
 @TestOn('browser')
+@Tags(['sdk-assets'])
 @Timeout(Duration(minutes: 3))
 library;
 
@@ -36,7 +37,7 @@ int workerCount(String field) {
 
 void main() {
   setUpAll(() async {
-    final script = web.HTMLScriptElement()..src = 'packages/codemirror_dart/assets/codemirror-dart.bundle.js';
+    final script = web.HTMLScriptElement()..src = 'packages/codemirror_dart/assets/codemirror-dart.bundle.min.js';
     final loaded = web.EventStreamProviders.loadEvent.forTarget(script).first;
     web.document.head!.appendChild(script);
     await loaded;

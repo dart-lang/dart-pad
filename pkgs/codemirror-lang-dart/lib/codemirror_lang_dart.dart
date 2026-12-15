@@ -34,7 +34,7 @@ JSObject dartLanguage() {
 /// established in the `index.ts` JavaScript frontend mapping.
 int _mapTokenType(Token token) {
   var type = token.type;
-  if (type.isKeyword || token.keyword != null) {
+  if (type.isKeyword) {
     return 2; // Keyword
   }
   if (type == TokenType.IDENTIFIER) {
@@ -64,23 +64,17 @@ int _mapTokenType(Token token) {
       type == TokenType.SEMICOLON ||
       type == TokenType.COLON ||
       type == TokenType.PERIOD ||
-      type == TokenType.QUESTION ||
       type == TokenType.STRING_INTERPOLATION_EXPRESSION ||
       type == TokenType.STRING_INTERPOLATION_IDENTIFIER ||
       type == TokenType.HASH ||
-      type == TokenType.AT ||
-      type.lexeme == '#' ||
-      type.lexeme == '@') {
+      type == TokenType.AT) {
     return 7; // Punctuation
   }
 
-  if (type.lexeme == '=>') {
+  if (type == TokenType.FUNCTION) {
     return 6; // Operator
   }
 
-  if (type == TokenType.MULTI_LINE_COMMENT || type == TokenType.SINGLE_LINE_COMMENT) {
-    return 8; // Comment
-  }
   return 0; // Unknown
 }
 
@@ -110,7 +104,7 @@ JSInt32Array parseCodeCallback(JSString codeStr, [JSArray<JSNumber>? cleanRanges
   final cleanRanges = cleanRangesJs?.toDart.map((e) => e.toDartInt).toList() ?? <int>[];
 
   final buffer = <int>[];
-  var stack = <_PendingNode>[];
+  final stack = <_PendingNode>[];
   _PendingNode? currentTopLevel;
   int lastValidOffset = 0;
   int cleanIdx = 0;
@@ -152,13 +146,9 @@ JSInt32Array parseCodeCallback(JSString codeStr, [JSArray<JSNumber>? cleanRanges
     }
 
     if (dirtyStart < dirtyEnd) {
-      // Snapshot the parser state before analyzing the dirty chunk.
-      // If the dirty chunk contains unclosed syntax (e.g. an unclosed bracket or unescaped string),
-      // it "bleeds" into the clean range, forcefully invalidating it. We use these saved states to rollback!
-      int savedBufferLength = buffer.length;
-      var savedStack = stack.toList();
-      var savedTopLevel = currentTopLevel;
-      int savedLastValidOffset = lastValidOffset;
+      // A dirty chunk starts with no open nodes. Save the buffer boundary
+      // so we can retry if unclosed syntax bleeds into the next clean range.
+      final savedBufferLength = buffer.length;
 
       // Extract only the modified source text span.
       String substring = code.substring(dirtyStart, dirtyEnd);
@@ -184,12 +174,8 @@ JSInt32Array parseCodeCallback(JSString codeStr, [JSArray<JSNumber>? cleanRanges
             startOffset = token.precedingComments!.offset + dirtyStart;
           }
           currentTopLevel = _PendingNode(12, startOffset, buffer.length);
-          addCommentsBetween(token.precedingComments, lastValidOffset, absOffset, dirtyStart);
-          lastValidOffset = absOffset;
-        } else {
-          addCommentsBetween(token.precedingComments, lastValidOffset, absOffset, dirtyStart);
-          lastValidOffset = absOffset;
         }
+        addCommentsBetween(token.precedingComments, lastValidOffset, absOffset, dirtyStart);
 
         int id = _mapTokenType(token);
 
@@ -284,9 +270,9 @@ JSInt32Array parseCodeCallback(JSString codeStr, [JSArray<JSNumber>? cleanRanges
       if (chunkBleeds && hasCleanRange) {
         // Rollback the buffer state to before we parsed the dirty chunk.
         buffer.length = savedBufferLength;
-        stack = savedStack;
-        currentTopLevel = savedTopLevel;
-        lastValidOffset = savedLastValidOffset;
+        stack.clear();
+        currentTopLevel = null;
+        lastValidOffset = dirtyStart;
 
         // Discard exponentially more clean chunks and restart the parse over a larger contiguous dirty region!
         int chunksToDiscard = 1 << bleedAttemptCount;
@@ -317,21 +303,19 @@ JSInt32Array parseCodeCallback(JSString codeStr, [JSArray<JSNumber>? cleanRanges
   }
 
   // Flush any unclosed nodes naturally reaching EOF
-  if (currentTopLevel != null || stack.isNotEmpty) {
-    for (var node in stack.reversed) {
-      int size = buffer.length - node.bufferStartIndex + 4;
-      buffer.add(node.id);
-      buffer.add(node.startOffset);
-      buffer.add(code.length);
-      buffer.add(size);
-    }
-    if (currentTopLevel != null) {
-      int size = buffer.length - currentTopLevel.bufferStartIndex + 4;
-      buffer.add(currentTopLevel.id);
-      buffer.add(currentTopLevel.startOffset);
-      buffer.add(code.length);
-      buffer.add(size);
-    }
+  for (var node in stack.reversed) {
+    int size = buffer.length - node.bufferStartIndex + 4;
+    buffer.add(node.id);
+    buffer.add(node.startOffset);
+    buffer.add(code.length);
+    buffer.add(size);
+  }
+  if (currentTopLevel != null) {
+    int size = buffer.length - currentTopLevel.bufferStartIndex + 4;
+    buffer.add(currentTopLevel.id);
+    buffer.add(currentTopLevel.startOffset);
+    buffer.add(code.length);
+    buffer.add(size);
   }
 
   buffer.add(1); // Program ID

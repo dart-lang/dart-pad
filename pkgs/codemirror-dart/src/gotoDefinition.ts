@@ -18,7 +18,7 @@ const setHoverLink = StateEffect.define<{ from: number; to: number } | null>();
 const linkDecoration = Decoration.mark({ class: "cm-cmd-click-link" });
 
 // A StateField to track the active hover link range and supply decorations
-export const hoverLinkState = StateField.define<DecorationSet>({
+const hoverLinkState = StateField.define<DecorationSet>({
   create() {
     return Decoration.none;
   },
@@ -135,13 +135,10 @@ export const gotoDefinitionOnClick = () => {
 
         const keyListener = (e: KeyboardEvent) => {
           if (e.key === "Meta" || e.key === "Control") {
-            if (e.type === "keyup") {
-              clear();
-            }
+            clear();
           }
         };
 
-        window.addEventListener("keydown", keyListener);
         window.addEventListener("keyup", keyListener);
         window.addEventListener("blur", clear);
 
@@ -150,7 +147,6 @@ export const gotoDefinitionOnClick = () => {
           clear,
           destroy() {
             clear();
-            window.removeEventListener("keydown", keyListener);
             window.removeEventListener("keyup", keyListener);
             window.removeEventListener("blur", clear);
           },

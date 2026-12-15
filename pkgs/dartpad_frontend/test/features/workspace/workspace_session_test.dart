@@ -85,7 +85,7 @@ void main() {
   setUpAll(() async {
     final script = web.document.createElement('script') as web.HTMLScriptElement;
     final loaded = web.EventStreamProviders.loadEvent.forTarget(script).first;
-    script.src = 'packages/codemirror_dart/assets/codemirror-dart.bundle.js';
+    script.src = 'packages/codemirror_dart/assets/codemirror-dart.bundle.min.js';
     web.document.head!.appendChild(script);
     await loaded;
   });
@@ -147,6 +147,7 @@ void main() {
     expect(session.events, same(events));
     expect(session.taskStatus, same(repository.taskStatus));
 
+    final eventStreamClosed = expectLater(events.on<AppEvent>(), emitsDone);
     await session.dispose();
     await session.dispose();
 
@@ -155,10 +156,7 @@ void main() {
       () => session.taskStatus.startTask(TaskKind.startingAnalyzer),
       throwsStateError,
     );
-    await expectLater(
-      events.dispatchAsync(_TestEvent()),
-      throwsA(isA<StateError>()),
-    );
+    await eventStreamClosed;
   });
 
   test('suspension retains dirty editor buffers, cursor, tabs and editable files', () async {
@@ -387,8 +385,6 @@ void main() {
     );
     final context = CommandContext(session: session);
     try {
-      expect(formatDocumentAction.isEnabled, isNull);
-      expect(saveFileAction.isEnabled, isNull);
       await session.tabs.openWorkspaceFile('lib/main.dart');
       expect(session.tabs.activeTab!.displayPath, 'lib/main.dart');
       await session.tabs.openSystemFile(uri);
@@ -409,5 +405,3 @@ void main() {
     }
   });
 }
-
-final class _TestEvent extends AsyncEvent<String> {}

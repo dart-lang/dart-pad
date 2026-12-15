@@ -22,7 +22,7 @@ void main() {
   setUpAll(() async {
     final script = web.document.createElement('script') as web.HTMLScriptElement;
     final loaded = web.EventStreamProviders.loadEvent.forTarget(script).first;
-    script.src = 'packages/codemirror_dart/assets/codemirror-dart.bundle.js';
+    script.src = 'packages/codemirror_dart/assets/codemirror-dart.bundle.min.js';
     web.document.head!.appendChild(script);
     await loaded;
   });
@@ -35,6 +35,7 @@ void main() {
     repositories = [];
     sourceLoads = 0;
   });
+  tearDown(() => web.window.localStorage.removeItem('dartpad:sample'));
 
   App app(String query, {List<TestWorker>? workers}) => App(
     initialUri: Uri.parse(query),
@@ -67,6 +68,24 @@ void main() {
     expect(await repositories.single.workspaceResourceApi.folderExist('empty'), isTrue);
     expect(store.entries, hasLength(2));
     expect(store.state, same(store.entries[latest.id]!.state));
+  });
+
+  testClient('session id restores its saved entry over the remembered sample', (tester) async {
+    web.window.localStorage.setItem('dartpad:sample', 'dart');
+    await store.create(savedProject(query: '', text: 'most recent', sessionId: 1));
+    tester.pumpComponent(app('?s=1'));
+    await pumpEventQueue();
+    expect(sourceLoads, 0);
+    expect(await repositories.single.workspaceResourceApi.readFileAsText('lib/main.dart'), 'most recent');
+  });
+
+  testClient('session restore takes precedence over source-relative file options', (tester) async {
+    web.window.localStorage.setItem('dartpad:sample', 'dart');
+    await store.create(savedProject(query: '', text: 'saved project', sessionId: 1));
+    tester.pumpComponent(app('?file=lib/main.dart&s=1'));
+    await pumpEventQueue();
+    expect(sourceLoads, 0);
+    expect(await repositories.single.workspaceResourceApi.readFileAsText('lib/main.dart'), 'saved project');
   });
 
   testClient('restoring a session saved with another SDK shows no notice', (tester) async {
@@ -307,9 +326,9 @@ void main() {
       await pumpEventQueue();
       expect(sourceLoads, 2);
       expect(repositories, hasLength(2));
-      expect(first.closeCount, 1);
+      expect(first.isClosed, isTrue);
       expect(workers.first.isClosed, isTrue);
-      expect(repositories.last.closeCount, 0);
+      expect(repositories.last.isClosed, isFalse);
       expect(
         web.document.querySelector('.cm-content')!.textContent,
         contains('fresh'),

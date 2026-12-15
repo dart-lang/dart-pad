@@ -21,6 +21,56 @@ final class _SplitOwner extends ValueNotifier<SplitState> {
 
 void main() {
   group('SplitPanel', () {
+    for (final keepHiddenPaneLaidOut in [false, true]) {
+      testClient('hidden panes ${keepHiddenPaneLaidOut ? 'stay laid out' : 'use display none'}', (tester) async {
+        final owner = createSplitOwner(tester, const Split(0.5));
+        tester.pumpComponent(
+          div(
+            styles: Styles(display: .flex, position: const .relative(), width: 400.px, height: 300.px),
+            [
+              SplitPanel(
+                state: owner,
+                keepHiddenPaneLaidOut: keepHiddenPaneLaidOut,
+                left: const div(id: 'left-pane', []),
+                right: const div(id: 'right-pane', []),
+              ),
+            ],
+          ),
+        );
+        final left = web.document.getElementById('left-pane')! as web.HTMLElement;
+        final right = web.document.getElementById('right-pane')! as web.HTMLElement;
+
+        for (final hiddenState in [const LeftHidden(0.5), const RightHidden(0.5)]) {
+          owner.value = hiddenState;
+          await pumpEventQueue();
+          final hidden = hiddenState is LeftHidden ? left : right;
+          final visible = hiddenState is LeftHidden ? right : left;
+          expect(web.document.querySelector('.drag-handle'), isNull);
+          expect(hidden.style.display, keepHiddenPaneLaidOut ? '' : 'none');
+          expect(hidden.hasAttribute('inert'), keepHiddenPaneLaidOut);
+          expect(web.window.getComputedStyle(hidden).visibility, keepHiddenPaneLaidOut ? 'hidden' : 'visible');
+          expect(visible.style.display, isEmpty);
+          expect(visible.hasAttribute('inert'), isFalse);
+          if (keepHiddenPaneLaidOut) {
+            final hiddenBounds = hidden.getBoundingClientRect();
+            final visibleBounds = visible.getBoundingClientRect();
+            expect(hiddenBounds.width, 400);
+            expect(hiddenBounds.height, 300);
+            expect(visibleBounds.width, 400);
+            expect(visibleBounds.height, 300);
+          }
+
+          owner.value = const Split(0.5);
+          await pumpEventQueue();
+          expect(hidden.style.display, isEmpty);
+          expect(hidden.style.position, isEmpty);
+          expect(hidden.style.visibility, isEmpty);
+          expect(hidden.hasAttribute('inert'), isFalse);
+          expect(web.document.getElementById(hidden.id)!.isSameNode(hidden), isTrue);
+        }
+      });
+    }
+
     testClient('switches listeners when its owner changes', (tester) async {
       final first = _SplitOwner(initialState: const Split(0.6));
       final second = _SplitOwner(initialState: const RightHidden(0.4));
@@ -436,58 +486,39 @@ void main() {
 
     testClient('SplitPanelState requests transitions through its owner', (tester) async {
       final splitKey = GlobalStateKey<SplitPanelState>();
+      final owner = createSplitOwner(tester, const Split(0.75));
       tester.pumpComponent(
-        withSplitOwner(
-          tester,
-          const Split(0.75),
-          (state, onChanged) => SplitPanel(
-            state: state,
-            onStateChanged: onChanged,
-            key: splitKey,
-            left: const div([]),
-            right: const div([]),
-          ),
+        SplitPanel(
+          state: owner,
+          onStateChanged: (value) => owner.value = value,
+          key: splitKey,
+          left: const div([]),
+          right: const div([]),
         ),
       );
 
       final state = splitKey.currentState!;
       expect(state.state, const Split(0.75));
-      expect(state.isSplit, isTrue);
-      expect(state.isUncollapsed, isTrue);
-      expect(state.isCollapsed, isFalse);
-      expect(state.isLeftCollapsed, isFalse);
-      expect(state.isRightCollapsed, isFalse);
 
       state.collapseLeft();
       await pumpEventQueue();
       expect(state.state, const LeftCollapsed(0.75));
-      expect(state.isLeftCollapsed, isTrue);
-      expect(state.isCollapsed, isTrue);
 
       state.collapseRight();
       await pumpEventQueue();
       expect(state.state, const RightCollapsed(0.75));
-      expect(state.isRightCollapsed, isTrue);
-      expect(state.isCollapsed, isTrue);
 
       state.hideLeft();
       await pumpEventQueue();
       expect(state.state, const LeftHidden(0.75));
-      expect(state.isLeftHidden, isTrue);
-      expect(state.isHidden, isTrue);
 
       state.hideRight();
       await pumpEventQueue();
       expect(state.state, const RightHidden(0.75));
-      expect(state.isRightHidden, isTrue);
-      expect(state.isHidden, isTrue);
 
       state.split();
       await pumpEventQueue();
       expect(state.state, const Split(0.75));
-      expect(state.isSplit, isTrue);
-      expect(state.isCollapsed, isFalse);
-      expect(state.value, 0.75);
     });
 
     testClient('SplitPanelState toggles and updates sizes by code', (tester) async {
@@ -508,17 +539,14 @@ void main() {
 
       final state = splitKey.currentState!;
       expect(state.value, 0.75);
-      expect(state.isCollapsed, isFalse);
 
       state.collapseRight();
       await pumpEventQueue();
       expect(state.state, const RightCollapsed(0.75));
-      expect(state.isCollapsed, isTrue);
 
       state.split();
       await pumpEventQueue();
       expect(state.state, const Split(0.75));
-      expect(state.isCollapsed, isFalse);
       expect(state.value, 0.75);
 
       state.split(0.6);
@@ -528,6 +556,7 @@ void main() {
 
     testClient('SplitPanelState leftCollapsed and rightCollapsed layout in SplitPanel', (tester) async {
       final splitKey = GlobalStateKey<SplitPanelState>();
+      final owner = createSplitOwner(tester, const Split(0.5));
       tester.pumpComponent(
         div(
           styles: Styles(
@@ -536,18 +565,14 @@ void main() {
             flexDirection: .column,
           ),
           [
-            withSplitOwner(
-              tester,
-              const Split(0.5),
-              (state, onChanged) => SplitPanel(
-                state: state,
-                onStateChanged: onChanged,
-                key: splitKey,
-                isVertical: true,
-                useRatio: true,
-                left: const div(id: 'top-pane', [Component.text('top')]),
-                right: const div(id: 'bottom-pane', [Component.text('bottom')]),
-              ),
+            SplitPanel(
+              state: owner,
+              onStateChanged: (value) => owner.value = value,
+              key: splitKey,
+              isVertical: true,
+              useRatio: true,
+              left: const div(id: 'top-pane', [Component.text('top')]),
+              right: const div(id: 'bottom-pane', [Component.text('bottom')]),
             ),
           ],
         ),
@@ -574,11 +599,19 @@ void main() {
       expect(topPane.style.flexGrow, '1');
       expect(bottomPane.style.flexShrink, '0');
 
-      // Hide right: right pane display none, drag handle removed
-      splitKey.currentState!.hideRight();
+      // Hide left: left pane display none, drag handle removed.
+      owner.value = LeftHidden(owner.value.value);
       await pumpEventQueue();
 
       expect(web.document.querySelector('.drag-handle'), isNull);
+      expect(topPane.style.display, 'none');
+
+      // Hide right: right pane display none, drag handle removed.
+      owner.value = RightHidden(owner.value.value);
+      await pumpEventQueue();
+
+      expect(web.document.querySelector('.drag-handle'), isNull);
+      expect(topPane.style.display, isEmpty);
       expect(bottomPane.style.display, 'none');
 
       // Expand: restored to ratio
@@ -620,22 +653,18 @@ void main() {
       );
 
       final state = splitKey.currentState!;
-      expect(state.isCollapsed, isTrue);
 
       state.split();
       await pumpEventQueue();
 
-      expect(state.isCollapsed, isFalse);
       expect(state.value, 0.75);
 
       // Can expand to explicit targetValue
       state.collapseRight();
       await pumpEventQueue();
-      expect(state.isCollapsed, isTrue);
 
       state.split(0.6);
       await pumpEventQueue();
-      expect(state.isCollapsed, isFalse);
       expect(state.value, 0.6);
     });
 

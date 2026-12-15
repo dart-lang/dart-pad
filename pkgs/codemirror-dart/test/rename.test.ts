@@ -11,11 +11,8 @@ import type { LSPPlugin, WorkspaceMapping } from "@codemirror/lsp-client";
 
 import {
   createRenameKeymap,
-  createRenameTooltip,
-  getRenameErrorMessage,
   rebaseWorkspaceEdit,
   renameSymbolAsync,
-  renameTooltipEffect,
   renameTooltipField,
   showRenameMessage,
   startRename,
@@ -25,21 +22,7 @@ import {
 class MockElement {
   className = "";
   textContent = "";
-  children: MockElement[] = [];
-  parentElement: MockElement | null = null;
-  classList = {
-    add: (cls: string) => {
-      this.className = this.className ? `${this.className} ${cls}` : cls;
-    },
-  };
-
   listeners: Record<string, Function[]> = {};
-
-  appendChild(child: MockElement) {
-    child.parentElement = this;
-    this.children.push(child);
-    return child;
-  }
 
   addEventListener(event: string, listener: Function) {
     if (!this.listeners[event]) {

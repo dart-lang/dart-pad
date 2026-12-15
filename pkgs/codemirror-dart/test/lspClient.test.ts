@@ -27,7 +27,6 @@ test("work-done progress is advertised and creation is acknowledged", () => {
     "file:///workspace",
     () => {},
     () => {},
-    () => {},
     [
       {
         method: "$/progress",
@@ -342,7 +341,6 @@ test("createLspClient accepts dartLanguage() and language.name is 'dart'", () =>
   const bindings = createLspClient(
     () => {},
     "file:///workspace",
-    () => {},
     () => {},
     () => {},
     [],

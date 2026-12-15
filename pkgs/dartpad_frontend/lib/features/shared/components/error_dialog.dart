@@ -13,13 +13,15 @@ import '../icons.dart';
 /// when a critical failure occurs during project loading or workspace
 /// initialization.
 ///
-/// The overlay cannot be dismissed. The only action available is the
-/// "Reload Page" button which reloads the browser window.
+/// The overlay offers a reload and an option to open the default sample.
 class ErrorDialog extends StatelessComponent {
-  const ErrorDialog({required this.errorMessage, super.key});
+  const ErrorDialog({required this.errorMessage, required this.onOpenDefaultSample, super.key});
 
   /// A user-facing description of what went wrong.
   final String errorMessage;
+
+  /// Opens a fresh default sample without the failed project's URL options.
+  final void Function() onOpenDefaultSample;
 
   @override
   Component build(BuildContext context) {
@@ -47,7 +49,7 @@ class ErrorDialog extends StatelessComponent {
             ),
             const div(
               classes: 'error-dialog-hint',
-              [.text('Please reload the page to try again.')],
+              [.text('Reload the page to try again, or open the default sample.')],
             ),
             button(
               classes: 'error-dialog-reload-button',
@@ -62,6 +64,12 @@ class ErrorDialog extends StatelessComponent {
                 const Icon('refresh', size: 18),
                 const .text('Reload Page'),
               ],
+            ),
+            button(
+              classes: 'error-dialog-reload-button',
+              attributes: const {'aria-label': 'Open default sample'},
+              onClick: onOpenDefaultSample,
+              const [.text('Open default sample')],
             ),
           ]),
         ]),

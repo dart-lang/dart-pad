@@ -134,12 +134,8 @@ final class TaskStatusEntry {
 /// entry. A handle belonging to the replaced entry can no longer mutate the
 /// new one.
 final class TaskStatusController extends ChangeNotifier {
-  TaskStatusController({
-    this.retention = const Duration(minutes: 5),
-  });
-
   /// How long completed tasks remain visible.
-  final Duration retention;
+  static const _retention = Duration(minutes: 5);
 
   final Map<_TaskKey, _TrackedTask> _tasks = {};
   bool _disposed = false;
@@ -147,7 +143,7 @@ final class TaskStatusController extends ChangeNotifier {
   /// Running tasks first (newest start first), then completed tasks (newest
   /// finish first).
   List<TaskStatusEntry> get entries {
-    final cutoff = clock.now().subtract(retention);
+    final cutoff = clock.now().subtract(_retention);
     final result = _tasks.values
         .map((task) => task.entry)
         .where((entry) => entry.finishedAt == null || entry.finishedAt!.isAfter(cutoff))
@@ -258,7 +254,7 @@ final class TaskStatusController extends ChangeNotifier {
   }
 
   void _removeExpiredTasks() {
-    final cutoff = clock.now().subtract(retention);
+    final cutoff = clock.now().subtract(_retention);
     _tasks.removeWhere((_, task) {
       final finishedAt = task.entry.finishedAt;
       return finishedAt != null && !finishedAt.isAfter(cutoff);

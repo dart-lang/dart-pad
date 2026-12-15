@@ -9,3 +9,14 @@ compilers: [dart2js, dart2wasm]
 # Suites share Chrome focus and localStorage, including the embed runtime registry.
 concurrency: 1
 custom_html_template_path: test/browser_test_template.html
+tags:
+  # Apply at the library level to suites that need generated web/dartpad bundles.
+  sdk-assets:
+    skip: Run with -P sdk-assets after generating SDK assets.
+    presets:
+      sdk-assets:
+        skip: false
+presets:
+  sdk-assets:
+    # Exclude unrelated suites before compilation in the dedicated CI job.
+    exclude_tags: '!sdk-assets'

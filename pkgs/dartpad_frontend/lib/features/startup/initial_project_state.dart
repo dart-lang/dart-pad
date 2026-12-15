@@ -140,7 +140,6 @@ final class InitialProjectState {
   );
 
   final ProjectRequest request;
-  ProjectSource get source => request.source;
   final List<String> files;
   final String root;
   final String? entrypoint;

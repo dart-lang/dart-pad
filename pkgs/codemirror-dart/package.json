@@ -38,6 +38,7 @@
     "@rollup/plugin-node-resolve": "^16.0.3",
     "@rollup/plugin-typescript": "^12.3.0",
     "@types/node": "^20.17.0",
+    "esbuild": "^0.28.1",
     "prettier": "^3.6.2",
     "rollup": "^4.60.2",
     "rollup-plugin-license": "^3.7.1",

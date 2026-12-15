@@ -33,13 +33,6 @@ sealed class ProjectSource {
   /// Creates the base source for a concrete project source.
   const ProjectSource();
 
-  /// Describes a bundled sample; null selects the default sample (`counter`).
-  const factory ProjectSource.example([String? sampleId]) = SampleProjectSource;
-
-  /// Describes a generated Flutter API documentation sample.
-  const factory ProjectSource.flutterApiDocs(String sampleId, {FlutterApiChannel? channel}) =
-      FlutterApiDocsProjectSource;
-
   /// Loads and prepares the files supplied by this source.
   Future<Project> loadProject();
 }

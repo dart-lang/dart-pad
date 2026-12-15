@@ -51,13 +51,16 @@ void main() {
   setUpAll(() async {
     final script = web.document.createElement('script') as web.HTMLScriptElement;
     final loaded = web.EventStreamProviders.loadEvent.forTarget(script).first;
-    script.src = 'packages/codemirror_dart/assets/codemirror-dart.bundle.js';
+    script.src = 'packages/codemirror_dart/assets/codemirror-dart.bundle.min.js';
     web.document.head!.appendChild(script);
     await loaded;
   });
 
   // Reset href so that query parameters don't leak between tests
-  tearDown(() => web.window.history.replaceState(null, '', initialUrl));
+  tearDown(() {
+    web.window.history.replaceState(null, '', initialUrl);
+    web.window.localStorage.removeItem('dartpad:sample');
+  });
 
   for (final (device, userAgent, enableAnalyzer) in [
     ('mobile', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148 Safari/604.1', false),
@@ -306,6 +309,13 @@ void main() {
     Future<void> selectOutputTab() => click('.small-screen-tab-bar-tab:nth-child(2)');
     Future<void> selectCodeTab() => click('.small-screen-tab-bar-tab:first-child');
 
+    void expectMobilePreview({required bool visible}) {
+      final preview = web.document.querySelector('.preview-container')! as web.HTMLElement;
+      expect(preview.style.display, isNot('none'));
+      expect(web.window.getComputedStyle(preview).visibility, visible ? 'visible' : 'hidden');
+      expect(preview.hasAttribute('inert'), !visible);
+    }
+
     Future<void Function()> attachPreviewProbe() async {
       final preview = find.byType(PreviewContainer).evaluate().single.component as PreviewContainer;
       final frame = web.HTMLIFrameElement()..srcdoc = '<!doctype html><title>Preview probe</title>'.toJS;
@@ -487,7 +497,7 @@ void main() {
 
         await click('.small-screen-file-tree-button');
         await selectOutputTab();
-        expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+        expectMobilePreview(visible: true);
         expect(fileTreeSplit().state, const LeftHidden(200));
         // Opening the drawer leaves Output mounted and selected underneath it.
         final expectPreviewAlive = await attachPreviewProbe();
@@ -583,15 +593,17 @@ void main() {
     }
 
     for (final width in [600, 1200]) {
-      for (final (embed, hint) in [(true, ''), (true, '-tabs'), (false, '-tabs')]) {
+      for (final (embed, hint) in [(true, ''), (true, '+tabs'), (false, '-tabs')]) {
+        final singleFileBreadcrumbs = embed ? isNull : isNotNull;
+        final singleFileTabBar = embed || width < minLargeScreenWidth ? isNull : isNotNull;
         testClient('single-file navigation follows open files: width=$width, embed=$embed, panels=$hint', (
           tester,
         ) async {
           await mountApp(tester, width: width, embed: embed, files: ['lib/main.dart'], panelHints: [hint]);
           expect(web.document.querySelector('button[aria-label="Show editor tabs"]'), isNull);
           expect(web.document.querySelector('button[aria-label="Collapse editor tabs"]'), isNull);
-          expect(web.document.querySelector('.editor-tab-bar'), isNull);
-          expect(web.document.querySelector('.editor-breadcrumbs'), isNull);
+          expect(web.document.querySelector('.editor-tab-bar'), singleFileTabBar);
+          expect(web.document.querySelector('.editor-breadcrumbs'), singleFileBreadcrumbs);
 
           await openSecondFileViaDiagnostic();
 
@@ -620,8 +632,8 @@ void main() {
           await click('button[aria-label="Close README.md"]');
           expect(web.document.querySelector('button[aria-label="Show editor tabs"]'), isNull);
           expect(web.document.querySelector('button[aria-label="Collapse editor tabs"]'), isNull);
-          expect(web.document.querySelector('.editor-tab-bar'), isNull);
-          expect(web.document.querySelector('.editor-breadcrumbs'), isNull);
+          expect(web.document.querySelector('.editor-tab-bar'), singleFileTabBar);
+          expect(web.document.querySelector('.editor-breadcrumbs'), singleFileBreadcrumbs);
           expect(web.document.querySelector('.editor-tab-slot.active .cm-editor'), isNotNull);
           expect(
             fileTreeSplit().state,
@@ -696,7 +708,7 @@ void main() {
             embed: embed,
             download: download,
             split: 95,
-            panelHints: ['-console,-problems,-preview,-filetree,-tabs,+appbar,+statusbar'],
+            panelHints: ['-console,-problems,-preview,-filetree'],
           );
           final panels = (find.byType(EditorShell).evaluate().single.component as EditorShell).panelController;
           if (width == 1200) {
@@ -724,10 +736,7 @@ void main() {
           expectConsoleSelected();
           expect(fileTreeSplit().state, const Split(235));
           expect(panels.preview, const RightCollapsed(0.62));
-          expect(panels.appBar, PanelPresentationState.expanded);
-          expect(panels.statusBar, PanelPresentationState.expanded);
-          expect(panels.showEditorTabs, isFalse);
-          expect(panels.showBreadcrumbs, isFalse);
+          expect(panels.editorNavigationListenable.value == PanelPresentationState.expanded, !embed);
           await _resizeWindow(width == 1200 ? 600 : 1200);
           expectConsoleSelected();
           expect(
@@ -749,7 +758,7 @@ void main() {
             embed: embed,
             download: download,
             split: 60,
-            panelHints: ['-console,-problems,-preview,-tabs,-filetree,-appbar,-statusbar'],
+            panelHints: ['-console,-problems,-preview,-filetree,-appbar,-statusbar,-tabs,-tabbar'],
           );
           final panels = (find.byType(EditorShell).evaluate().single.component as EditorShell).panelController;
           void expectLayout({required bool loaded}) {
@@ -763,11 +772,12 @@ void main() {
               web.document.querySelectorAll('.bottom-panel [role="tab"]').length,
               loaded && !embed ? 2 : 0,
             );
-            expect(web.document.querySelector('.editor-tab-bar'), isNull);
-            expect(web.document.querySelector('.editor-breadcrumbs'), isNull);
+            final smallScreen = web.window.innerWidth < minLargeScreenWidth;
+            expect(web.document.querySelector('.editor-tab-bar'), embed || smallScreen ? isNull : isNotNull);
+            expect(web.document.querySelector('.editor-breadcrumbs'), loaded && !embed ? isNotNull : isNull);
             expect(web.document.querySelector('button[aria-label="Show editor tabs"]'), isNull);
-            expect(web.document.querySelector('.app-bar'), isNull);
-            expect(web.document.querySelector('.app-footer'), isNull);
+            expect(web.document.querySelector('.app-bar'), embed ? isNull : isNotNull);
+            expect(web.document.querySelector('.app-footer'), embed ? isNull : isNotNull);
           }
 
           expectLayout(loaded: false);
@@ -780,7 +790,7 @@ void main() {
             expect(web.document.querySelector('.small-screen-tab-bar'), isNotNull);
             await selectOutputTab();
             expect(panels.preview, embed ? const RightHidden(0.6) : const RightCollapsed(0.6));
-            expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+            expectMobilePreview(visible: true);
             await selectCodeTab();
           }
         });
@@ -790,16 +800,19 @@ void main() {
             tester,
             width: width,
             embed: embed,
-            panelHints: ['+console,+preview,+tabs,+filetree,+appbar,+statusbar'],
+            panelHints: ['+console,+preview,+filetree,+appbar,+statusbar,+tabs,+tabbar'],
           );
           expect(fileTreeSplit().state, const Split(200));
           expect(bottomSplit().state, width == 600 && !embed ? const RightCollapsed(0.75) : const Split(0.75));
           expect(web.document.querySelectorAll('.bottom-panel [role="tab"]').length, 2);
           expect(web.document.querySelector('.console-panel'), width == 600 && !embed ? isNull : isNotNull);
-          expect(web.document.querySelector('.editor-tab-bar'), width < minLargeScreenWidth ? isNull : isNotNull);
-          expect(web.document.querySelector('.editor-breadcrumbs'), isNotNull);
-          expect(web.document.querySelector('.app-bar'), isNotNull);
-          expect(web.document.querySelector('.app-footer'), isNotNull);
+          expect(
+            web.document.querySelector('.editor-tab-bar'),
+            embed || width < minLargeScreenWidth ? isNull : isNotNull,
+          );
+          expect(web.document.querySelector('.editor-breadcrumbs'), embed ? isNull : isNotNull);
+          expect(web.document.querySelector('.app-bar'), embed ? isNull : isNotNull);
+          expect(web.document.querySelector('.app-footer'), embed ? isNull : isNotNull);
           if (width == 1200) {
             expect(previewSplit().state, const Split(0.7));
           }
@@ -861,19 +874,19 @@ void main() {
 
       await selectOutputTab();
       expect(web.document.querySelector('.small-screen-tab-bar-tab.active')!.textContent, 'Output');
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+      expectMobilePreview(visible: true);
       expect((web.document.querySelector('.editor-host')! as web.HTMLElement).style.display, 'none');
 
       // Mobile visibility follows the selected tab even if the desktop panel hides again.
       panels.updatePreview(const RightHidden(0.6));
       await pumpEventQueue();
       expect(web.document.querySelector('.small-screen-tab-bar'), isNotNull);
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+      expectMobilePreview(visible: true);
       await selectCodeTab();
       expect(web.document.querySelector('.small-screen-tab-bar-tab.active')!.textContent, 'Code');
       expect(web.document.querySelector('.cm-editor'), isNotNull);
       expect((web.document.querySelector('.editor-host')! as web.HTMLElement).style.display, isNot('none'));
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, 'none');
+      expectMobilePreview(visible: false);
     });
 
     testClient('mobile Output stays selected after desktop collapse and Run switches back from Code', (tester) async {
@@ -885,7 +898,7 @@ void main() {
 
       await _resizeWindow(600);
       expect(web.document.querySelector('.small-screen-tab-bar-tab.active')!.textContent, 'Output');
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+      expectMobilePreview(visible: true);
       expect((web.document.querySelector('.editor-host')! as web.HTMLElement).style.display, 'none');
 
       await selectCodeTab();
@@ -893,7 +906,7 @@ void main() {
       expect((web.document.querySelector('.editor-host')! as web.HTMLElement).style.display, isNot('none'));
       await click('.main-editor-actions button');
       expect(web.document.querySelector('.small-screen-tab-bar-tab.active')!.textContent, 'Output');
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+      expectMobilePreview(visible: true);
       expect((web.document.querySelector('.editor-host')! as web.HTMLElement).style.display, 'none');
       final panels = (find.byType(EditorShell).evaluate().single.component as EditorShell).panelController;
       expect(panels.preview, const Split(0.6));
@@ -913,22 +926,21 @@ void main() {
       expect(web.document.querySelector('.app-footer'), isNotNull);
       expect(web.document.querySelector('.small-screen-tab-bar'), isNotNull);
       await selectOutputTab();
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+      expectMobilePreview(visible: true);
       await selectCodeTab();
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, 'none');
+      expectMobilePreview(visible: false);
 
       await _resizeWindow(1200);
       expect(web.document.querySelector('.app-bar'), isNotNull);
       expect(web.document.querySelector('.app-footer'), isNotNull);
     });
 
-    testClient('negative bar hints leave small-screen navigation usable', (tester) async {
-      await mountApp(tester, width: 600, embed: false, panelHints: ['-appbar,-statusbar,-tabs']);
-      expect(web.document.querySelector('.panel-visibility'), isNull);
-      expect(web.document.querySelector('.app-bar'), isNull);
-      expect(web.document.querySelector('.app-footer'), isNull);
+    testClient('retired bar hints leave small-screen navigation usable', (tester) async {
+      await mountApp(tester, width: 600, embed: false, panelHints: ['-appbar,-statusbar,-tabs,-tabbar']);
+      expect(web.document.querySelector('.app-bar'), isNotNull);
+      expect(web.document.querySelector('.app-footer'), isNotNull);
       await selectOutputTab();
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+      expectMobilePreview(visible: true);
       await selectCodeTab();
       expect(web.document.querySelector('.cm-editor'), isNotNull);
       expect((web.document.querySelector('.editor-host')! as web.HTMLElement).style.display, isNot('none'));
@@ -943,7 +955,7 @@ void main() {
       expect(web.document.querySelector('#editor-navigation-panel'), isNull);
       expect(web.document.querySelector('.small-screen-tab-bar'), isNotNull);
       await selectOutputTab();
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+      expectMobilePreview(visible: true);
     });
 
     testClient('desktop panel sizes and Console selection survive a narrow layout and back', (tester) async {
@@ -959,7 +971,7 @@ void main() {
 
       await _resizeWindow(600);
       expect(web.document.querySelector('.small-screen-tab-bar'), isNotNull);
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, 'none');
+      expectMobilePreview(visible: false);
       expect(fileTreeSplit().state, const LeftHidden(240));
       expect(web.document.querySelector('.small-screen-file-tree-button'), isNotNull);
       expectConsoleSelected();
@@ -987,12 +999,12 @@ void main() {
       await click('button[aria-label="Hide bottom panel"]');
 
       await selectOutputTab();
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, isNot('none'));
+      expectMobilePreview(visible: true);
       expect((web.document.querySelector('.editor-host')! as web.HTMLElement).style.display, 'none');
       expect(web.document.querySelector('.bottom-panel'), isNotNull);
 
       await selectCodeTab();
-      expect((web.document.querySelector('.preview-container')! as web.HTMLElement).style.display, 'none');
+      expectMobilePreview(visible: false);
       expect(web.document.querySelector('.cm-editor'), isNotNull);
       expect((web.document.querySelector('.editor-host')! as web.HTMLElement).style.display, isNot('none'));
       expect(web.document.querySelector('.file-tree-rail'), isNull);
@@ -1547,6 +1559,107 @@ void main() {
     }
   }
 
+  for (final embed in [false, true]) {
+    testClient('a URL without a source opens the remembered sample, embed=$embed', (tester) async {
+      web.window.localStorage.setItem('dartpad:sample', 'fibonacci');
+      final sources = <ProjectSource>[];
+      tester.pumpComponent(
+        App(
+          projectStore: MemoryProjectStore(),
+          initialUri: Uri.parse('?embed=$embed'),
+          loadSource: (source) async {
+            sources.add(source);
+            return contents({'bin/main.dart': 'void main() {}'});
+          },
+        ),
+      );
+      await pumpEventQueue();
+      expect((sources.single as SampleProjectSource).sampleId, embed ? null : 'fibonacci');
+      expect(web.window.localStorage.getItem('dartpad:sample'), 'fibonacci');
+    });
+
+    testClient('a loaded sample is remembered outside embeds, embed=$embed', (tester) async {
+      tester.pumpComponent(
+        App(
+          projectStore: MemoryProjectStore(),
+          initialUri: Uri.parse('?sample=dart&embed=$embed'),
+          loadSource: (_) async => contents({'bin/main.dart': 'void main() {}'}),
+        ),
+      );
+      await pumpEventQueue();
+      expect(web.window.localStorage.getItem('dartpad:sample'), embed ? null : 'dart');
+    });
+  }
+
+  for (final sampleId in ['', 'removed-sample']) {
+    testClient('an unavailable remembered sample is cleared and the default is loaded: "$sampleId"', (tester) async {
+      web.window.localStorage.setItem('dartpad:sample', sampleId);
+      final sources = <ProjectSource>[];
+      tester.pumpComponent(
+        App(
+          projectStore: MemoryProjectStore(),
+          initialUri: Uri.parse(''),
+          loadSource: (source) async {
+            sources.add(source);
+            return contents({'lib/main.dart': 'void main() {}'});
+          },
+        ),
+      );
+      await pumpEventQueue();
+      expect((sources.single as SampleProjectSource).sampleId, isNull);
+      expect(web.window.localStorage.getItem('dartpad:sample'), isNull);
+      expect(web.document.querySelector('[role="alertdialog"]'), isNull);
+    });
+  }
+
+  testClient('a file-only link loads the default instead of the remembered sample', (tester) async {
+    web.window.localStorage.setItem('dartpad:sample', 'dart');
+    final sources = <ProjectSource>[];
+    tester.pumpComponent(
+      App(
+        projectStore: MemoryProjectStore(),
+        initialUri: Uri.parse('?file=lib%2Fmain.dart&s=19'),
+        loadSource: (source) async {
+          sources.add(source);
+          final isDart = (source as SampleProjectSource).sampleId == 'dart';
+          return contents({'${isDart ? 'bin' : 'lib'}/main.dart': 'void main() {}'});
+        },
+      ),
+    );
+    await pumpEventQueue();
+    expect((sources.single as SampleProjectSource).sampleId, isNull);
+    expect(web.document.querySelector('[role="alertdialog"]'), isNull);
+    expect(web.window.localStorage.getItem('dartpad:sample'), 'dart');
+  });
+
+  testClient('a sample that fails to load is not remembered', (tester) async {
+    web.window.localStorage.setItem('dartpad:sample', 'dart');
+    tester.pumpComponent(
+      App(
+        projectStore: MemoryProjectStore(),
+        initialUri: Uri.parse('?sample=removed-sample'),
+        loadSource: (source) => source.loadProject(),
+      ),
+    );
+    await pumpEventQueue();
+    expect(web.document.querySelector('[role="alertdialog"]'), isNotNull);
+    expect(web.window.localStorage.getItem('dartpad:sample'), 'dart');
+  });
+
+  testClient('a sample with an invalid project configuration is not remembered', (tester) async {
+    web.window.localStorage.setItem('dartpad:sample', 'counter');
+    tester.pumpComponent(
+      App(
+        projectStore: MemoryProjectStore(),
+        initialUri: Uri.parse('?sample=dart&file=missing.dart'),
+        loadSource: (_) async => contents({'bin/main.dart': 'void main() {}'}),
+      ),
+    );
+    await pumpEventQueue();
+    expect(web.document.querySelector('[role="alertdialog"]')?.textContent, contains('Project file not found'));
+    expect(web.window.localStorage.getItem('dartpad:sample'), 'counter');
+  });
+
   for (final hasMain in [true, false]) {
     testClient('missing README opens main when available, hasMain=$hasMain', (tester) async {
       tester.pumpComponent(
@@ -1590,6 +1703,47 @@ void main() {
         expect(web.document.querySelector('.app-bar'), isNull);
       }
       expect(web.document.querySelector('.editor-tab'), isNull);
+    });
+
+    testClient('the error dialog opens a fresh default sample, embed=$embed', (tester) async {
+      final previous = savedProject(query: '', text: 'previous work', sessionId: 1);
+      final store = MemoryProjectStore(previous);
+      final sources = <ProjectSource>[];
+      final repositories = <WorkspaceRepository>[];
+      web.window.localStorage.setItem('dartpad:sample', 'dart');
+      tester.pumpComponent(
+        App(
+          projectStore: store,
+          initialUri: Uri.parse('?file=missing.dart&s=19&embed=$embed'),
+          loadSource: (source) async {
+            sources.add(source);
+            return contents({'lib/main.dart': 'void main() { print("default"); }'});
+          },
+          createRepository: ({required events, required sdk, required taskStatus, localApi, deferWorker = false}) {
+            final repository = WorkspaceRepository(
+              events: events,
+              sdk: sdk,
+              taskStatus: taskStatus,
+              workspaceResourceApi: localApi!,
+              workspaceFuture: Completer<Workspace>().future,
+            );
+            repositories.add(repository);
+            return repository;
+          },
+        ),
+      );
+      await pumpEventQueue();
+      expect(web.document.querySelector('[role="alertdialog"]')?.textContent, contains('Project file not found'));
+      (web.document.querySelector('button[aria-label="Open default sample"]')! as web.HTMLButtonElement).click();
+      await pumpEventQueue();
+      expect((sources.last as SampleProjectSource).sampleId, 'counter');
+      expect(web.document.querySelector('[role="alertdialog"]'), isNull);
+      expect(await repositories.single.workspaceResourceApi.readFileAsText('lib/main.dart'), contains('default'));
+      final query = Uri.base.queryParameters;
+      expect(query['sample'], 'counter');
+      expect(query['file'], isNull);
+      expect(query['embed'], embed ? 'true' : isNull);
+      expect(store.entries['saved']!.state, same(previous));
     });
   }
 
@@ -1664,7 +1818,7 @@ void main() {
       final next = repositories.last;
       expect(next.sdk, availableSdks.singleWhere((sdk) => sdk.isFlutter && sdk.channel == channel));
       expect(next.dartpad, isNot(same(old.dartpad)));
-      expect(old.closeCount, 1);
+      expect(old.isClosed, isTrue);
       expect(workers.first.isClosed, isTrue);
       expect(await next.workspaceResourceApi.readFileAsText('lib/main.dart'), editedSource);
       final newShell = find.byType(EditorShell).evaluate().single.component as EditorShell;
@@ -1673,7 +1827,7 @@ void main() {
 
       tester.binding.detachRootComponent();
       await pumpEventQueue();
-      expect(next.closeCount, 1);
+      expect(next.isClosed, isTrue);
       expect(workers.last.isClosed, isTrue);
     });
   }
@@ -1744,17 +1898,18 @@ void main() {
           availableSdks.singleWhere((sdk) => sdk.isFlutter == isFlutter && sdk.channel == channel),
         );
         expect(next.dartpad, isNot(same(previous.dartpad)));
-        expect(previous.closeCount, 1);
+        expect(previous.isClosed, isTrue);
         expect(workers[previousCount - 1].isClosed, isTrue);
         expect(loadedSamples.last, sample);
         expect(web.document.querySelector('.cm-content')!.textContent, contains('print("$sample")'));
         expect(Uri.parse(web.window.location.href).queryParameters['sample'], sample);
+        expect(web.window.localStorage.getItem('dartpad:sample'), sample);
       }
       expect(loadedSamples, ['counter', 'sunflower', 'dart', 'flutter']);
 
       tester.binding.detachRootComponent();
       await pumpEventQueue();
-      expect(repositories.last.closeCount, 1);
+      expect(repositories.last.isClosed, isTrue);
       expect(workers[repositories.length - 1].isClosed, isTrue);
     });
   }
@@ -1791,6 +1946,7 @@ void main() {
       );
       await pumpEventQueue();
       final old = repositories.single;
+      expect(old.isClosed, isFalse);
       expect(workers.first.isClosed, isFalse);
       (web.document.querySelector('button[aria-label="New"]')! as web.HTMLElement).click();
       await pumpEventQueue();
@@ -1806,15 +1962,15 @@ void main() {
       final next = repositories.last;
       expect(next.sdk, old.sdk);
       expect(next.dartpad, isNot(same(old.dartpad)));
-      expect(old.closeCount, 1);
+      expect(old.isClosed, isTrue);
       expect(workers.first.isClosed, isTrue);
-      expect(next.closeCount, 0);
+      expect(next.isClosed, isFalse);
+      expect(workers.last.isClosed, isFalse);
       expect(web.document.querySelector('.cm-content')!.textContent, contains('print(2)'));
 
       tester.binding.detachRootComponent();
       await pumpEventQueue();
-      expect(old.closeCount, 1);
-      expect(next.closeCount, 1);
+      expect(next.isClosed, isTrue);
       expect(workers.last.isClosed, isTrue);
     });
   }
@@ -1858,7 +2014,7 @@ void main() {
     expect(web.window.location.search, contains('sample='));
     expect(web.document.querySelector('.editor-tab'), isNull);
     expect(web.document.querySelector('[role="alertdialog"]')?.textContent, contains('New sample failed'));
-    expect(old.closeCount, 1);
+    expect(old.isClosed, isTrue);
     expect(worker.isClosed, isTrue);
     expect(() => old.taskStatus.startTask(TaskKind.loadingCode), throwsStateError);
   });

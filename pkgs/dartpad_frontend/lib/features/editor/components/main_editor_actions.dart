@@ -163,7 +163,7 @@ final class _MainEditorActionsState extends State<MainEditorActions> {
     // Keep the stateful component's root render object stable while switching
     // between editor tabs. Jaspr cannot safely replace an empty fragment root
     // with an element when this component is nested in the editor overlay.
-    return div(classes: 'main-editor-actions-host', [
+    return div([
       if (_hasMain)
         EditorFloatingAction(
           className: 'main-editor-actions',

@@ -6,7 +6,6 @@
 library;
 
 import 'package:dartpad_frontend/app_styles.dart';
-import 'package:dartpad_frontend/features/editor/components/small_screen_tab_bar.dart';
 import 'package:dartpad_frontend/features/shared/components/app_bar.dart';
 import 'package:dartpad_frontend/features/shared/components/icon_button.dart' as dp;
 import 'package:dartpad_frontend/features/shared/components/split_panel.dart';
@@ -244,53 +243,10 @@ void main() {
     expect(smallScreenTabBar, isNull);
   });
 
-  testClient('renders AppBar and SmallScreenTabBar on small screens', (tester) {
-    tester.pumpComponent(
-      AppBar(
-        isSmallScreen: true,
-        smallScreenTabBar: SmallScreenTabBar(onTabSelected: (_) {}),
-      ),
-    );
-
-    final labels = web.document.querySelectorAll('.app-bar-button-label');
-    expect(labels.length, 0);
-
-    final smallScreenTabBar = web.document.querySelector('.small-screen-tab-bar');
-    expect(smallScreenTabBar, isNotNull);
-  });
-
   testClient('uses the small layout before workspace tabs exist', (tester) {
     tester.pumpComponent(const AppBar(isSmallScreen: true));
     expect(web.document.querySelector('.app-bar'), isNotNull);
     expect(web.document.querySelector('.app-bar-button-label'), isNull);
     expect(web.document.querySelector('.small-screen-tab-bar'), isNull);
-  });
-
-  testClient('renders nothing in large-screen embed mode', (tester) {
-    tester.pumpComponent(const AppBar(isEmbedMode: true));
-
-    expect(web.document.querySelector('.app-bar'), isNull);
-    expect(web.document.querySelector('.small-screen-tab-bar'), isNull);
-  });
-
-  testClient('renders only SmallScreenTabBar in small-screen embed mode', (tester) {
-    var selectedTab = SmallScreenTab.code;
-    tester.pumpComponent(
-      AppBar(
-        isEmbedMode: true,
-        isSmallScreen: true,
-        smallScreenTabBar: SmallScreenTabBar(
-          onTabSelected: (tab) => selectedTab = tab,
-        ),
-      ),
-    );
-
-    expect(web.document.querySelector('.app-bar'), isNull);
-    expect(web.document.querySelector('.small-screen-tab-bar'), isNotNull);
-
-    final tabs = web.document.querySelectorAll('.small-screen-tab-bar-tab');
-    expect(tabs.length, 2);
-    (tabs.item(1)! as web.HTMLButtonElement).click();
-    expect(selectedTab, SmallScreenTab.output);
   });
 }

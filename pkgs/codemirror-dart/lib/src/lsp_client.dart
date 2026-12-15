@@ -16,7 +16,6 @@ extension type _LspClientHandle(JSObject _) implements JSObject {
 external _LspClientHandle _createLspClient(
   JSFunction sendToServer,
   JSString rootUri,
-  JSFunction onInitialized,
   JSFunction onDisplayFile,
   JSFunction onWorkspaceEdit,
   JSArray<NotificationHandler> notificationHandlers,
@@ -43,7 +42,6 @@ extension type NotificationHandler._(JSObject _) implements JSObject {
 /// participate in that shared connection.
 class CodeMirrorLspClient {
   final _LspClientHandle _handle;
-  final Completer<void> _initializedCompleter = Completer<void>();
   final StreamController<bool> _analysisStatusController = StreamController<bool>.broadcast();
   bool _disposed = false;
 
@@ -51,10 +49,6 @@ class CodeMirrorLspClient {
 
   /// Stream of analysis status changes (isAnalyzing).
   Stream<bool> get analysisStatus => _analysisStatusController.stream;
-
-  /// Resolves when the LSP client successfully completes the initial
-  /// `initialize` handshake with the Dart Language Server.
-  Future<void> get initialized => _initializedCompleter.future;
 
   /// Creates a new LSP client that connects to the language server and
   /// performs the initialize handshake.
@@ -149,11 +143,6 @@ class CodeMirrorLspClient {
         sendToServer(msg.toDart);
       }).toJS,
       rootUri.toJS,
-      (() {
-        if (!instance._initializedCompleter.isCompleted) {
-          instance._initializedCompleter.complete();
-        }
-      }).toJS,
       ((JSString uri) {
         return onDisplayFile(uri.toDart).toJS;
       }).toJS,

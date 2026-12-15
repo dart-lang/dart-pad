@@ -316,13 +316,6 @@ final class _PreviewContainerState extends State<PreviewContainer> {
         flex: const .shrink(0),
         backgroundColor: colorSurface,
       ),
-      css('.active-icon-btn').styles(
-        color: colorOnPrimary,
-        backgroundColor: colorPrimary,
-      ),
-      css('.active-icon-btn:not(.disabled):hover').styles(
-        backgroundColor: colorPrimary,
-      ),
       css('.preview-toolbar', [
         css('&').styles(
           display: .flex,

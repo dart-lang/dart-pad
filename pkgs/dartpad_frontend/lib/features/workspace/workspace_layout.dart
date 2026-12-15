@@ -49,6 +49,7 @@ final class WorkspaceLayout extends StatelessComponent {
       listenable: panels.layoutListenable,
       builder: (_, _) {
         final isLargeScreen = !panels.isSmallScreen;
+        final hideMobilePreview = !isLargeScreen && !showOutput;
         return div(classes: 'workspace-layout${isLargeScreen ? '' : ' workspace-layout-small'}', [
           SplitPanel(
             state: panels.fileTreeListenable,
@@ -76,6 +77,8 @@ final class WorkspaceLayout extends StatelessComponent {
                     // The right pane is the preview. Only large screens use its
                     // collapsed rail; small screens switch panes through tabs.
                     canCollapseRight: isLargeScreen,
+                    // Keep the hidden preview sized during Flutter startup in iOS Safari.
+                    keepHiddenPaneLaidOut: hideMobilePreview,
                     minValue: isEmbed ? _minEmbedEditorFraction : _minStandaloneEditorFraction,
                     maxValue: isEmbed ? _maxEmbedEditorFraction : _maxStandaloneEditorFraction,
                     left: editor,

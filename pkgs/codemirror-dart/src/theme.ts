@@ -6,7 +6,7 @@ import { EditorView } from "@codemirror/view";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
 
-export const dartpadTheme = EditorView.theme({
+const dartpadTheme = EditorView.theme({
   "&": {
     fontFamily: "'Roboto Mono', monospace",
     fontWeight: "400",
@@ -171,7 +171,7 @@ export const dartpadTheme = EditorView.theme({
     },
 });
 
-export const dartpadHighlightStyle = HighlightStyle.define([
+const dartpadHighlightStyle = HighlightStyle.define([
   { tag: tags.keyword, color: "var(--cm-keyword)" },
   {
     tag: [tags.comment, tags.lineComment, tags.blockComment],

@@ -20,7 +20,7 @@ void main() {
       addTearDown(panels.dispose);
       expect(panels.layout, PanelLayout.smallScreen);
       expect(panels.fileTree, const LeftHidden(200));
-      expect(panels.showEditorTabs, !embed);
+      expect(panels.editorNavigationListenable.value == PanelPresentationState.expanded, !embed);
       expect(panels.bottom, const BottomPanelCollapsed(BottomPanelTab.problems, editorFraction: 0.75));
 
       panels.toggleFileTree();
@@ -94,8 +94,6 @@ void main() {
     panels.previewListenable.addListener(() => changes.add('preview'));
     panels.fileTreeListenable.addListener(() => changes.add('fileTree'));
     panels.bottomListenable.addListener(() => changes.add('bottom'));
-    panels.appBarListenable.addListener(() => changes.add('appBar'));
-    panels.statusBarListenable.addListener(() => changes.add('statusBar'));
 
     panels.updatePreview(const RightCollapsed(0.6));
     panels.updatePreview(const RightCollapsed(0.6));
@@ -137,13 +135,10 @@ void main() {
       addTearDown(panels.dispose);
       expect(panels.preview, const Split(0.7));
       expect(panels.fileTree, embed ? const LeftHidden(200) : const Split(200));
-      expect(panels.showEditorTabs, !embed);
-      expect(panels.showBreadcrumbs, !embed);
+      expect(panels.editorNavigationListenable.value == PanelPresentationState.expanded, !embed);
       expect(panels.bottom.isExpanded, !embed);
       expect(panels.bottom.selectedTab, BottomPanelTab.problems);
       expect(panels.bottom.editorFraction, 0.75);
-      expect(panels.appBar, embed ? PanelPresentationState.hidden : PanelPresentationState.expanded);
-      expect(panels.statusBar, embed ? PanelPresentationState.hidden : PanelPresentationState.expanded);
 
       panels.openBottomPanel(BottomPanelTab.console);
       panels.updateFileTree(const Split(240));
@@ -153,24 +148,19 @@ void main() {
       expect(panels.fileTree, embed ? const LeftHidden(200) : const Split(200));
       expect(panels.bottom.isExpanded, !embed);
       expect(panels.bottom.selectedTab, BottomPanelTab.problems);
-      expect(panels.appBar, embed ? PanelPresentationState.hidden : PanelPresentationState.expanded);
-      expect(panels.statusBar, embed ? PanelPresentationState.hidden : PanelPresentationState.expanded);
     });
 
     for (final visible in [false, true]) {
       test('navigation uses the supplied visibility: visible=$visible, embed=$embed', () {
         final panels = PanelLayoutController(mode: mode, showEditorNavigation: visible);
         addTearDown(panels.dispose);
-        expect(panels.showEditorTabs, visible);
-        expect(panels.showBreadcrumbs, visible);
+        expect(panels.editorNavigationListenable.value == PanelPresentationState.expanded, visible);
         expect(panels.fileTree, embed ? const LeftHidden(200) : const Split(200));
 
         panels.applyInitialDefaults(previewRatio: 0.7);
-        expect(panels.showEditorTabs, !embed);
-        expect(panels.showBreadcrumbs, !embed);
+        expect(panels.editorNavigationListenable.value == PanelPresentationState.expanded, !embed);
         panels.applyInitialDefaults(previewRatio: 0.7, showEditorNavigation: visible);
-        expect(panels.showEditorTabs, visible);
-        expect(panels.showBreadcrumbs, visible);
+        expect(panels.editorNavigationListenable.value == PanelPresentationState.expanded, visible);
       });
     }
   }

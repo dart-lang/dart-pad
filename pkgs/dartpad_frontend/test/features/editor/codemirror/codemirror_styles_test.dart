@@ -18,7 +18,7 @@ void main() {
   late CodeMirrorEditor editor;
 
   setUpAll(() async {
-    final script = web.HTMLScriptElement()..src = 'packages/codemirror_dart/assets/codemirror-dart.bundle.js';
+    final script = web.HTMLScriptElement()..src = 'packages/codemirror_dart/assets/codemirror-dart.bundle.min.js';
     final loaded = web.EventStreamProviders.loadEvent.forTarget(script).first;
     web.document.head!.appendChild(script);
     await loaded;
@@ -97,6 +97,25 @@ void main() {
         expect(shell.querySelector(selector)!.getBoundingClientRect().width, greaterThan(0));
       }
       expect(codeOffset(), small ? closeTo(mobileOffset, 1) : greaterThan(mobileOffset));
+    }
+  });
+
+  test('line number gutter keeps its width and digit positions across document lengths', () async {
+    for (final small in [true, false]) {
+      await setSmallScreen(small: small);
+      Future<(double, double)> measure(String text) async {
+        editor.text = text;
+        await pumpEventQueue();
+        final gutter = shell.querySelector('.cm-lineNumbers')!;
+        final one = gutter.querySelectorAll('.cm-gutterElement').item(1)! as web.HTMLElement;
+        final digit = (web.document.createRange()..selectNodeContents(one)).getBoundingClientRect();
+        return (gutter.getBoundingClientRect().width, digit.right);
+      }
+
+      final short = await measure('a\nb');
+      final long = await measure(List.filled(120, 'x').join('\n'));
+      expect(long.$1, closeTo(short.$1, 0.5), reason: 'gutter width, small: $small');
+      expect(long.$2, closeTo(short.$2, 0.5), reason: 'digit position, small: $small');
     }
   });
 }

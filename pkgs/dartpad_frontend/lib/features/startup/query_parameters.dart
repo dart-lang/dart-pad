@@ -365,10 +365,7 @@ final class PresentationParameters {
       console: hints[WorkspacePanel.console],
       problems: hints[WorkspacePanel.problems],
       preview: hints[WorkspacePanel.preview],
-      editorNavigation: hints[WorkspacePanel.tabs],
       fileTree: hints[WorkspacePanel.fileTree],
-      appBar: hints[WorkspacePanel.appBar],
-      statusBar: hints[WorkspacePanel.statusBar],
       preferredBottomTab: preferredBottomTab,
     );
   }
@@ -384,10 +381,7 @@ enum WorkspacePanel {
   console('console'),
   problems('problems'),
   preview('preview'),
-  tabs('tabs'),
-  fileTree('filetree'),
-  appBar('appbar'),
-  statusBar('statusbar');
+  fileTree('filetree');
 
   const WorkspacePanel(this.queryName);
   final String queryName;

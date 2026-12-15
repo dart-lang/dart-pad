@@ -6,23 +6,14 @@ import 'dart:async';
 
 import 'package:logging/logging.dart';
 
-import '../../bottom_panel/view_models/console_view_model.dart';
-import '../../bottom_panel/view_models/diagnostics_view_model.dart';
 import '../../editor/codemirror/code_mirror_tab.dart';
-import '../../editor/view_models/tabs_view_model.dart';
-import '../../filetree/file_tree_view_model.dart';
-import '../../preview/view_models/preview_view_model.dart';
-import '../../workspace/data/workspace_repository.dart';
 import '../../workspace/workspace_session.dart';
-import '../app_event_bus.dart';
 import '../events/log_event.dart';
-import '../task_status.dart';
 import 'shortcut_definitions.dart';
 
 /// Execution context provided to commands executed from the command palette.
 ///
-/// Encapsulates the active [session], the current [projectDir], and convenient
-/// accessors to common services.
+/// Encapsulates the active [session] and the current [projectDir].
 final class CommandContext {
   const CommandContext({
     this.session,
@@ -35,28 +26,12 @@ final class CommandContext {
 
   /// The relative directory of the active project within the workspace.
   final String projectDir;
-
-  WorkspaceRepository? get repository => session?.repository;
-
-  TabsViewModel? get tabs => session?.tabs;
-
-  AppEventBus? get events => session?.events;
-
-  PreviewViewModel? get preview => session?.preview;
-
-  ConsoleViewModel? get console => session?.console;
-
-  DiagnosticsViewModel? get diagnostics => session?.diagnostics;
-
-  FileTreeViewModel? get fileTree => session?.fileTree;
-
-  TaskStatusController? get taskStatus => session?.taskStatus;
 }
 
 /// An executable command shown in the command palette.
 ///
 /// Encapsulates command metadata and execution logic. If a command can be triggered
-/// by an existing keyboard shortcut, [shortcut] or [CommandPaletteAction.fromShortcut] links to that
+/// by an existing keyboard shortcut, [shortcut] links to that
 /// [ShortcutDefinition], ensuring display keys and labels are defined only once.
 final class CommandPaletteAction {
   const CommandPaletteAction({
@@ -66,27 +41,7 @@ final class CommandPaletteAction {
     this.shortcut,
     this.category,
     required this.onExecute,
-    this.isEnabled,
   });
-
-  /// Creates a [CommandPaletteAction] from an existing [ShortcutDefinition].
-  ///
-  /// The [shortcut] provides the default [label], [category], and display key.
-  factory CommandPaletteAction.fromShortcut({
-    required ShortcutDefinition shortcut,
-    String description = '',
-    List<String> aliases = const [],
-    required FutureOr<void> Function(CommandContext context) onExecute,
-    bool Function(CommandContext context)? isEnabled,
-  }) => CommandPaletteAction(
-    label: shortcut.label,
-    description: description,
-    aliases: aliases,
-    shortcut: shortcut,
-    category: shortcut.category,
-    onExecute: onExecute,
-    isEnabled: isEnabled,
-  );
 
   /// The human-readable name of the command shown in the palette.
   final String label;
@@ -105,9 +60,6 @@ final class CommandPaletteAction {
 
   /// Callback executed when this command is selected.
   final FutureOr<void> Function(CommandContext context) onExecute;
-
-  /// Optional predicate that determines whether this command can be executed.
-  final bool Function(CommandContext context)? isEnabled;
 
   /// The platform-resolved display key (e.g. `⌘ + Enter` on macOS, `Ctrl + Enter` on Windows),
   /// or an empty string if this command has no shortcut.
