@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File Tree Explorer · large vs. compact · dartpad_frontend</title>
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --surface2: #eef1f5; --text: #1a1f26; --muted: #5b6573; --line: #d5dae2; --line2: #aab2be;
+  --accent: #0b6bcb; --accent-bg: #e1effd; --accent-line: #7fb4ee;
+  --warn: #7a4e00; --warn-bg: #fff1cf; --warn-line: #e8c46a;
+  --bug: #9b1c14; --bug-bg: #fde8e6; --bug-line: #e5a29c; --fix: #14612f; --fix-bg: #e0f5e8;
+  --c-appbar: #d8e6fb; --c-tree: #d9f0e1; --c-editor: #ffffff; --c-preview: #e7d9f7; --c-status: #e3e6eb;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1116; --surface: #161b22; --surface2: #1e242d; --text: #e5e9ef; --muted: #97a1af; --line: #2d3541; --line2: #4a5565;
+    --accent: #5ea4ff; --accent-bg: #112d4d; --accent-line: #2f6db8;
+    --warn: #f0c46a; --warn-bg: #352a0b; --warn-line: #6b5415;
+    --bug: #ff9d93; --bug-bg: #3a1612; --bug-line: #7a2b24; --fix: #7fdca0; --fix-bg: #12301f;
+    --c-appbar: #1b3355; --c-tree: #18382a; --c-editor: #1a2029; --c-preview: #35264e; --c-status: #29303a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+code, .mono { font-family: var(--mono); }
+header.top { padding: 20px 24px 8px; max-width: 1400px; margin: 0 auto; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 0 0 10px; }
+h3 { font-size: 13.5px; margin: 0 0 6px; }
+.sub { color: var(--muted); margin: 0; max-width: 110ch; }
+main { max-width: 1400px; margin: 0 auto; padding: 0 24px 60px; }
+section { margin-top: 22px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.caption { color: var(--muted); font-size: 12.5px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.chips .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; min-width: 92px; }
+.chip-btn { border: 1px solid var(--line); background: var(--surface2); border-radius: 999px; padding: 3px 11px; font-size: 13px; }
+.chip-btn:hover:not(:disabled) { border-color: var(--accent-line); }
+.chip-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip-btn:disabled { opacity: .35; cursor: not-allowed; }
+.act-btn { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 3px 10px; font-size: 12.5px; }
+.act-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.act-btn:disabled { opacity: .35; cursor: not-allowed; }
+.loc { font-family: var(--mono); font-size: 11.5px; border: 1px solid var(--line); background: var(--surface2); border-radius: 5px; padding: 0 6px; white-space: nowrap; }
+button.loc:hover { border-color: var(--accent-line); color: var(--accent); }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th { text-align: left; color: var(--muted); font-weight: 500; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--line); padding: 5px 6px; }
+td { border-bottom: 1px solid var(--line); padding: 5px 6px; vertical-align: top; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+td.diff { background: var(--warn-bg); }
+
+/* simulator */
+.sim { display: grid; grid-template-columns: minmax(280px, 520px) 1fr; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .sim { grid-template-columns: 1fr; } }
+.frame { border: 1.5px solid var(--text); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; background: var(--surface2); }
+.frame.large { height: 300px; }
+.frame.small { height: 400px; width: 250px; border-radius: 18px; }
+.p { border: 1px solid var(--line); border-radius: 3px; padding: 3px 6px; font-size: 11.5px; line-height: 1.25; overflow: hidden; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.p i { color: var(--muted); font-style: normal; font-size: 10.5px; }
+.p.appbar { background: var(--c-appbar); flex: 0 0 auto; }
+.p.status { background: var(--c-status); flex: 0 0 auto; }
+.p.tree { background: var(--c-tree); }
+.p.editor { background: var(--c-editor); flex: 1 1 0; }
+.p.preview { background: var(--c-preview); }
+.tree-h { display: flex; justify-content: space-between; align-items: center; font-weight: 600; border-bottom: 1px solid var(--line); padding-bottom: 2px; margin-bottom: 2px; }
+.tree-h span.b { border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-weight: 400; background: var(--surface); }
+.work { flex: 1; display: flex; min-height: 0; gap: 2px; padding: 2px; position: relative; }
+.handle { flex: 0 0 3px; background: var(--accent); border-radius: 2px; }
+.rail { flex: 0 0 26px; align-items: center; }
+.tabbar { display: flex; align-items: center; background: var(--surface); border-bottom: 1px solid var(--line); }
+.tabbar span { padding: 5px 10px; font-size: 12px; border-bottom: 2px solid transparent; }
+.tabbar span.act { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
+.tabbar .folder { border-right: 1px solid var(--line); }
+.tabbar .folder.open { background: var(--c-tree); }
+.tabbar .folder.bug { outline: 2px solid var(--bug); outline-offset: -2px; }
+.drawer { position: absolute; z-index: 3; top: 0; bottom: 0; left: 0; width: 67%; background: var(--c-tree); border: 1px solid var(--line); box-shadow: 4px 0 12px rgba(0,0,0,.25); padding: 6px; font-size: 11.5px; }
+.backdrop { position: absolute; inset: 0; z-index: 2; background: rgba(0,0,0,.35); }
+.inert { opacity: .55; }
+.state { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; font-size: 12.5px; margin-top: 10px; }
+.state dt { color: var(--muted); }
+.state dd { margin: 0; font-family: var(--mono); }
+.state dd.chg { color: var(--accent); font-weight: 700; }
+.actions { display: grid; gap: 8px; }
+.actions .grp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.actions .grp > span { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; min-width: 70px; }
+.log { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface2); max-height: 280px; overflow: auto; }
+.log div { padding: 5px 10px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.log div:first-child { background: var(--accent-bg); }
+.log .arrow { font-family: var(--mono); color: var(--accent); }
+.log .path { color: var(--muted); font-size: 11.5px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 2px; }
+.note { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-line); border-radius: 6px; padding: 4px 8px; font-size: 12.5px; margin-top: 6px; }
+.note.bug { background: var(--bug-bg); color: var(--bug); border-color: var(--bug-line); font-weight: 600; }
+
+/* triggers diagram */
+.trig { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 900px) { .trig { grid-template-columns: 1fr; } }
+.trig .col { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--surface2); }
+.trig ul { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; }
+.trig li { margin-bottom: 4px; }
+
+.finds { display: grid; gap: 10px; counter-reset: f; }
+.find { border: 1px solid var(--line); border-left: 4px solid var(--warn-line); border-radius: 8px; padding: 8px 12px; background: var(--surface); }
+.find.bug { border-left-color: var(--bug); }
+.find h4 { margin: 0 0 3px; font-size: 13.5px; }
+.find h4::before { counter-increment: f; content: counter(f) ". "; color: var(--muted); }
+.find p { margin: 0 0 4px; color: var(--muted); }
+.where { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>File Tree Explorer · large vs. compact</h1>
+  <p class="sub">The file tree is one <code>SplitState</code> in <code>PanelLayoutController</code>, rendered by the same <code>SplitPanel</code> on every screen size. On large screens it is a resizable column with a rail; below 866 px CSS and extra components turn it into a drawer. Use the simulator to click through both and see which code runs. Line numbers refer to current <code>main</code>.</p>
+  <p class="sub" style="margin-top:6px;font-size:12.5px">Explorers: <a href="panel-explorer.html" style="color:var(--accent)">Panels</a> · <a href="split-panel-explorer.html" style="color:var(--accent)">SplitPanel</a> · <b>File tree</b></p>
+</header>
+<main>
+  <section class="card" id="sim"></section>
+  <section class="card"><h2>Side by side</h2><div id="compare"></div></section>
+  <section class="card"><h2>Open and close triggers</h2><div class="trig" id="trig"></div></section>
+  <section class="card"><h2>Observations for the refactor</h2><div class="finds" id="finds"></div></section>
+</main>
+<script>
+const ROOT = 'pkgs/dartpad_frontend/lib/';
+const F = {
+  app: 'app.dart',
+  ctrl: 'features/shared/panel_layout_controller.dart',
+  hints: 'features/shared/panel_hints.dart',
+  defaults: 'features/shared/panel_defaults.dart',
+  wl: 'features/workspace/workspace_layout.dart',
+  split: 'features/shared/components/split_panel.dart',
+  ftv: 'features/filetree/file_tree_view.dart',
+  stb: 'features/editor/components/small_screen_tab_bar.dart',
+};
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const loc = (f, line, sym = '') => `<button class="loc" data-copy="${ROOT}${F[f]}:${line}" title="${ROOT}${F[f]}:${line} (click to copy)">${esc(F[f].split('/').pop())}:${line}</button>${sym ? ` <span class="mono">${esc(sym)}</span>` : ''}`;
+const NAME = { SP: 'Split(200)', LC: 'LeftCollapsed(200)', LH: 'LeftHidden(200)' };
+
+/* ---------- model: mirrors PanelLayoutController + App for the file tree ---------- */
+function resolve(embed, large, hint) {
+  if (hint === true) return 'SP';
+  if (large) return hint === false ? (embed ? 'LH' : 'LC') : (embed ? 'LH' : 'SP');
+  return 'LH';
+}
+function freshSim(cfg) {
+  return {
+    embed: cfg.embed, large: cfg.large, hint: cfg.hint,
+    ft: resolve(cfg.embed, cfg.large, cfg.hint), mem: resolve(cfg.embed, true, cfg.hint), tab: 'code',
+    log: [{ t: `Load project (${cfg.embed ? 'embed' : 'standalone'}, ${cfg.large ? 'large' : 'small'}, ${cfg.hint === null ? 'no filetree hint' : (cfg.hint ? '+' : '-') + 'filetree'})`,
+      p: [['app', 215, 'applyInitialDefaults'], ['hints', cfg.embed ? 60 : 82, 'filetree hint'], ['ctrl', 79, '_largeScreenFileTree = large variant']] }],
+    changed: [],
+  };
+}
+const cfg = { embed: false, large: true, hint: null };
+let sim = freshSim(cfg);
+
+function step(label, path, fn) {
+  const before = { ft: sim.ft, mem: sim.mem, tab: sim.tab, large: sim.large };
+  fn();
+  sim.changed = Object.keys(before).filter((k) => before[k] !== sim[k]);
+  const diff = sim.changed.map((k) => `${k}: ${fmt(k, before[k])} → ${fmt(k, sim[k])}`).join(' · ') || 'no change';
+  sim.log.unshift({ t: label, d: diff, p: path });
+}
+const fmt = (k, v) => (k === 'ft' || k === 'mem') ? NAME[v] : k === 'large' ? (v ? 'large' : 'small') : v;
+const updateFileTree = (s) => { sim.ft = !sim.large && s === 'LC' ? 'LH' : s; };
+const closeSmall = () => { if (!sim.large) updateFileTree('LH'); };
+
+const ACTIONS = [
+  { g: 'Large', k: 'collapse', l: '‹ Hide file tree (header)', on: () => sim.large && sim.ft === 'SP',
+    path: [['ftv', 165, 'panel.collapse()'], ['split', 273, 'collapseLeft'], ['wl', 56, 'updateFileTree']], run: () => updateFileTree('LC') },
+  { g: 'Large', k: 'rail', l: 'Rail: Show file tree', on: () => sim.large && sim.ft === 'LC',
+    path: [['ftv', 123, 'panel.expand()'], ['split', 293, 'split()'], ['wl', 56, 'updateFileTree']], run: () => updateFileTree('SP') },
+  { g: 'Large', k: 'dragc', l: 'Drag handle below 120 px', on: () => sim.large && sim.ft === 'SP',
+    path: [['split', 443, 'auto-collapse (min 150 − 30)'], ['wl', 56, 'updateFileTree']], run: () => updateFileTree('LC') },
+  { g: 'Large', k: 'drago', l: 'Drag out of the rail', on: () => sim.large && sim.ft === 'LC',
+    path: [['split', 395, 'delta > 10 px → Split'], ['wl', 56, 'updateFileTree']], run: () => updateFileTree('SP') },
+  { g: 'Compact', k: 'toggle', l: '📁 in the Code/Output bar', on: () => !sim.large,
+    path: [['app', 925, 'onToggleFileTree'], ['ctrl', 107, 'toggleFileTree']], run: () => updateFileTree(sim.ft === 'SP' ? 'LH' : 'SP') },
+  { g: 'Compact', k: 'backdrop', l: 'Click backdrop', on: () => !sim.large && sim.ft === 'SP',
+    path: [['wl', 99, 'backdrop onClick'], ['ctrl', 110, 'closeSmallScreenFileTree']], run: closeSmall },
+  { g: 'Compact', k: 'esc', l: 'Escape', on: () => !sim.large && sim.ft === 'SP',
+    path: [['wl', 234, '_FileTreePanel._onKeyDown'], ['ctrl', 110, 'closeSmallScreenFileTree']], run: closeSmall },
+  { g: 'Both', k: 'open', l: 'Open a file from the tree', on: () => sim.ft === 'SP',
+    path: [['app', 1032, 'onFileOpened'], ['ctrl', 110, 'closeSmallScreenFileTree (no-op on large)'], ['app', 1034, 'tab = code']],
+    run: () => { closeSmall(); if (!sim.large) sim.tab = 'code'; } },
+  { g: 'Compact', k: 'tabc', l: 'Tab: Code', on: () => !sim.large && sim.ft !== 'SP',
+    path: [['app', 926, 'onTabSelected'], ['ctrl', 110, 'closeSmallScreenFileTree']], run: () => { closeSmall(); sim.tab = 'code'; } },
+  { g: 'Compact', k: 'tabo', l: 'Tab: Output', on: () => !sim.large && sim.ft !== 'SP',
+    path: [['app', 926, 'onTabSelected'], ['ctrl', 110, 'closeSmallScreenFileTree']], run: () => { closeSmall(); sim.tab = 'output'; } },
+  { g: 'Both', k: 'run', l: 'Run (shortcut)', on: () => true,
+    path: [['app', 399, '_onPreviewStateChanged'], ['app', 405, 'closes the drawer only if tab ≠ output']],
+    run: () => { if (!sim.large && sim.tab !== 'output') { closeSmall(); sim.tab = 'output'; } } },
+  { g: 'Window', k: 'resize', l: '', on: () => true,
+    path: () => sim.large ? [['app', 391, '_updateScreenSize'], ['ctrl', 97, 'remember large state, then LeftHidden']] : [['app', 391, '_updateScreenSize'], ['ctrl', 100, 'restore _largeScreenFileTree']],
+    run: () => { if (sim.large) { sim.mem = sim.ft; sim.ft = 'LH'; sim.large = false; } else { sim.ft = sim.mem; sim.large = true; } } },
+];
+
+function frameHTML() {
+  const ft = sim.ft;
+  const editorCol = '<div class="p editor"><b>EditorShell</b><i>tabs · editor · bottom panel</i></div>';
+  const header = (close) => `<div class="tree-h"><span>Explorer</span><span><span class="b">+</span>${close ? ' <span class="b">‹</span>' : ''}</span></div>`;
+  const status = sim.embed ? '' : '<div class="p status"><b>StatusBar</b></div>';
+  const appbar = sim.embed ? '' : '<div class="p appbar"><b>AppBar</b></div>';
+  if (sim.large) {
+    let tree = '';
+    if (ft === 'SP') tree = `<div class="p tree" style="flex:0 0 26%">${header(true)}<i>lib/<br>&nbsp; main.dart<br>pubspec.yaml</i></div><div class="handle" title="drag handle"></div>`;
+    else if (ft === 'LC') tree = '<div class="p tree rail" title="file-tree-rail 36 px"><b>📂</b></div><div class="handle" title="drag handle"></div>';
+    return `<div class="frame large">${appbar}<div class="work">${tree}${editorCol}<div class="handle"></div><div class="p preview" style="flex:0 0 28%"><b>Preview</b></div></div>${status}</div>`;
+  }
+  const open = ft === 'SP';
+  const content = sim.tab === 'code' ? editorCol : '<div class="p preview" style="flex:1"><b>Preview</b><i>Output tab</i></div>';
+  const bug = sim.embed && sim.hint !== true;
+  return `<div class="frame small">${appbar}
+    <div class="tabbar"><span class="folder ${open ? 'open' : ''} ${bug ? 'bug' : ''}" title="📁 aria-expanded=${open}">📁</span><span class="${sim.tab === 'code' ? 'act' : ''}">Code</span><span class="${sim.tab === 'output' ? 'act' : ''}">Output</span></div>
+    <div class="work"><div style="display:flex;flex:1;min-width:0" class="${open ? 'inert' : ''}">${content}</div>
+      ${open ? `<div class="backdrop"></div><div class="drawer">${header(false)}<i>lib/<br>&nbsp; main.dart<br>pubspec.yaml</i><br><br><i>role=dialog · aria-modal<br>focus trapped</i></div>` : ''}</div>${status}</div>`;
+}
+
+function domFacts() {
+  const ft = sim.ft;
+  if (sim.large) return {
+    'SplitState': NAME[ft],
+    'rendered as': ft === 'SP' ? 'column, flex-basis 200 px' : ft === 'LC' ? 'file-tree-rail, 36 px' : 'display: none',
+    'drag handle': ft === 'LH' ? 'not rendered' : 'visible',
+    'header ‹ button': ft === 'SP' ? 'shown (canCollapse = isLargeScreen)' : '–',
+    'role / focus': 'plain column, no focus handling',
+    'content inert': 'no',
+    '_largeScreenFileTree': `${NAME[sim.mem]} (only read on resize)`,
+  };
+  return {
+    'SplitState': NAME[ft],
+    'rendered as': ft === 'SP' ? 'drawer: absolute, 67 % width (CSS)' : 'display: none',
+    'drag handle': 'hidden by CSS (wl:146)',
+    'header ‹ button': 'not shown (canCollapse false) · no close button in the drawer',
+    'role / focus': ft === 'SP' ? 'role=dialog, aria-modal, focus moved in, Tab trapped' : 'focus returned to 📁',
+    'content inert': ft === 'SP' ? 'yes (+ backdrop)' : 'no',
+    '_largeScreenFileTree': `${NAME[sim.mem]} (restored on resize to large)`,
+  };
+}
+
+function simHTML() {
+  const grp = {};
+  for (const a of ACTIONS) (grp[a.g] = grp[a.g] || []).push(a);
+  const actions = Object.entries(grp).map(([g, list]) => `<div class="grp"><span>${g}</span>${list.map((a) =>
+    `<button class="act-btn" data-act="${a.k}" ${a.on() ? '' : 'disabled'}>${esc(a.k === 'resize' ? (sim.large ? 'Resize to < 866 px' : 'Resize to ≥ 866 px') : a.l)}</button>`).join('')}</div>`).join('');
+  const facts = domFacts();
+  const chg = new Set(sim.changed.flatMap((k) => k === 'ft' ? ['SplitState', 'rendered as', 'role / focus', 'content inert', 'drag handle', 'header ‹ button'] : k === 'mem' ? ['_largeScreenFileTree'] : []));
+  const dl = Object.entries(facts).map(([k, v]) => `<dt>${esc(k)}</dt><dd class="${chg.has(k) ? 'chg' : ''}">${esc(v)}</dd>`).join('');
+  const notes = [];
+  if (!sim.large && sim.embed && sim.hint !== true) notes.push('<div class="note bug">BUG: 📁 is shown in an embed although the file tree is hidden by default. SmallScreenTabBar always gets onToggleFileTree (app.dart:925).</div>');
+  if (sim.large && sim.embed && sim.ft === 'LC') notes.push('<div class="note">Embed with a rail: “−filetree” in an embed means Hidden, but the header button still collapses to a rail (canCollapse = isLargeScreen).</div>');
+  if (sim.large && sim.embed && sim.ft === 'LH') notes.push('<div class="note">Embed · large: hidden and no control can open it. Only +filetree in the URL shows it.</div>');
+  const chip = (k, v, l, dis) => `<button class="chip-btn ${cfg[k] === v ? 'active' : ''}" data-cfg="${k}" data-v="${String(v)}" ${dis ? 'disabled' : ''}>${l}</button>`;
+  return `<h2>Simulator · click through both layouts</h2>
+    <div class="chips"><span class="label">Start with</span>${chip('embed', false, 'Standalone')}${chip('embed', true, 'Embed')}
+      ${chip('large', true, 'Large ≥ 866 px')}${chip('large', false, 'Compact < 866 px')}
+      ${chip('hint', null, 'no hint')}${chip('hint', true, '+filetree')}${chip('hint', false, '−filetree')}
+      <button class="act-btn" data-reset>Reload</button></div>
+    <div class="sim">
+      <div style="display:flex;flex-direction:column;align-items:center">${frameHTML()}</div>
+      <div><div class="actions">${actions}</div>
+        <dl class="state">${dl}</dl>${notes.join('')}
+        <div class="log">${sim.log.map((e) => `<div><b>${esc(e.t)}</b>${e.d ? ` <span class="arrow">${esc(e.d)}</span>` : ''}<div class="path">${e.p.map((p) => loc(...p)).join(' → ')}</div></div>`).join('')}</div>
+      </div>
+    </div>`;
+}
+
+/* ---------- static content ---------- */
+const COMPARE = [
+  ['Container', 'SplitPanel left pane', 'same SplitPanel left pane, CSS makes it an absolute overlay', [['wl', 54], ['wl', 137]]],
+  ['Width', '150–300 px, draggable, default 200', 'fixed 67 % of the workspace; the px value is kept but ignored', [['wl', 58], ['wl', 140]]],
+  ['Split means', 'column is visible', 'drawer is open', [['split', 536], ['wl', 209]]],
+  ['LeftCollapsed', '36 px rail with “Show file tree”', 'never: the controller turns it into LeftHidden', [['ftv', 116], ['ctrl', 88]]],
+  ['LeftHidden', 'not rendered (embed default, −filetree in embeds)', 'drawer closed (default)', [['defaults', 40], ['defaults', 47]]],
+  ['Open via', 'rail button, drag out of the rail', '📁 in the Code/Output bar', [['ftv', 123], ['app', 925]]],
+  ['Close via', 'header ‹ button, drag below 120 px', '📁, backdrop, Esc, file opened, tab switch, run · no button inside the drawer', [['ftv', 165], ['ctrl', 110]]],
+  ['Drag handle', 'visible (also on the rail)', 'display: none via .workspace-layout-small > .drag-handle', [['split', 559], ['wl', 146]]],
+  ['Accessibility', 'plain column', 'role=dialog, aria-modal, focus moved in, Tab trapped, focus restored, rest inert', [['wl', 208], ['wl', 66]]],
+  ['Embeds', 'hidden by default, +filetree shows it, can then collapse to a rail', 'hidden by default, but 📁 is always there (bug)', [['hints', 60], ['app', 925]]],
+  ['Resize', 'large state is saved when going small', 'drawer state is dropped; going small always closes', [['ctrl', 97], ['ctrl', 100]]],
+  ['While loading', 'static placeholder aside, no rail', 'same placeholder', [['app', 955]]],
+];
+const TRIG = {
+  large: [
+    ['FileTreeView header ‹ → SplitPanel.of(context).collapse()', 'ftv', 165],
+    ['FileTreeView rail → SplitPanel.of(context).expand()', 'ftv', 123],
+    ['SplitPanel drag: auto-collapse below min − 30, expand from rail', 'split', 443],
+    ['All of these go SplitPanel → onStateChanged → panels.updateFileTree', 'wl', 56],
+  ],
+  small: [
+    ['SmallScreenTabBar 📁 → panels.toggleFileTree (App)', 'app', 925],
+    ['Backdrop button (WorkspaceLayout) → closeSmallScreenFileTree', 'wl', 99],
+    ['Escape in _FileTreePanel → closeSmallScreenFileTree', 'wl', 237],
+    ['FileTreeView.onFileOpened (App) → closeSmallScreenFileTree', 'app', 1033],
+    ['SmallScreenTabBar.onTabSelected (App) → closeSmallScreenFileTree', 'app', 927],
+    ['Preview start (App listener) → closeSmallScreenFileTree if tab ≠ output', 'app', 406],
+    ['Resize large → small → LeftHidden (controller)', 'ctrl', 98],
+  ],
+};
+const FINDINGS = [
+  { bug: true, t: '📁 is shown in compact embeds', p: 'SmallScreenTabBar renders the toggle whenever onToggleFileTree is set, and App always sets it. Embeds hide the file tree by default and are not meant to show it.', w: [['app', 925, 'onToggleFileTree: _panels.toggleFileTree'], ['stb', 42, 'if (onToggleFileTree != null)']] },
+  { t: 'One state, two different widgets', p: 'Large: Split = column, LeftCollapsed = rail. Compact: Split = drawer open, LeftHidden = closed, LeftCollapsed forbidden. The meaning of the same SplitState depends on PanelLayout, which every reader has to check again (isSmallScreen in the controller, isLargeScreen in WorkspaceLayout, _FileTreePanel).', w: [['ctrl', 88, 'updateFileTree'], ['wl', 209, '_onPresentationChanged'], ['wl', 66, 'inert']] },
+  { t: 'The drawer is assembled from four places', p: 'Overlay and hidden handle are CSS on SplitPanel’s output (WorkspaceLayout.styles), the backdrop is a sibling in WorkspaceLayout, dialog role and focus trap live in _FileTreePanel, and the toggle lives in the App bar. A dedicated drawer component would hold all of it.', w: [['wl', 137, 'CSS overlay'], ['wl', 91, 'backdrop'], ['wl', 166, '_FileTreePanel'], ['app', 919, 'SmallScreenTabBar']] },
+  { t: 'Closing is scattered over six call sites', p: 'closeSmallScreenFileTree is called from App (file opened, tab selected, preview start), WorkspaceLayout (backdrop) and _FileTreePanel (Escape). Large screens never call it: there it is a no-op.', w: [['ctrl', 110, 'closeSmallScreenFileTree'], ['app', 406], ['app', 927], ['app', 1033], ['wl', 99], ['wl', 237]] },
+  { t: 'No close button inside the drawer', p: 'The header shows ‹ only when SplitPanel says the side can collapse, which is false on compact. Closing needs the backdrop, Escape or the 📁 behind the backdrop.', w: [['ftv', 130, 'showCollapse'], ['wl', 60, 'canCollapseLeft: isLargeScreen']] },
+  { t: 'Two kinds of “not visible” in embeds', p: 'An embed starts LeftHidden (no way to open it), but with +filetree the header ‹ collapses it to a rail, which embeds otherwise never have.', w: [['hints', 62, 'embed −filetree → LeftHidden'], ['ftv', 130, 'showCollapse']] },
+  { t: 'Resize memory only goes one way', p: 'Large → small saves the large state and closes the drawer. Small → large restores it. Whatever happened on compact (drawer open, a file opened) is dropped, and a hint like +filetree on compact (drawer open on load) is not reapplied.', w: [['ctrl', 92, 'updateScreenSize']] },
+  { t: 'The loading placeholder ignores the state', p: 'While a project loads, App passes a static aside instead of FileTreeView. In LeftCollapsed it is shown at its intrinsic width (min 100 px) instead of the 36 px rail, and it has no header buttons. Most likely a short visual jump; not checked in the browser.', w: [['app', 955, '_buildPendingWorkspace'], ['split', 524, 'LeftCollapsed → Flex.shrink(0)']] },
+];
+
+function render() {
+  document.getElementById('sim').innerHTML = simHTML();
+  document.getElementById('compare').innerHTML = `<table><thead><tr><th></th><th>Large ≥ 866 px</th><th>Compact &lt; 866 px</th><th>Where</th></tr></thead><tbody>${
+    COMPARE.map(([k, a, b, w]) => `<tr><td>${esc(k)}</td><td>${esc(a)}</td><td class="${a === b || b === 'same placeholder' ? '' : 'diff'}">${esc(b)}</td><td>${w.map((x) => loc(...x)).join(' ')}</td></tr>`).join('')}</tbody></table>
+    <p class="caption">Highlighted cells: compact behaves differently.</p>`;
+  const col = (title, sub, list) => `<div class="col"><h3>${title}</h3><div class="caption">${sub}</div><ul>${list.map(([t, f, l]) => `<li>${esc(t)} · ${loc(f, l)}</li>`).join('')}</ul></div>`;
+  document.getElementById('trig').innerHTML = col('Large', 'Owned by the split: children talk to SplitPanel, SplitPanel reports to the controller.', TRIG.large)
+    + col('Compact', 'Owned by App and WorkspaceLayout: everything calls the controller directly, SplitPanel is only the view.', TRIG.small);
+  document.getElementById('finds').innerHTML = FINDINGS.map((f) => `<div class="find ${f.bug ? 'bug' : ''}"><h4>${esc(f.t)}</h4><p>${esc(f.p)}</p><div class="where">${f.w.map((w) => loc(...w)).join(' · ')}</div></div>`).join('');
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.dataset.copy) { try { navigator.clipboard.writeText(t.dataset.copy); } catch (_) {} return; }
+  if (t.dataset.cfg) { const v = t.dataset.v; cfg[t.dataset.cfg] = v === 'null' ? null : v === 'true'; sim = freshSim(cfg); }
+  else if (t.dataset.reset !== undefined) sim = freshSim(cfg);
+  else if (t.dataset.act) {
+    const a = ACTIONS.find((x) => x.k === t.dataset.act);
+    const label = a.k === 'resize' ? (sim.large ? 'Resize to < 866 px' : 'Resize to ≥ 866 px') : a.l;
+    step(label, typeof a.path === 'function' ? a.path() : a.path, a.run);
+  } else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>
