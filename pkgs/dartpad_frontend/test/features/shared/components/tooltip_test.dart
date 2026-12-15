@@ -174,4 +174,27 @@ void main() {
     expect(web.document.querySelector('.custom-tooltip'), isNull);
     expect(target.getAttribute('aria-describedby'), isNull);
   });
+
+  testClient('unmounting while focused with a visible tooltip does not throw', (tester) async {
+    tester.pumpComponent(
+      const div([
+        Tooltip(
+          message: 'Focused tooltip',
+          child: button([.text('Target')]),
+        ),
+      ]),
+    );
+    await pumpEventQueue();
+
+    final target = web.document.querySelector('button')! as web.HTMLButtonElement;
+    target.focus();
+    await pumpEventQueue();
+    expect(web.document.querySelector('.custom-tooltip'), isNotNull);
+
+    tester.binding.detachRootComponent();
+    web.document.querySelector('div')!.remove();
+    await pumpEventQueue();
+
+    expect(web.document.querySelector('.custom-tooltip'), isNull);
+  });
 }

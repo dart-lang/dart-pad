@@ -120,6 +120,9 @@ class _TooltipState extends State<Tooltip> {
 
   void _hideTooltip(web.Event event) {
     _showTimer?.cancel();
+    if (!mounted) {
+      return;
+    }
     if (_isTooltipVisible) {
       setState(() {
         _isTooltipVisible = false;
