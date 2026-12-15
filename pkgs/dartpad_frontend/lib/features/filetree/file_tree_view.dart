@@ -221,11 +221,9 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
         ]),
       ]),
       if (state.operationError case final error?)
-        _FileTreeError(
-          key: ValueKey('error-${state.operationErrorId}'),
-          message: error,
-          onMounted: actions.restartOperationErrorDismissal,
-        ),
+        div(key: ValueKey('error-${state.operationErrorId}'), classes: 'file-tree-error', [
+          .text(error),
+        ]),
       div(
         key: _treeKey,
         classes: [
@@ -684,32 +682,4 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
       css('.file-tree-header .dropdown-menu-panel').styles(raw: {'left': '0', 'right': 'auto'}),
     ]),
   ];
-}
-
-/// An operation error whose fade-out animation starts when the element is created.
-///
-/// The element is re-created when a collapsed tree is reopened, which starts
-/// the animation over, so [onMounted] lets the view model restart its
-/// dismissal timer to match.
-final class _FileTreeError extends StatefulComponent {
-  const _FileTreeError({required this.message, required this.onMounted, super.key});
-
-  final String message;
-  final void Function() onMounted;
-
-  @override
-  State<_FileTreeError> createState() => _FileTreeErrorState();
-}
-
-final class _FileTreeErrorState extends State<_FileTreeError> {
-  @override
-  void initState() {
-    super.initState();
-    component.onMounted();
-  }
-
-  @override
-  Component build(BuildContext context) {
-    return div(classes: 'file-tree-error', [.text(component.message)]);
-  }
 }

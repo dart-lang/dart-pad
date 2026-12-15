@@ -159,7 +159,7 @@ final class _AppState extends State<App> {
     _panels = PanelLayoutController(
       mode: _isEmbedMode ? WorkspaceMode.embed : WorkspaceMode.standalone,
       isSmallScreen: !_isLargeScreen,
-    );
+    )..fileTreeListenable.addListener(_onFileTreePanelChanged);
     _embedMessages = EmbedMessageController(onSourceCode: _injectSourceCode);
     if (_isEmbedMode) {
       _embedRuntime = EmbedRuntimeController(
@@ -1098,6 +1098,14 @@ final class _AppState extends State<App> {
         _isCommandPaletteOpen = !_isCommandPaletteOpen;
         _isShortcutsOpen = false;
       });
+    }
+  }
+
+  /// Dismisses any file tree error once the tree is collapsed or closed, so it
+  /// never reappears when the tree is shown again.
+  void _onFileTreePanelChanged() {
+    if (!_panels.fileTree.isSplit) {
+      _activeSession?.fileTree.clearOperationError();
     }
   }
 

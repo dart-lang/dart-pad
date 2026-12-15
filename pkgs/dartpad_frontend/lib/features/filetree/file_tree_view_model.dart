@@ -89,7 +89,6 @@ final class FileTreeViewModel extends ChangeNotifier {
       }
     },
     clearOperationError: clearOperationError,
-    restartOperationErrorDismissal: restartOperationErrorDismissal,
     focusPath: focusPath,
   );
 
@@ -312,20 +311,11 @@ final class FileTreeViewModel extends ChangeNotifier {
   }
 
   void clearOperationError() {
-    _resetOperationError();
-    _notify();
-  }
-
-  /// Restarts the dismissal of the current error from now.
-  ///
-  /// The view calls this whenever it creates the error element, for example
-  /// when a collapsed tree is reopened, because the fade-out animation starts
-  /// over with the new element.
-  void restartOperationErrorDismissal() {
     if (_operationError == null) {
       return;
     }
-    _startOperationErrorTimer();
+    _resetOperationError();
+    _notify();
   }
 
   void focusPath(String path) {
@@ -464,13 +454,8 @@ final class FileTreeViewModel extends ChangeNotifier {
     _resetOperationError();
     _operationError = message;
     _operationErrorId++;
-    _startOperationErrorTimer();
-    _notify();
-  }
-
-  void _startOperationErrorTimer() {
-    _operationErrorTimer?.cancel();
     _operationErrorTimer = Timer(operationErrorDismissDelay + operationErrorFadeDuration, clearOperationError);
+    _notify();
   }
 
   /// Clears the error and cancels any pending dismissal, without notifying.
