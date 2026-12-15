@@ -191,6 +191,7 @@ final class FileTreeActions {
     required this.moveEntry,
     required this.openWorkspaceFile,
     required this.clearOperationError,
+    required this.dismissOperationError,
     required this.focusPath,
   });
 
@@ -232,6 +233,10 @@ final class FileTreeActions {
 
   /// Clears the current operation error.
   final void Function() clearOperationError;
+
+  /// Clears the operation error with the supplied id, unless a newer error has
+  /// replaced it.
+  final void Function(int id) dismissOperationError;
 
   /// Focuses the file tree on the folder at the supplied path.
   final void Function(String path) focusPath;

@@ -360,6 +360,21 @@ void main() {
         expect(notifications, 0);
       });
 
+      test('dismissing clears only the current error', () {
+        fakeAsync((async) {
+          viewModel.focusPath('..');
+          final firstId = viewModel.state.operationErrorId;
+          viewModel.focusPath('..');
+
+          viewModel.dismissOperationError(firstId);
+          expect(viewModel.state.operationError, isNotNull);
+
+          viewModel.dismissOperationError(viewModel.state.operationErrorId);
+          expect(viewModel.state.operationError, isNull);
+          expect(async.pendingTimers, isEmpty);
+        });
+      });
+
       test('clearing early cancels the pending dismissal', () {
         fakeAsync((async) {
           viewModel.focusPath('..');

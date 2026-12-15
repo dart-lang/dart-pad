@@ -89,6 +89,7 @@ final class FileTreeViewModel extends ChangeNotifier {
       }
     },
     clearOperationError: clearOperationError,
+    dismissOperationError: dismissOperationError,
     focusPath: focusPath,
   );
 
@@ -316,6 +317,13 @@ final class FileTreeViewModel extends ChangeNotifier {
     }
     _resetOperationError();
     _notify();
+  }
+
+  /// Clears the error with [id], unless a newer error has replaced it.
+  void dismissOperationError(int id) {
+    if (id == _operationErrorId) {
+      clearOperationError();
+    }
   }
 
   void focusPath(String path) {

@@ -221,9 +221,12 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
         ]),
       ]),
       if (state.operationError case final error?)
-        div(key: ValueKey('error-${state.operationErrorId}'), classes: 'file-tree-error', [
-          .text(error),
-        ]),
+        _FileTreeError(
+          key: ValueKey('error-${state.operationErrorId}'),
+          id: state.operationErrorId,
+          message: error,
+          onDismiss: actions.dismissOperationError,
+        ),
       div(
         key: _treeKey,
         classes: [
@@ -682,4 +685,69 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
       css('.file-tree-header .dropdown-menu-panel').styles(raw: {'left': '0', 'right': 'auto'}),
     ]),
   ];
+}
+
+/// An operation error that is dismissed once the file tree stops showing it.
+///
+/// The tree stops showing the error when the element is removed, for example
+/// when the tree collapses to its rail, or when it is no longer rendered, for
+/// example when an ancestor sets `display: none`. Without this, the error
+/// would come back with a restarted fade-out when the tree is shown again.
+final class _FileTreeError extends StatefulComponent {
+  const _FileTreeError({required this.id, required this.message, required this.onDismiss, super.key});
+
+  final int id;
+  final String message;
+  final void Function(int id) onDismiss;
+
+  @override
+  State<_FileTreeError> createState() => _FileTreeErrorState();
+}
+
+final class _FileTreeErrorState extends State<_FileTreeError> {
+  final _elementKey = GlobalNodeKey<web.HTMLElement>();
+  web.ResizeObserver? _observer;
+
+  @override
+  void initState() {
+    super.initState();
+    context.binding.addPostFrameCallback(_observe);
+  }
+
+  /// Dismisses the error when the element collapses to no size, which is what
+  /// happens when it stops being rendered.
+  void _observe() {
+    final element = _elementKey.currentNode;
+    if (!mounted || element == null) {
+      return;
+    }
+    _observer = web.ResizeObserver(
+      (JSArray<web.ResizeObserverEntry> entries, web.ResizeObserver _) {
+        final box = entries.toDart.last.contentRect;
+        if (box.width == 0 && box.height == 0) {
+          _dismiss();
+        }
+      }.toJS,
+    )..observe(element);
+  }
+
+  void _dismiss() {
+    final id = component.id;
+    final onDismiss = component.onDismiss;
+    // Deferred so the view model does not notify while the tree is building or
+    // unmounting this element.
+    scheduleMicrotask(() => onDismiss(id));
+  }
+
+  @override
+  void dispose() {
+    _observer?.disconnect();
+    _dismiss();
+    super.dispose();
+  }
+
+  @override
+  Component build(BuildContext context) {
+    return div(key: _elementKey, classes: 'file-tree-error', [.text(component.message)]);
+  }
 }
