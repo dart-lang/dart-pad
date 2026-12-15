@@ -13,11 +13,14 @@ import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:dartpad_frontend/features/preview/models/run_mode.dart';
 import 'package:dartpad_frontend/features/shared/app_event_bus.dart';
 import 'package:dartpad_frontend/features/shared/events/log_event.dart';
+import 'package:dartpad_frontend/features/shared/pub_hosted_url.dart';
+import 'package:dartpad_frontend/features/shared/sdk_info.dart';
 import 'package:dartpad_frontend/features/shared/task_status.dart';
 import 'package:dartpad_frontend/features/workspace/data/synced_workspace_resource_api.dart';
 import 'package:dartpad_frontend/features/workspace/data/workspace_repository.dart';
 import 'package:dartpad_frontend/sdks.g.dart';
 import 'package:test/test.dart';
+import 'package:web/web.dart' as web;
 
 import '../../worker_fixture.dart';
 
@@ -519,5 +522,75 @@ void main() {
     await api.dispose();
     tasks.dispose();
     await events.dispose();
+  });
+
+  group('pubHostedUrl worker forwarding', () {
+    final startupWorkerSdk = SdkInfo(
+      id: 'startup-worker-fixture',
+      name: 'Dart',
+      path: Uri.base.resolve('../../fixtures/startup_worker/').toString(),
+      dartVersion: '3.14.0',
+    );
+
+    test('omits pubHostedUrl by default', () async {
+      final events = AppEventBus();
+      final tasks = TaskStatusController();
+      final repository = WorkspaceRepository.create(
+        events: events,
+        taskStatus: tasks,
+        sdk: startupWorkerSdk,
+      );
+      addTearDown(() async {
+        await repository.close();
+        tasks.dispose();
+        await events.dispose();
+      });
+
+      final workspace = await repository.readyWorkspace;
+      expect(await workspace.readFileAsText('pub-hosted-url'), isEmpty);
+    });
+
+    test('forwards explicit pubHostedUrl to dedicatedWorker', () async {
+      final events = AppEventBus();
+      final tasks = TaskStatusController();
+      final repository = WorkspaceRepository.create(
+        events: events,
+        taskStatus: tasks,
+        sdk: startupWorkerSdk,
+        pubHostedUrl: Uri.parse('https://pub.example.com'),
+      );
+      addTearDown(() async {
+        await repository.close();
+        tasks.dispose();
+        await events.dispose();
+      });
+
+      final workspace = await repository.readyWorkspace;
+      expect(await workspace.readFileAsText('pub-hosted-url'), 'https://pub.example.com');
+    });
+
+    test('forwards pubHostedUrl from dartpad-pub-hosted-url meta tag', () async {
+      final meta = web.document.createElement('meta') as web.HTMLMetaElement
+        ..name = pubHostedUrlMetaName
+        ..content = 'https://pub.example.com/';
+      web.document.head!.appendChild(meta);
+      addTearDown(() => web.document.head!.removeChild(meta));
+
+      final events = AppEventBus();
+      final tasks = TaskStatusController();
+      final repository = WorkspaceRepository.create(
+        events: events,
+        taskStatus: tasks,
+        sdk: startupWorkerSdk,
+      );
+      addTearDown(() async {
+        await repository.close();
+        tasks.dispose();
+        await events.dispose();
+      });
+
+      final workspace = await repository.readyWorkspace;
+      expect(await workspace.readFileAsText('pub-hosted-url'), 'https://pub.example.com');
+    });
   });
 }

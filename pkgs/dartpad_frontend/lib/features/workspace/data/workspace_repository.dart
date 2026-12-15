@@ -11,6 +11,7 @@ import '../../preview/models/run_mode.dart';
 import '../../shared/app_event_bus.dart';
 import '../../shared/events/error_toast_event.dart';
 import '../../shared/events/log_event.dart';
+import '../../shared/pub_hosted_url.dart';
 import '../../shared/sdk_info.dart';
 import '../../shared/task_status.dart';
 import '../../startup/project_loader.dart';
@@ -26,6 +27,7 @@ final class WorkspaceRepository {
     Future<Workspace>? workspaceFuture,
     Future<Workspace>? readyWorkspaceFuture,
     this.dartpad,
+    this.pubHostedUrl,
     this.onFlush,
     this.customReadSystemFile,
     this.createWorker,
@@ -47,6 +49,11 @@ final class WorkspaceRepository {
 
   /// Optional worker factory override, used for lifecycle tests.
   final Future<DartPad> Function()? createWorker;
+
+  /// Optional hosted pub repository URL passed to the worker.
+  ///
+  /// When null, [startWorker] resolves [configuredPubHostedUrl].
+  final Uri? pubHostedUrl;
 
   /// Optional system file reader override, used for tests.
   final Future<String> Function(Uri uri)? customReadSystemFile;
@@ -99,6 +106,7 @@ final class WorkspaceRepository {
     required TaskStatusController taskStatus,
     WorkspaceResourceApi? localApi,
     Future<DartPad> Function()? createWorker,
+    Uri? pubHostedUrl,
     bool deferWorker = false,
   }) {
     final api = SyncedWorkspaceResourceApi(
@@ -115,6 +123,7 @@ final class WorkspaceRepository {
       taskStatus: taskStatus,
       workspaceResourceApi: api,
       sdk: sdk,
+      pubHostedUrl: pubHostedUrl,
       createWorker: createWorker,
     );
     if (!deferWorker) {
@@ -136,7 +145,11 @@ final class WorkspaceRepository {
     final workspaceFuture = taskStatus.runTask(
       TaskKind.initializingDartPadWorker,
       () async {
-        final worker = await (createWorker?.call() ?? DartPadSdk(assetBaseUrl: sdk.assetBaseUrl).dedicatedWorker());
+        final worker =
+            await (createWorker?.call() ??
+                DartPadSdk(assetBaseUrl: sdk.assetBaseUrl).dedicatedWorker(
+                  pubHostedUrl: pubHostedUrl ?? configuredPubHostedUrl(),
+                ));
         if (_isClosed || generation != _workerGeneration) {
           // The runtime can be suspended while its SDK loads.
           await worker.close();

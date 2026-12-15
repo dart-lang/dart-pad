@@ -57,3 +57,24 @@ npm run build
 See [codemirror-dart](../../codemirror-dart/README.md) and
 [codemirror-lang-dart](../../codemirror-lang-dart/README.md) for package-specific
 checks and generated outputs.
+
+## Customizing the pub repository URL
+
+By default, both the WebWorker's embedded `pub` client and `?package=` project
+loading talk to `https://pub.dev`. Self-hosted deployments can point both at a
+custom pub repository or mirror by adding a `<meta>` tag in `web/index.html`
+inside `<head>`:
+
+```html
+<meta name="dartpad-pub-hosted-url" content="https://pub.example.com">
+```
+
+Both the repository metadata endpoint and any archive download host returned in
+`archive_url` must serve CORS headers (`Access-Control-Allow-Origin`) for
+browser requests.
+
+For local development with `jaspr serve` (or single-compiler builds without
+`build.yaml`'s multi-compiler `release_options.compilers` map), you can also
+pass `--dart-define=PUB_HOSTED_URL=https://pub.example.com`. The `<meta>` tag
+takes precedence when both are set, and works identically across both the
+`dart2wasm` and `dart2js` bundles emitted by `jaspr build --experimental-wasm`.

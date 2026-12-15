@@ -14,11 +14,6 @@ library;
 // ignore: unused_import, implementation_imports
 import 'package:analyzer/src/generated/utilities_collection_js.dart'
     if (dart.library.ffi) 'package:analyzer/src/generated/utilities_collection_native.dart';
-// ignore: unused_import, implementation_imports
-import 'package:archive/src/codecs/lzma/range_decoder_web.dart'
-    if (dart.library.ffi) 'package:archive/src/codecs/lzma/range_decoder_native.dart';
-// ignore: unused_import, implementation_imports
-import 'package:archive/src/util/_crc64_html.dart' if (dart.library.ffi) 'package:archive/src/util/_crc64_io.dart';
 // Client-specific Jaspr import.
 import 'package:jaspr/client.dart';
 

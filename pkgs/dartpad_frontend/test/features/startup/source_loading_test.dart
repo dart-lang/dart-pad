@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:dartpad_frontend/features/shared/project_exceptions.dart';
+import 'package:dartpad_frontend/features/shared/pub_hosted_url.dart';
 import 'package:dartpad_frontend/features/startup/initial_project_state.dart';
 import 'package:dartpad_frontend/features/startup/project_request.dart';
 import 'package:dartpad_frontend/features/startup/project_source.dart';
@@ -14,6 +15,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
+import 'package:web/web.dart' as web;
 
 import 'initial_project_state_test.dart' show sdks;
 
@@ -278,6 +280,62 @@ void main() {
       );
     });
   }
+  test('loads package metadata from a custom pubHostedUrl and resolves relative archive_url', () async {
+    final requests = <Uri>[];
+    final archive = Uint8List.fromList(TarEncoder().encode(Archive()));
+    await http.runWithClient(
+      () async {
+        final project = await PackageProjectSource(
+          'demo',
+          pubHostedUrl: Uri.parse('https://mirror.example.com/pub/'),
+        ).loadProject();
+        expect(project.paths, isEmpty);
+      },
+      () => MockClient((request) async {
+        requests.add(request.url);
+        if (request.url == Uri.parse('https://mirror.example.com/pub/api/packages/demo')) {
+          return http.Response(
+            jsonEncode({
+              'latest': {'version': '1.0.0', 'archive_url': '/pub/archives/demo-1.0.0.tar.gz'},
+            }),
+            200,
+          );
+        }
+        expect(request.url, Uri.parse('https://mirror.example.com/pub/archives/demo-1.0.0.tar.gz'));
+        return http.Response.bytes(archive, 200);
+      }),
+    );
+    expect(requests, [
+      Uri.parse('https://mirror.example.com/pub/api/packages/demo'),
+      Uri.parse('https://mirror.example.com/pub/archives/demo-1.0.0.tar.gz'),
+    ]);
+  });
+  test('uses dartpad-pub-hosted-url meta tag for PackageProjectSource metadata and errors', () async {
+    final meta = web.document.createElement('meta') as web.HTMLMetaElement
+      ..name = pubHostedUrlMetaName
+      ..content = 'https://pub.example.com';
+    web.document.head!.appendChild(meta);
+    addTearDown(() => web.document.head!.removeChild(meta));
+
+    final requests = <Uri>[];
+    await http.runWithClient(
+      () => expectLater(
+        const PackageProjectSource('demo').loadProject(),
+        throwsA(
+          isA<PubPackageMetadataException>().having(
+            (error) => error.message,
+            'message',
+            allOf(contains('pub.example.com'), contains('demo'), contains('404')),
+          ),
+        ),
+      ),
+      () => MockClient((request) async {
+        requests.add(request.url);
+        return http.Response('Not found', 404);
+      }),
+    );
+    expect(requests, [Uri.parse('https://pub.example.com/api/packages/demo')]);
+  });
   group('FlutterApiDocsProjectSource', () {
     for (final (channel, host) in [
       (null, 'api.flutter.dev'),

@@ -441,6 +441,11 @@ final class _PreviewContainerState extends State<PreviewContainer> {
     ContainerStyleRule('(min-width: 320px)', [
       css('.preview-toolbar.has-device-mode .device-dropdown-label').styles(display: .inline),
     ]),
+    // Flutter: device dropdown opens leftward while the label is hidden (< 320px),
+    // otherwise it overflows the container's right edge.
+    ContainerStyleRule('(max-width: 319.98px)', [
+      css('.preview-toolbar.has-device-mode .dropdown-menu-panel-left').styles(raw: {'left': 'auto', 'right': '0'}),
+    ]),
     // Flutter: all 3 buttons expand at >= 410px
     ContainerStyleRule('(min-width: 410px)', [
       css('.preview-toolbar.has-device-mode .runtime-button', expandedRuntimeButtonStyles),

@@ -13,6 +13,7 @@ import 'package:yaml/yaml.dart';
 
 import '../shared/flutter_api_channel.dart';
 import '../shared/project_exceptions.dart';
+import '../shared/pub_hosted_url.dart';
 import 'examples.g.dart';
 import 'gzip/gzip.dart';
 import 'project_loader.dart';
