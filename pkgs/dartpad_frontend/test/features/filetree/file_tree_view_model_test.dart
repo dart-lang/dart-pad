@@ -12,6 +12,7 @@ import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:dartpad_frontend/features/filetree/file_tree_editor_delegate.dart';
 import 'package:dartpad_frontend/features/filetree/file_tree_models.dart';
 import 'package:dartpad_frontend/features/filetree/file_tree_view_model.dart';
+import 'package:dartpad_frontend/features/shared/supported_file_types.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:test/test.dart';
 
@@ -24,6 +25,7 @@ final class FakeTabs extends ChangeNotifier implements FileTreeEditorDelegate {
   final List<String> openedFiles = [];
   final List<String> warnings = [];
   Error? saveError;
+  Exception? openError;
   List<String> dirty = [];
   String currentFile = '';
 
@@ -38,6 +40,10 @@ final class FakeTabs extends ChangeNotifier implements FileTreeEditorDelegate {
 
   @override
   Future<void> openWorkspaceFile(String path) async {
+    final error = openError;
+    if (error != null) {
+      throw error;
+    }
     openedFiles.add(path);
     currentFile = path;
     notifyListeners();
@@ -279,6 +285,15 @@ void main() {
       });
     }
 
+    test('fails to create or add files outside root', () async {
+      expect(await viewModel.createFile('', 'outside.txt'), FileActionResult.failed);
+      expect(
+        await viewModel.addFile('', 'outside.txt', 4, () async => Uint8List(4)),
+        FileActionResult.failed,
+      );
+      expect(workspace.files, isNot(contains('outside.txt')));
+    });
+
     test('allows creating, renaming, moving and deleting within root', () async {
       await viewModel.createFolder('example', 'new');
       await viewModel.createFile('example/new', 'file.txt');
@@ -367,18 +382,115 @@ void main() {
   });
 
   test('creates text files in the selected folder and opens them', () async {
-    expect(await viewModel.createFile('lib', 'counter.dart'), isTrue);
+    expect(await viewModel.createFile('lib', 'counter.dart'), FileActionResult.opened);
 
     expect(workspace.files, contains('lib/counter.dart'));
     expect(tabs.openedFiles, ['lib/counter.dart']);
     expect(viewModel.state.operationError, isNull);
   });
 
+  test('creates files that cannot be shown in a tab without opening them', () async {
+    expect(await viewModel.createFile('lib', 'logo.ttf'), FileActionResult.added);
+
+    expect(workspace.files, contains('lib/logo.ttf'));
+    expect(tabs.openedFiles, isEmpty);
+    expect(tabs.warnings, isEmpty);
+  });
+
   test('rejects destination collisions before mutations', () async {
-    expect(await viewModel.createFile('lib', 'main.dart'), isFalse);
+    expect(await viewModel.createFile('lib', 'main.dart'), FileActionResult.failed);
 
     expect(viewModel.state.operationError, isNotNull);
     expect(operationLog, isEmpty);
+  });
+
+  group('addFile', () {
+    final pngBytes = Uint8List.fromList([0x89, 0x50, 0x4e, 0x47]);
+    late int readCount;
+
+    Future<Uint8List> readBytes() async {
+      readCount++;
+      return pngBytes;
+    }
+
+    setUp(() {
+      readCount = 0;
+    });
+
+    test('writes the picked bytes to the target folder', () async {
+      expect(await viewModel.addFile('lib', 'logo.png', pngBytes.length, readBytes), FileActionResult.opened);
+
+      expect(workspace.files['lib/logo.png'], pngBytes);
+      expect(workspace.textWriteCount, 0);
+      expect(viewModel.state.operationError, isNull);
+    });
+
+    test('opens the added file in a tab', () async {
+      await viewModel.addFile('lib', 'logo.png', pngBytes.length, readBytes);
+
+      expect(tabs.openedFiles, ['lib/logo.png']);
+    });
+
+    test('shows the added file in the tree', () async {
+      await viewModel.addFile('lib', 'logo.png', pngBytes.length, readBytes);
+
+      final lib = viewModel.state.root.findFolder('lib')!;
+      expect(lib.children.map((child) => child.resource.path), contains('lib/logo.png'));
+    });
+
+    test('opens an added text file in a tab', () async {
+      expect(await viewModel.addFile('lib', 'notes.txt', 4, readBytes), FileActionResult.opened);
+
+      expect(tabs.openedFiles, ['lib/notes.txt']);
+    });
+
+    test('adds a file that cannot be previewed without opening a tab', () async {
+      expect(await viewModel.addFile('lib', 'font.ttf', 4, readBytes), FileActionResult.added);
+
+      expect(workspace.files, contains('lib/font.ttf'));
+      expect(tabs.openedFiles, isEmpty);
+      expect(viewModel.state.operationError, isNull);
+    });
+
+    test('reports an unsupported file type when the added file cannot be decoded as text', () async {
+      tabs.openError = const FormatException('Invalid UTF-8');
+
+      expect(await viewModel.addFile('lib', 'photo.heic', 4, readBytes), FileActionResult.added);
+
+      expect(viewModel.state.operationError, 'Unsupported file type: .heic');
+      expect(workspace.files, contains('lib/photo.heic'));
+    });
+
+    test('names the file when an undecodable added file has no extension', () async {
+      tabs.openError = const FormatException('Invalid UTF-8');
+
+      expect(await viewModel.addFile('lib', 'logo', 4, readBytes), FileActionResult.added);
+
+      expect(viewModel.state.operationError, 'Unsupported file type: "logo".');
+      expect(workspace.files, contains('lib/logo'));
+    });
+
+    test('rejects files over the size limit without reading them', () async {
+      expect(await viewModel.addFile('lib', 'huge.png', maxAddedFileBytes + 1, readBytes), FileActionResult.failed);
+
+      expect(viewModel.state.operationError, 'File size too large, exceeds 20 MB.');
+      expect(readCount, 0);
+      expect(workspace.files, isNot(contains('lib/huge.png')));
+    });
+
+    test('accepts files exactly at the size limit', () async {
+      expect(await viewModel.addFile('lib', 'big.png', maxAddedFileBytes, readBytes), FileActionResult.opened);
+    });
+
+    test('rejects destination collisions without reading or overwriting', () async {
+      workspace.addTextFile('lib/logo.png', 'existing');
+
+      expect(await viewModel.addFile('lib', 'logo.png', pngBytes.length, readBytes), FileActionResult.failed);
+
+      expect(viewModel.state.operationError, isNotNull);
+      expect(readCount, 0);
+      expect(String.fromCharCodes(workspace.files['lib/logo.png']!), 'existing');
+    });
   });
 
   test('renames in validate, save-all, LSP, physical-move order', () async {

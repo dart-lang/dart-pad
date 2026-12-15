@@ -8,6 +8,7 @@ library;
 import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
+import 'dart:typed_data';
 
 import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:dartpad_frontend/app_styles.dart';
@@ -22,6 +23,7 @@ import 'package:dartpad_frontend/features/shared/panel_layout_controller.dart';
 import 'package:dartpad_frontend/features/shared/workspace_mode.dart';
 import 'package:dartpad_frontend/features/workspace/workspace_layout.dart';
 import 'package:jaspr/dom.dart' hide path;
+import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:web/web.dart' as web;
 
@@ -107,10 +109,193 @@ void main() {
     expect(panel, isNotNull);
 
     final menuItems = web.document.querySelectorAll('.dropdown-menu-item');
-    expect(menuItems.length, 2);
+    expect(menuItems.length, 3);
     expect(menuItems.item(0)!.textContent, 'New File');
     expect(menuItems.item(1)!.textContent, 'New Folder');
+    expect(menuItems.item(2)!.textContent, 'Add from Device…');
   });
+
+  testClient('renders a hidden file input that accepts any file type', (tester) async {
+    tester.pumpComponent(
+      FileTreeView(
+        state: _state(workspace),
+        actions: _actions(),
+      ),
+    );
+
+    final input = web.document.querySelector('.file-tree-file-input') as web.HTMLInputElement?;
+    expect(input, isNotNull);
+    expect(input!.type, 'file');
+    expect(input.hasAttribute('hidden'), isTrue);
+    expect(input.accept, isEmpty);
+  });
+
+  testClient('clicking "Add from Device…" opens the file picker', (tester) async {
+    tester.pumpComponent(
+      FileTreeView(
+        state: _state(workspace),
+        actions: _actions(),
+      ),
+    );
+
+    var pickerOpened = 0;
+    final input = web.document.querySelector('.file-tree-file-input') as web.HTMLInputElement;
+    input.addEventListener(
+      'click',
+      ((web.Event event) {
+        event.preventDefault();
+        pickerOpened++;
+      }).toJS,
+    );
+
+    (web.document.querySelector('.file-tree-add-button') as web.HTMLButtonElement).click();
+    await pumpEventQueue();
+    final addFileButton = web.document.querySelectorAll('.dropdown-menu-item').item(2) as web.HTMLButtonElement;
+    expect(addFileButton.textContent, 'Add from Device…');
+    addFileButton.click();
+    await pumpEventQueue();
+
+    expect(pickerOpened, 1);
+  });
+
+  testClient('passes the picked file to addFile in the target folder', (tester) async {
+    final calls = <(String, String, int, List<int>)>[];
+    var opened = 0;
+    tester.pumpComponent(
+      FileTreeView(
+        state: _state(workspace),
+        actions: _actions(
+          addFile: (parentPath, name, size, readBytes) async {
+            calls.add((parentPath, name, size, await readBytes()));
+            return FileActionResult.opened;
+          },
+        ),
+        onFileOpened: () => opened++,
+      ),
+    );
+
+    final input = await _pickFile('logo.png', [1, 2, 3]);
+
+    expect(calls, hasLength(1));
+    expect(calls.single.$1, '');
+    expect(calls.single.$2, 'logo.png');
+    expect(calls.single.$3, 3);
+    expect(calls.single.$4, [1, 2, 3]);
+    expect(opened, 1);
+    expect(input.value, isEmpty);
+  });
+
+  for (final result in [FileActionResult.added, FileActionResult.failed]) {
+    testClient('does not report an opened file when addFile returns ${result.name}', (tester) async {
+      var opened = 0;
+      tester.pumpComponent(
+        FileTreeView(
+          state: _state(workspace),
+          actions: _actions(addFile: (_, _, _, _) async => result),
+          onFileOpened: () => opened++,
+        ),
+      );
+
+      await _pickFile('font.ttf', [1, 2, 3]);
+
+      expect(opened, 0);
+    });
+  }
+
+  testClient('keeps the selected folder when addFile fails', (tester) async {
+    final parents = <String>[];
+    tester.pumpComponent(
+      FileTreeView(
+        state: _libState(workspace),
+        actions: _actions(
+          addFile: (parentPath, _, _, _) async {
+            parents.add(parentPath);
+            return FileActionResult.failed;
+          },
+        ),
+      ),
+    );
+
+    _libRow().click();
+    await pumpEventQueue();
+    expect(_libRow().classList.contains('selected'), isTrue);
+
+    await _pickFile('big.bin', [1, 2, 3]);
+    expect(_libRow().classList.contains('selected'), isTrue);
+
+    await _pickFile('small.txt', [1]);
+    expect(parents, ['lib', 'lib']);
+  });
+
+  for (final result in [FileActionResult.added, FileActionResult.opened]) {
+    testClient('selects the new file row when addFile returns ${result.name}', (tester) async {
+      final tree = ValueNotifier(_libState(workspace));
+      addTearDown(() async {
+        tester.binding.detachRootComponent();
+        await pumpEventQueue();
+        tree.dispose();
+      });
+      final parents = <String>[];
+      final added = <String>[];
+      tester.pumpComponent(
+        ListenableBuilder(
+          listenable: tree,
+          builder: (_) => FileTreeView(
+            state: tree.value,
+            actions: _actions(
+              addFile: (parentPath, name, _, _) async {
+                parents.add(parentPath);
+                final path = joinWorkspacePath(parentPath, name);
+                added.add(path);
+                // Opening a tab changes the active file, which clears the
+                // selection in didUpdateComponent before addFile returns.
+                tree.value = _libState(
+                  workspace,
+                  extraLibFiles: added,
+                  activeFile: result == FileActionResult.opened ? path : '',
+                );
+                return result;
+              },
+            ),
+          ),
+        ),
+      );
+
+      // The first click collapses the initially expanded lib folder; the
+      // second expands it again so the new row is visible. Both select lib.
+      _libRow().click();
+      await pumpEventQueue();
+      _libRow().click();
+      await pumpEventQueue();
+      expect(_libRow().getAttribute('aria-expanded'), 'true');
+
+      await _pickFile('notes.txt', [1]);
+
+      final newRow = web.document.querySelector('.file-tree-item.file[title="lib/notes.txt"]')!;
+      expect(newRow.classList.contains('selected'), isTrue);
+      expect(_libRow().classList.contains('selected'), isFalse);
+
+      await _pickFile('more.txt', [1]);
+      expect(parents, ['lib', 'lib']);
+    });
+  }
+
+  for (final result in FileActionResult.values) {
+    testClient('reports an opened file from createFile only if it returns opened (${result.name})', (tester) async {
+      var opened = 0;
+      tester.pumpComponent(
+        FileTreeView(
+          state: _state(workspace),
+          actions: _actions(createFileResult: result),
+          onFileOpened: () => opened++,
+        ),
+      );
+
+      await _createViaHeaderMenu(itemIndex: 0, name: 'logo.ttf');
+
+      expect(opened, result == FileActionResult.opened ? 1 : 0);
+    });
+  }
 
   testClient('clicking "New File" in dropdown menu triggers file creation input', (tester) async {
     tester.pumpComponent(
@@ -1304,6 +1489,24 @@ Future<void> _createViaHeaderMenu({
   await _confirmCreationInput(name);
 }
 
+/// Chooses "Add from Device…" in the header menu and picks a file named
+/// [name] containing [bytes], returning the hidden file input.
+Future<web.HTMLInputElement> _pickFile(String name, List<int> bytes) async {
+  final input = web.document.querySelector('.file-tree-file-input') as web.HTMLInputElement;
+  input.addEventListener('click', ((web.Event event) => event.preventDefault()).toJS);
+  (web.document.querySelector('.file-tree-add-button') as web.HTMLButtonElement).click();
+  await pumpEventQueue();
+  (web.document.querySelectorAll('.dropdown-menu-item').item(2) as web.HTMLButtonElement).click();
+  await pumpEventQueue();
+
+  final transfer = web.DataTransfer();
+  transfer.items.add(web.File([Uint8List.fromList(bytes).toJS].toJS, name));
+  input.files = transfer.files;
+  input.dispatchEvent(web.Event('change'));
+  await pumpEventQueue();
+  return input;
+}
+
 /// Types [name] into the open creation input and confirms it with Enter.
 Future<void> _confirmCreationInput(String name) async {
   final input = web.document.querySelector('.file-tree-input') as web.HTMLInputElement;
@@ -1369,8 +1572,40 @@ FileTreeState _stateWithFolder(WorkspaceResourceApi workspace) {
   );
 }
 
+/// A tree with a `lib` folder holding `lib/main.dart` plus [extraLibFiles].
+FileTreeState _libState(
+  WorkspaceResourceApi workspace, {
+  List<String> extraLibFiles = const [],
+  String activeFile = '',
+}) {
+  return FileTreeState(
+    root: FileTreeFolderNode(
+      WorkspaceFolder(workspace: workspace, path: ''),
+      children: [
+        FileTreeFolderNode(
+          WorkspaceFolder(workspace: workspace, path: 'lib'),
+          children: [
+            for (final path in {'lib/main.dart', ...extraLibFiles})
+              FileTreeFileNode(WorkspaceFile(workspace: workspace, path: path), openable: true),
+          ],
+        ),
+      ],
+    ),
+    activeFile: activeFile,
+    operationError: null,
+    busy: false,
+    dirtyEntries: const {},
+    focusedPath: '',
+  );
+}
+
+web.HTMLElement _libRow() => web.document.querySelector('.file-tree-item.folder[title="lib"]') as web.HTMLElement;
+
 FileTreeActions _actions({
   Future<void> Function(String parentPath, String name)? createFile,
+  FileActionResult createFileResult = FileActionResult.opened,
+  Future<FileActionResult> Function(String parentPath, String name, int size, Future<Uint8List> Function() readBytes)?
+  addFile,
   Future<void> Function(String parentPath, String name)? createFolder,
   Future<void> Function(String path)? deleteFile,
   Future<void> Function(String path)? deleteFolder,
@@ -1381,8 +1616,9 @@ FileTreeActions _actions({
   return FileTreeActions(
     createFile: (parent, name) async {
       await createFile?.call(parent, name);
-      return true;
+      return createFileResult;
     },
+    addFile: addFile ?? (_, _, _, _) async => FileActionResult.opened,
     createFolder: createFolder ?? (_, _) async {},
     renameFile: (_, _) async {},
     renameFolder: (_, _) async {},
