@@ -9,11 +9,13 @@ import 'package:web/web.dart' as web;
 
 import 'view_models/tabs_view_model.dart';
 
-enum _LinkKind { external, workspace, passthrough }
+enum _LinkKind { external, workspace, ignore }
 
 /// Handles a link from the editor file at [sourcePath].
 ///
-/// Calls [preventDefault] before handling an external or workspace link.
+/// Always calls [preventDefault] so a link never navigates or reloads the
+/// DartPad tab itself. Links that are neither external nor workspace paths are
+/// ignored.
 void openEditorLink(
   String sourcePath,
   String href, {
@@ -21,6 +23,7 @@ void openEditorLink(
   required TabsViewModel tabs,
   required void Function() preventDefault,
 }) {
+  preventDefault();
   final uri = Uri.tryParse(href.trim());
   if (uri == null) {
     return;
@@ -28,24 +31,23 @@ void openEditorLink(
 
   switch (_classifyLink(uri)) {
     case .external:
-      preventDefault();
       _openExternalLink(uri);
     case .workspace:
-      preventDefault();
       unawaited(_openWorkspaceLink(uri, sourcePath: sourcePath, projectRoot: projectRoot, tabs: tabs));
-    case .passthrough:
+    case .ignore:
       return;
   }
 }
 
 _LinkKind _classifyLink(Uri uri) {
-  if (isExternalHttpUri(uri)) {
+  // mailto links open in a new tab so a web mail handler can't replace DartPad.
+  if (isExternalHttpUri(uri) || uri.isScheme('mailto')) {
     return .external;
   }
   if (!uri.hasScheme && !uri.hasAuthority && uri.path.isNotEmpty) {
     return .workspace;
   }
-  return .passthrough;
+  return .ignore;
 }
 
 void _openExternalLink(Uri uri) {

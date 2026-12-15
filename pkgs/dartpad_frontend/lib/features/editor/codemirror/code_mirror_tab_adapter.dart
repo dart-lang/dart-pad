@@ -26,7 +26,7 @@ final class CodeMirrorTabAdapter extends EditorTabAdapter<Component> {
     this.readSystemFile,
   });
 
-  final void Function(String sourcePath, String href, void Function() preventDefault) onOpenLink;
+  final OpenLinkCallback onOpenLink;
   final ContextMenuController? contextMenu;
   final bool analyzerEnabled;
   final AppEventBus? events;
