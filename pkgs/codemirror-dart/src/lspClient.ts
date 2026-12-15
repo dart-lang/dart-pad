@@ -109,11 +109,6 @@ function lspHoverTooltips() {
 /**
  * Closes hover popups when the editor scrolls, then asks CodeMirror to look
  * for a new hover under the resting pointer.
- *
- * `hoverTooltip` only starts from a `mousemove`, and scrolling under a still
- * pointer fires none. A synthetic `mousemove` re-arms its normal 300 ms hover
- * timer, which restarts on every scroll event, so the popup returns only after
- * the scrolling stops.
  */
 const refreshHoverTooltipsOnScroll = ViewPlugin.define(
   () => ({ pointer: null as { x: number; y: number } | null }),
@@ -131,6 +126,7 @@ const refreshHoverTooltipsOnScroll = ViewPlugin.define(
         }
         if (!this.pointer) return;
         const { x, y } = this.pointer;
+        // Synthetic event to re-trigger the hover popup in case the pointer lands on another symbol.
         document.elementFromPoint(x, y)?.dispatchEvent(
           new MouseEvent("mousemove", {
             bubbles: true,
