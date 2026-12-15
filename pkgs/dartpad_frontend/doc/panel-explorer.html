@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Panels Explorer</title>
+<title>Panels Explorer · dartpad_frontend</title>
 <style>
 :root {
   --bg: #f4f6f8; --surface: #ffffff; --surface2: #eef1f5; --text: #1a1f26; --muted: #5b6573; --line: #d5dae2; --line2: #aab2be;
@@ -162,6 +162,33 @@ svg.chart { display: block; width: 100%; min-width: 820px; height: auto; font-fa
 .find h4::before { counter-increment: f; content: counter(f) ". "; color: var(--muted); }
 .find p { margin: 0 0 4px; color: var(--muted); }
 .find .where { margin: 4px 0 0; }
+/* ---------- data flow ---------- */
+svg.df { display: block; width: 100%; min-width: 1100px; height: auto; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.df .lane { fill: var(--surface); stroke: var(--line); stroke-dasharray: 3 4; }
+.df .lane-t { font-size: 11px; fill: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.df .e { fill: none; stroke: var(--line2); stroke-width: 1.2; opacity: .45; }
+.df .e.k-listen { stroke-dasharray: 7 4; }
+.df .e.k-inherited { stroke-dasharray: 2 4; stroke-linecap: round; }
+.df .e.k-slot { stroke-dasharray: 12 4 2 4; }
+.df .e.k-cb { stroke: var(--warn-line); }
+.df .e.on { stroke: var(--accent); stroke-width: 2.6; opacity: 1; }
+.df .e.k-cb.on { stroke: #d9822b; }
+.df .n { fill: var(--surface); stroke: var(--line2); stroke-width: 1.2; }
+.df g.node { cursor: pointer; }
+.df g.node.on .n { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 2.2; }
+.df g.node.sel .n { stroke-width: 3.4; }
+.df g.node.dim { opacity: .45; }
+.df .nt { font-size: 12px; fill: var(--text); text-anchor: middle; }
+.df .nt.b { font-weight: 600; font-family: var(--mono); font-size: 11.5px; }
+.df .nl { font-size: 10px; fill: var(--muted); text-anchor: middle; font-family: var(--mono); }
+.df .m-on { fill: var(--accent); } .df .m-off { fill: var(--line2); } .df .m-cb { fill: #d9822b; }
+.df-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
+.df-table th { text-align: left; color: var(--muted); font-weight: 500; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--line); padding: 4px 6px; }
+.df-table td { border-bottom: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
+.df-table td.mono { white-space: nowrap; }
+.kind { display: inline-block; font-size: 11px; border-radius: 4px; padding: 0 6px; border: 1px solid var(--line); background: var(--surface2); white-space: nowrap; }
+.kind.k-cb { border-color: var(--warn-line); background: var(--warn-bg); color: var(--warn); }
+.kind.k-listen, .kind.k-inherited { border-color: var(--accent-line); background: var(--accent-bg); color: var(--accent); }
 [hidden] { display: none !important; }
 :root { --bug: #9b1c14; --bug-bg: #fde8e6; --bug-line: #e5a29c; --fix: #14612f; --fix-bg: #e0f5e8; }
 @media (prefers-color-scheme: dark) { :root { --bug: #ff9d93; --bug-bg: #3a1612; --bug-line: #7a2b24; --fix: #7fdca0; --fix-bg: #12301f; } }
@@ -179,11 +206,12 @@ svg.chart { display: block; width: 100%; min-width: 820px; height: auto; font-fa
 .bug-item .where { margin: 4px 0 0; }
 .rules { display: grid; gap: 3px; }
 .rules .caption::before { content: "• "; }
+.bugs .find h4::before { content: none; }
 </style>
 </head>
 <body>
 <header class="top">
-  <h1>Panels Explorer · dartpad_preview</h1>
+  <h1>Panels Explorer · dartpad_frontend</h1>
   <p class="sub" id="sub"></p>
   <nav class="pages" id="pages"></nav>
 </header>
@@ -205,6 +233,7 @@ svg.chart { display: block; width: 100%; min-width: 820px; height: auto; font-fa
   <section class="card" id="bugs"></section>
   <section class="card" id="flow"></section>
   <section class="card" id="chart"></section>
+  <section class="card" id="dataflow"></section>
   <section class="card"><h2>Observations for the refactor</h2><div class="finds" id="finds"></div></section>
 </div>
 <div id="page-proposal" hidden>
@@ -225,7 +254,7 @@ svg.chart { display: block; width: 100%; min-width: 820px; height: auto; font-fa
 
 <script>
 /* LOGIC-START ------------------------------------------------------------ */
-const ROOT = 'pkgs/dartpad_preview/dartpad_frontend/lib/';
+const ROOT = 'pkgs/dartpad_frontend/lib/';
 const F = {
   query: 'features/startup/query_parameters.dart',
   defaults: 'features/shared/panel_defaults.dart',
@@ -243,11 +272,14 @@ const F = {
   analyzer: 'features/startup/analyzer_policy.dart',
   browser: 'features/shared/browser_device.dart',
   stb: 'features/editor/components/small_screen_tab_bar.dart',
+  req: 'features/startup/project_request.dart',
+  acfg: 'features/shared/analyzer_configuration.dart',
 };
 const PANELS = [
-  { key: 'console', q: 'console' }, { key: 'problems', q: 'problems' }, { key: 'preview', q: 'preview' },
-  { key: 'tabs', q: 'tabs' }, { key: 'fileTree', q: 'filetree' }, { key: 'appBar', q: 'appbar' }, { key: 'statusBar', q: 'statusbar' },
+  { key: 'console', q: 'console' }, { key: 'problems', q: 'problems' }, { key: 'preview', q: 'preview' }, { key: 'fileTree', q: 'filetree' },
 ];
+/* Removed from panels= in #4299. Still parsed as unknown hints (ignored). */
+const REMOVED_PANELS = ['appbar', 'statusbar', 'tabs'];
 const STAGES = {
   0: 'Inputs · environment',
   1: 'Parse · URL → PanelHints',
@@ -260,7 +292,7 @@ const S = (stage, q, where, branches, extra = {}) => ({ stage, q, where, branche
 const B = (label, on) => ({ label, on: !!on });
 const skipAll = (s, why) => ({ ...s, skipped: true, why, branches: s.branches.map((b) => ({ ...b, on: false })) });
 
-/* Mirrors PresentationParameters._validatePanels (query_parameters.dart:323). Order matters. */
+/* Mirrors PresentationParameters._validatePanels (query_parameters.dart:340). Order matters. */
 function parseHints(str) {
   const map = new Map();
   const ignored = [];
@@ -285,17 +317,17 @@ const NAME = { expanded: 'Expanded', collapsed: 'Collapsed', hidden: 'Hidden', s
 function hintStage(h, key) {
   const p = PANELS.find((x) => x.key === key);
   const v = h[key];
-  return S(1, `Hint for “${p.q}” in panels=…?`, W('query', 323, 'PresentationParameters._validatePanels'),
+  return S(1, `Hint for “${p.q}” in panels=…?`, W('query', 340, 'PresentationParameters._validatePanels'),
     [B(`+${p.q} → true`, v === true), B(`-${p.q} → false`, v === false), B('not set → null', v === null)]);
 }
 function contextStages(ctx) {
   return [
-    S(0, 'Mode: embed=true in the URL?', W('query', 53, 'QueryParameters.isEmbeddedUri'),
+    S(0, 'Mode: embed=true in the URL?', W('query', 58, 'QueryParameters.isEmbeddedUri'),
       [B('yes → WorkspaceMode.embed', ctx.embed), B('no → WorkspaceMode.standalone', !ctx.embed)],
-      { note: 'Read in app.dart:156 and fixed as PanelLayoutController.mode (app.dart:159).' }),
-    S(0, 'Screen: window.innerWidth ≥ 866 px?', W('app', 68, 'minLargeScreenWidth · _isLargeScreen (app.dart:157)'),
+      { note: 'Read in app.dart:157 as _isEmbedMode and copied into PanelLayoutController.mode (app.dart:160). Both copies are read later.' }),
+    S(0, 'Screen: window.innerWidth ≥ 866 px?', W('app', 69, 'minLargeScreenWidth · _isLargeScreen (app.dart:158)'),
       [B('yes → large', !ctx.small), B('no → small (“mobile” layout)', ctx.small)],
-      { note: 'Yields PanelLayout.smallScreen (panel_defaults.dart:30). The mode is lost in the enum: embed·small and standalone·small are both “smallScreen”.' }),
+      { note: 'Yields PanelLayout.smallScreen (panel_defaults.dart:30). The mode is lost in the enum: embed·small and standalone·small are both “smallScreen”. _isLargeScreen (App) and PanelLayoutController.layout keep the same fact twice.' }),
   ];
 }
 
@@ -303,13 +335,15 @@ function resolveBottom(ctx, h) {
   const { embed, small } = ctx;
   const defState = embed ? 'collapsed' : small ? 'collapsed' : 'expanded';
   const stages = [...contextStages(ctx), hintStage(h, 'console'), hintStage(h, 'problems')];
-  stages.push(S(1, 'Preferred tab: last positive hint?', W('query', 341, 'PresentationParameters._validatePanels'),
+  stages.push(S(1, 'Preferred tab: last positive hint?', W('query', 356, 'PresentationParameters._validatePanels'),
     [B('+console last → console', h.preferred === 'console'), B('+problems last → problems', h.preferred === 'problems'), B('no positive hint → null', h.preferred === null)],
     { note: 'Chosen after de-duplication: a later “-console” cancels an earlier “+console”.' }));
-  stages.push(S(2, 'Default state of the bottom area?', W('defaults', 37, 'resolveInitialPanelLayout'),
+  stages.push(S(2, 'Default state of the bottom area?', W('defaults', embed ? 41 : 48, 'resolveInitialPanelLayout'),
     [B('embed (any size) → Collapsed(problems)', embed), B('standalone · large → Expanded(problems)', !embed && !small), B('standalone · small → Collapsed(problems)', !embed && small)]));
-  stages.push(S(3, 'Small screen? Apply the bottom hints at all?', W('hints', embed ? 82 : 126, embed ? 'PanelHints._buildEmbedLayout' : 'PanelHints._buildStandaloneLayout'),
-    [B('small → defaults.bottom, all bottom hints ignored', small), B('large → _resolveBottomPanel(…)', !small)]));
+  const ignore = small && !embed;
+  stages.push(S(3, 'Standalone · small? Apply the bottom hints at all?', W('hints', embed ? 65 : 90, embed ? 'PanelHints._buildEmbedLayout' : 'PanelHints._buildStandaloneLayout'),
+    [B('standalone · small → defaults.bottom, all bottom hints ignored', ignore), B('otherwise → _resolveBottomPanel(…)', !ignore)],
+    { note: 'Since #4248 embeds always resolve the hints, also on small screens. Only standalone · small keeps its fixed default.' }));
 
   let state, tab, cs = null, ps = null, tabBranch = null;
   const nonExpanded = embed ? 'hidden' : 'collapsed';
@@ -319,34 +353,34 @@ function resolveBottom(ctx, h) {
       [B('true → Expanded', v === true), B(`false → ${NAME[nonExpanded]} (${embed ? 'embed: Hidden' : 'standalone: Collapsed'})`, v === false), B(`null → default (${NAME[defState]})`, v === null)]);
     return { s, val: v === null ? defState : v ? 'expanded' : nonExpanded };
   };
-  const c = mkHint('console', 156), p = mkHint('problems', 161);
-  if (small) {
+  const c = mkHint('console', 113), p = mkHint('problems', 118);
+  if (ignore) {
     state = defState; tab = 'problems';
-    const why = 'Skipped: small screens always keep the default (Collapsed).';
+    const why = 'Skipped: standalone small screens always keep the default (Collapsed).';
     stages.push(skipAll(c.s, why), skipAll(p.s, why));
-    stages.push(skipAll(S(3, 'Most visible state wins (_moreVisibleBottomPanel)', W('hints', 180, 'PanelHints._moreVisibleBottomPanel'),
+    stages.push(skipAll(S(3, 'Most visible state wins (_moreVisibleBottomPanel)', W('hints', 137, 'PanelHints._moreVisibleBottomPanel'),
       [B('one side Expanded → Expanded', 0), B('else one side Collapsed → Collapsed', 0), B('else → Hidden', 0)]), why));
-    stages.push(skipAll(S(3, 'Which tab is selected?', W('hints', 189, 'PanelHints._resolveBottomTab'),
+    stages.push(skipAll(S(3, 'Which tab is selected?', W('hints', 146, 'PanelHints._resolveBottomTab'),
       [B('preferredBottomTab set → that tab', 0), B('states differ → tab of the more visible one', 0), B('equal → default tab (problems)', 0)]), why));
   } else {
     stages.push(c.s, p.s);
     cs = c.val; ps = p.val;
     state = cs === 'expanded' || ps === 'expanded' ? 'expanded' : cs === 'collapsed' || ps === 'collapsed' ? 'collapsed' : 'hidden';
-    stages.push(S(3, 'Most visible state wins (_moreVisibleBottomPanel)', W('hints', 180, 'PanelHints._moreVisibleBottomPanel'),
+    stages.push(S(3, 'Most visible state wins (_moreVisibleBottomPanel)', W('hints', 137, 'PanelHints._moreVisibleBottomPanel'),
       [B('one side Expanded → Expanded', state === 'expanded'), B('else one side Collapsed → Collapsed', state === 'collapsed'), B('else → Hidden', state === 'hidden')],
       { note: `console = ${NAME[cs]}, problems = ${NAME[ps]}. In an embed, Hidden therefore needs “-console,-problems”.` }));
     if (h.preferred) { tab = h.preferred; tabBranch = 0; }
     else if (cs !== ps) { tab = cs === state ? 'console' : 'problems'; tabBranch = 1; }
     else { tab = 'problems'; tabBranch = 2; }
-    stages.push(S(3, 'Which tab is selected?', W('hints', 189, 'PanelHints._resolveBottomTab'),
+    stages.push(S(3, 'Which tab is selected?', W('hints', 146, 'PanelHints._resolveBottomTab'),
       [B(`preferredBottomTab set → ${h.preferred ?? '…'}`, tabBranch === 0), B('console ≠ problems → tab of the more visible state', tabBranch === 1), B('equal → default tab (problems)', tabBranch === 2)]));
   }
   const analyzerOn = !ctx.mobile;
   const shown = analyzerOn ? tab : 'console';
-  stages.push(S(4, 'Analyzer enabled? (not a mobile browser)', W('bp', 110, 'BottomPanel._buildPanel · BottomPanelTabs.build (bottom_panel_tabs.dart:52)'),
+  stages.push(S(4, 'Analyzer enabled? (not a mobile browser)', W('bp', 119, 'BottomPanel._buildPanel · BottomPanelTabs.build (bottom_panel_tabs.dart:52)'),
     [B(`yes → selected tab “${tab}”, both tabs visible`, analyzerOn), B('no → always “Console”, no Problems tab', !analyzerOn)],
-    { note: 'Source: analyzerEnabledByDefault() = !isMobileBrowser() (analyzer_policy.dart:11 → browser_device.dart:14), a user-agent heuristic independent of viewport width.' }));
-  stages.push(S(4, 'BottomPanelState when rendering?', W('bp', 106, 'BottomPanel._buildPanel (+ SplitPanel RightHidden → split_panel.dart:557)'),
+    { note: 'Source: analyzerEnabledByDefault() = !isMobileBrowser() (analyzer_policy.dart:11 → browser_device.dart:14), a user-agent heuristic independent of viewport width. Reaches the widgets through the AnalyzerConfiguration InheritedComponent (app.dart:787), not through the panel state.' }));
+  stages.push(S(4, 'BottomPanelState when rendering?', W('bp', 115, 'BottomPanel._buildPanel (+ SplitPanel RightHidden → split_panel.dart:518)'),
     [B('Hidden → empty div, nothing visible', state === 'hidden'), B('Collapsed → tab bar only', state === 'collapsed'), B('Expanded → tab bar + content', state === 'expanded')]));
   return {
     value: { state, tab, shown, analyzerOn, cs, ps, tabBranch }, stages,
@@ -359,15 +393,15 @@ function resolvePreview(ctx, h) {
   const { embed, small } = ctx;
   const kind = h.preview === true ? 'split' : h.preview === false ? (embed ? 'rightHidden' : 'rightCollapsed') : 'split';
   const stages = [...contextStages(ctx), hintStage(h, 'preview')];
-  stages.push(S(2, 'Default state of the preview?', W('defaults', 28, 'resolveInitialPanelLayout'),
+  stages.push(S(2, 'Default state of the preview?', W('defaults', 29, 'resolveInitialPanelLayout'),
     [B('always Split(0.7) — or split=5…95 from the URL', true)]));
-  stages.push(S(3, 'preview hint → SplitState', W('hints', embed ? 62 : 103, embed ? 'PanelHints._buildEmbedLayout' : 'PanelHints._buildStandaloneLayout'),
+  stages.push(S(3, 'preview hint → SplitState', W('hints', embed ? 55 : 77, embed ? 'PanelHints._buildEmbedLayout' : 'PanelHints._buildStandaloneLayout'),
     [B('true → Split', h.preview === true), B(`false → ${embed ? 'RightHidden (embed)' : 'RightCollapsed (standalone)'}`, h.preview === false), B('null → default (Split)', h.preview === null)]));
   const eff = small ? (ctx.tab === 'output' ? 'leftHidden' : 'rightHidden') : kind;
-  stages.push(S(4, 'Large screen? Does the computed state stay?', W('wl', 279, '_PreviewSplitListenable.value'),
+  stages.push(S(4, 'Large screen? Does the computed state stay?', W('wl', 290, '_PreviewSplitListenable.value'),
     [B('large → state unchanged', !small), B('small + Output tab → LeftHidden (preview fills everything)', small && ctx.tab === 'output'), B('small + Code tab → RightHidden (editor fills everything)', small && ctx.tab !== 'output')],
     { note: small ? 'On small screens the computed state is overridden completely — the preview hint has no visible effect.' : undefined }));
-  stages.push(S(4, 'SplitState → DOM', W('split', 551, 'SplitPanel.build (switch on SplitState) · rail: preview_container.dart:165'),
+  stages.push(S(4, 'SplitState → DOM', W('split', 511, 'SplitPanel.build (switch on SplitState) · rail: preview_container.dart:165'),
     [B('Split → pane + drag handle', eff === 'split'), B('RightCollapsed → narrow rail “Show preview”', eff === 'rightCollapsed'), B('Left/RightHidden → display: none', eff === 'leftHidden' || eff === 'rightHidden')]));
   return {
     value: kind, eff, stages,
@@ -382,17 +416,17 @@ function resolveFileTree(ctx, h) {
   const falseVal = embed ? 'leftHidden' : small ? 'leftHidden' : 'leftCollapsed';
   const kind = h.fileTree === true ? 'split' : h.fileTree === false ? falseVal : def;
   const stages = [...contextStages(ctx), hintStage(h, 'fileTree')];
-  stages.push(S(2, 'Default state of the file tree?', W('defaults', 51, 'resolveInitialPanelLayout'),
+  stages.push(S(2, 'Default state of the file tree?', W('defaults', embed ? 40 : 47, 'resolveInitialPanelLayout'),
     [B('embed → LeftHidden(200)', embed), B('standalone · large → Split(200)', !embed && !small), B('standalone · small → LeftHidden(200)', !embed && small)]));
-  stages.push(S(3, 'filetree hint → SplitState', W('hints', embed ? 67 : 108, embed ? 'PanelHints._buildEmbedLayout' : 'PanelHints._buildStandaloneLayout'),
+  stages.push(S(3, 'filetree hint → SplitState', W('hints', embed ? 60 : 82, embed ? 'PanelHints._buildEmbedLayout' : 'PanelHints._buildStandaloneLayout'),
     [B('true → Split', h.fileTree === true),
      B(`false → ${embed ? 'LeftHidden (embed)' : small ? 'LeftHidden (standalone · small)' : 'LeftCollapsed (standalone · large)'}`, h.fileTree === false),
      B(`null → default (${NAME[def]})`, h.fileTree === null)],
-    { note: 'Small screens have no collapsed rail: PanelLayoutController.updateFileTree additionally turns LeftCollapsed into LeftHidden (panel_layout_controller.dart:102).' }));
-  stages.push(S(4, 'Layout + state when rendering?', W('wl', 51, 'WorkspaceLayout.build (canCollapseLeft: isLargeScreen, :59)'),
+    { note: 'Small screens have no collapsed rail: PanelLayoutController.updateFileTree additionally turns LeftCollapsed into LeftHidden (panel_layout_controller.dart:88).' }));
+  stages.push(S(4, 'Layout + state when rendering?', W('wl', 46, 'WorkspaceLayout.build (canCollapseLeft: isLargeScreen, :60)'),
     [B('large · Split → column (200 px)', !small && kind === 'split'), B('large · Collapsed → narrow rail', !small && kind === 'leftCollapsed'), B('large · Hidden → not rendered', !small && kind === 'leftHidden'),
      B('small · Split → drawer open + backdrop', small && kind === 'split'), B('small · Hidden → drawer closed', small && kind !== 'split')],
-    { note: small ? 'On small screens the toggle in the Code/Output bar (app.dart:883) opens the drawer.' : undefined }));
+    { note: small ? 'On small screens the toggle in the Code/Output bar (app.dart:925) opens the drawer.' : undefined }));
   return {
     value: kind, stages,
     result: small ? (kind === 'split' ? 'FileTree: drawer open' : 'FileTree: drawer closed') : `FileTree ${NAME[kind]}`,
@@ -400,51 +434,45 @@ function resolveFileTree(ctx, h) {
   };
 }
 
+function removedHintStage(q) {
+  return S(1, `“${q}” in panels=…?`, W('query', 380, 'enum WorkspacePanel (console, problems, preview, filetree)'),
+    [B(`±${q} → ignored (unknown panel)`, true)],
+    { note: `Removed from the URL in #4299. “±${q}” is parsed like any unknown hint and dropped.` });
+}
+
 function resolveBar(ctx, h, key, label) {
   const { embed, small } = ctx;
   const isApp = key === 'appBar';
-  const def = embed ? 'hidden' : 'expanded';
-  const v = h[key];
-  const value = v === true ? 'expanded' : v === false ? 'hidden' : def;
-  const stages = [...contextStages(ctx), hintStage(h, key)];
-  stages.push(S(2, `Default state of the ${label}?`, W('defaults', embed ? 39 : 48, 'resolveInitialPanelLayout'),
-    [B('embed → Hidden', embed), B('standalone → Expanded (also small)', !embed)]));
-  stages.push(S(3, `${PANELS.find((p) => p.key === key).q} hint → presentation`, W('hints', isApp ? (embed ? 72 : 116) : (embed ? 77 : 121), embed ? 'PanelHints._buildEmbedLayout' : 'PanelHints._buildStandaloneLayout'),
-    [B('true → Expanded', v === true), B('false → Hidden (both modes)', v === false), B(`null → default (${NAME[def]})`, v === null)],
-    { note: 'No Collapsed state — “-appbar” / “-statusbar” can only be undone by reloading.' }));
-  let footer = null;
-  stages.push(S(4, `Does PanelVisibility render the ${label}?`, W('app', isApp ? 871 : 900, isApp ? 'App._buildAppBar → PanelVisibility(id: app-bar-panel)' : 'App._buildStatusBar → PanelVisibility(id: status-bar-panel)'),
-    [B('Expanded → component is mounted', value === 'expanded'), B('Hidden → nothing in the DOM', value === 'hidden')]));
+  const value = embed ? 'hidden' : 'expanded';
+  const stages = [...contextStages(ctx), removedHintStage(isApp ? 'appbar' : 'statusbar')];
+  stages.push(S(4, `Does PanelVisibility render the ${label}?`, W('app', isApp ? 908 : 934, isApp ? 'App._buildAppBar → PanelVisibility(id: app-bar-panel, visible: !_isEmbedMode)' : 'App._buildStatusBar → PanelVisibility(id: status-bar-panel, visible: !_isEmbedMode)'),
+    [B('standalone → component is mounted', !embed), B('embed → nothing in the DOM', embed)],
+    { note: 'No default, no hint, no PanelPresentationState: the App reads _isEmbedMode directly. PanelLayoutController does not know about this panel.' }));
   if (isApp) {
-    stages.push(S(4, 'Small screen? Code/Output bar', W('app', 883, 'App._buildAppBar (showNavigation && !_isLargeScreen)'),
-      [B('large → no bar', !small), B('small → Code/Output bar, independent of the appbar hint', small)],
-      { note: 'AppBar.isEmbedMode is never passed → the (true, …) branches in app_bar.dart:75–83 are dead code. The embed logic lives in PanelVisibility.' }));
+    stages.push(S(4, 'Small screen? Code/Output bar', W('app', 919, 'App._buildAppBar (showNavigation && !_isLargeScreen)'),
+      [B('large → no bar', !small), B('small → Code/Output bar, also in embeds', small)]));
     return { value, stages, result: value === 'expanded' ? 'AppBar visible' : `AppBar Hidden${small ? ' · Code/Output bar stays' : ''}`, summary: NAME[value] + (small ? ' (+ Code/Output bar)' : '') };
   }
-  footer = ctx.narrow ? 'compact' : small ? 'reduced' : 'full';
-  const s = S(4, 'Footer variant?', W('footer', 87, '_FooterState.build (breakpoint <500 px: footer.dart:69)'),
+  const footer = ctx.narrow ? 'compact' : small ? 'reduced' : 'full';
+  const st = S(4, 'Footer variant?', W('footer', 89, '_FooterState.build (breakpoint <500 px: footer.dart:71)'),
     [B('innerWidth < 500 → compact (short labels)', footer === 'compact'), B('small & ≥ 500 → reduced (no links)', footer === 'reduced'), B('large → full', footer === 'full')],
-    { note: 'Its own breakpoint, independent of the workspace size. This is the only “compact” in the code.' });
-  stages.push(value === 'hidden' ? skipAll(s, 'Skipped: the StatusBar is Hidden.') : s);
+    { note: 'Its own breakpoint and its own resize listener, independent of the workspace size. This is the only “compact” in the code.' });
+  stages.push(value === 'hidden' ? skipAll(st, 'Skipped: the StatusBar is not rendered in embeds.') : st);
   return { value, footer, stages, result: value === 'expanded' ? `StatusBar visible · footer ${footer}` : 'StatusBar Hidden', summary: value === 'expanded' ? `Expanded · ${footer}` : 'Hidden' };
 }
 
 function resolveNav(ctx, h) {
   const { embed, small } = ctx;
-  const def = !embed || ctx.multi ? 'expanded' : 'hidden';
-  const v = h.tabs;
-  const value = v === true ? 'expanded' : v === false ? 'hidden' : def;
+  const value = !embed || ctx.multi ? 'expanded' : 'hidden';
   const visible = ctx.multi || value === 'expanded';
   const tabBar = visible && !small;
-  const stages = [...contextStages(ctx), hintStage(h, 'tabs')];
-  stages.push(S(2, 'Default: showEditorNavigation?', W('app', 216, 'App._loadProject → applyInitialDefaults(showEditorNavigation: …)'),
+  const stages = [...contextStages(ctx), removedHintStage('tabs')];
+  stages.push(S(2, 'Default: showEditorNavigation?', W('app', 217, 'App._loadProject → applyInitialDefaults(showEditorNavigation: !_isEmbedMode || files > 1)'),
     [B('standalone → true', !embed), B('embed + ≥ 2 distinct file= → true', embed && ctx.multi), B('embed + < 2 file= → false', embed && !ctx.multi)],
-    { note: 'The same rule exists a second time in panel_defaults.dart:33 (mode == standalone), but the app always overrides it.' }));
-  stages.push(S(3, 'tabs hint → presentation', W('hints', embed ? 85 : 129, embed ? 'PanelHints._buildEmbedLayout' : 'PanelHints._buildStandaloneLayout'),
-    [B('true → Expanded', v === true), B('false → Hidden (both modes)', v === false), B(`null → default (${NAME[def]})`, v === null)]));
-  stages.push(S(4, 'Several tabs open or navigation Expanded?', W('shell', 77, 'EditorShell.build → PanelVisibility(visible: …)'),
-    [B('≥ 2 tabs open → visible (overrides “-tabs”)', ctx.multi), B('navigation Expanded → visible', !ctx.multi && value === 'expanded'), B('otherwise → invisible', !visible)]));
-  stages.push(S(4, 'Small screen? Tab bar or only breadcrumbs?', W('shell', 82, 'EditorShell.build (!panelController.isSmallScreen)'),
+    { note: 'The same rule exists a second time in panel_defaults.dart:33 (mode == standalone) and a third time in app.dart:766 (SDK switch). Without the tabs hint, PanelHints only passes the value through.' }));
+  stages.push(S(4, 'Several tabs open or navigation Expanded?', W('shell', 77, 'EditorShell.build → PanelVisibility(visible: openTabs.length > 1 || expanded)'),
+    [B('≥ 2 tabs open → visible', ctx.multi), B('navigation Expanded → visible', !ctx.multi && value === 'expanded'), B('otherwise → invisible', !visible)]));
+  stages.push(S(4, 'Small screen? Tab bar or only breadcrumbs?', W('shell', 84, 'EditorShell.build (!panelController.isSmallScreen)'),
     [B('large → tab bar + breadcrumbs', visible && !small), B('small → breadcrumbs only (no tab bar)', visible && small), B('not visible → nothing', !visible)]));
   return { value, visible, tabBar, stages, result: !visible ? 'Tabs/breadcrumbs invisible' : tabBar ? 'Tab bar + breadcrumbs' : 'Breadcrumbs only', summary: !visible ? 'invisible' : tabBar ? 'Tabs + breadcrumbs' : 'Breadcrumbs only' };
 }
@@ -455,22 +483,16 @@ function compute(ctx, h) {
     appBar: resolveBar(ctx, h, 'appBar', 'AppBar'), statusBar: resolveBar(ctx, h, 'statusBar', 'StatusBar'), nav: resolveNav(ctx, h),
   };
   const n = [];
-  if (ctx.small && !ctx.embed && (h.console !== null || h.problems !== null)) n.push('console/problems hints ignored: small screens always start Collapsed.');
+  if (ctx.small && !ctx.embed && (h.console !== null || h.problems !== null)) n.push('console/problems hints ignored: standalone small screens always start Collapsed.');
   if (ctx.small && h.preview !== null) n.push('preview hint has no visible effect: the Code/Output tab decides.');
   if (ctx.mobile && (h.problems !== null || h.preferred === 'problems')) n.push('Mobile browser: there is no Problems tab, so the problems hint only affects the state.');
-  if (ctx.mobile && !ctx.small && h.console === false && h.problems !== false && r.bottom.value.state !== 'hidden') n.push('“-console” does not hide the console: the (non-existent) Problems tab keeps the area open, and Console is shown anyway.');
-  if (h.tabs === false && ctx.multi) n.push('“-tabs” is overridden: ≥ 2 files are open.');
-  if (h.tabs === true && ctx.small) n.push('There is no tab bar on small screens, only breadcrumbs.');
-  if (h.appBar === false && ctx.small) n.push('The Code/Output bar stays visible despite “-appbar”.');
+  if (ctx.mobile && !(ctx.small && !ctx.embed) && h.console === false && h.problems !== false && r.bottom.value.state !== 'hidden') n.push('“-console” does not hide the console: the (non-existent) Problems tab keeps the area open, and Console is shown anyway.');
   r.notes = n;
   r.bugs = [];
   r.bugFolder = false;
-  if (ctx.embed && ctx.small) {
-    if (h.fileTree !== true) {
-      r.bugFolder = true;
-      r.bugs.push('BUG 1: the file tree button is shown in the Code/Output bar, although embeds hide the file tree by default.');
-    }
-    if (h.console !== null || h.problems !== null) r.bugs.push('BUG 2: console/problems hints are ignored in embed compact (panel_hints.dart:82).');
+  if (ctx.embed && ctx.small && h.fileTree !== true) {
+    r.bugFolder = true;
+    r.bugs.push('BUG: the file tree button is shown in the Code/Output bar, although embeds hide the file tree by default.');
   }
   return r;
 }
@@ -484,59 +506,53 @@ const E = (a, b, label, on, o = {}) => ({ a, b, label, on: on || (() => true), .
 
 function barGraph(key) {
   const isApp = key === 'appBar';
-  const q = isApp ? 'appbar' : 'statusbar';
   const name = isApp ? 'AppBar' : 'StatusBar';
-  const lx = isApp ? 200 : 330;
+  const lx = isApp ? 300 : 330;
   const nodes = [
-    N('s', 'start', 520, 10, 'URL query\n?panels=…'),
-    N('d1', 'dec', 520, 100, `±${q} in panels=?`, { loc: L('query', 323) }),
-    N('d2', 'dec', 520, 250, 'embed=true?\n(default)', { loc: L('defaults', 39, 48) }),
-    N('exp', 'proc', lx, 400, `${name} = Expanded`, { loc: L('hints', ...(isApp ? [72, 116] : [77, 121])) }),
-    N('hid', 'proc', 840, 400, `${name} = Hidden`),
-    N('rexp', 'res', lx, 520, `${name} mounted\n(PanelVisibility)`, { loc: L('app', isApp ? 871 : 900) }),
-    N('rhid', 'res', 840, 520, 'nothing in the DOM'),
+    N('s', 'start', 520, 10, 'App.initState'),
+    N('d2', 'dec', 520, 110, '_isEmbedMode?\n(embed=true)', { loc: L('app', 157, isApp ? 910 : 936) }),
+    N('exp', 'proc', lx, 260, `PanelVisibility(visible: true)`, { w: 220, loc: L('app', isApp ? 908 : 934) }),
+    N('hid', 'proc', 760, 260, `PanelVisibility(visible: false)`, { w: 220 }),
+    N('rexp', 'res', lx, 380, `${name} mounted`),
+    N('rhid', 'res', 760, 380, 'nothing in the DOM'),
   ];
   const edges = [
-    E('s', 'd1'),
-    E('d1', 'exp', '+', (c) => c.h[key] === true),
-    E('d1', 'hid', '−', (c) => c.h[key] === false),
-    E('d1', 'd2', 'not set', (c) => c.h[key] === null),
+    E('s', 'd2'),
     E('d2', 'exp', 'standalone', (c) => !c.ctx.embed),
     E('d2', 'hid', 'embed', (c) => c.ctx.embed),
     E('exp', 'rexp'), E('hid', 'rhid'),
   ];
   if (isApp) {
     nodes.push(
-      N('ds', 'dec', 1150, 100, 'small screen?', { loc: L('app', 883) }),
-      N('tb', 'res', 1050, 250, 'Code/Output bar\nalways shown', { w: 170 }),
-      N('ntb', 'res', 1270, 250, 'no extra bar', { w: 150 }));
-    edges.push(E('s', 'ds', 'independent of the hint'), E('ds', 'tb', 'small', (c) => c.ctx.small), E('ds', 'ntb', 'large', (c) => !c.ctx.small));
+      N('ds', 'dec', 1090, 110, '_isLargeScreen?', { loc: L('app', 919) }),
+      N('tb', 'res', 990, 260, 'Code/Output bar\nalways shown', { w: 170 }),
+      N('ntb', 'res', 1200, 260, 'no extra bar', { w: 150 }));
+    edges.push(E('s', 'ds', 'independent of the mode'), E('ds', 'tb', 'small', (c) => c.ctx.small), E('ds', 'ntb', 'large', (c) => !c.ctx.small));
   } else {
     nodes.push(
-      N('df', 'dec', lx, 640, 'window width?', { loc: L('footer', 69, 87), w: 170 }),
-      N('f1', 'res', 110, 790, 'Footer compact\n(< 500 px)', { w: 160 }),
-      N('f2', 'res', 330, 790, 'Footer reduced\n(small, ≥ 500 px)', { w: 170 }),
-      N('f3', 'res', 560, 790, 'Footer full\n(large)', { w: 160 }));
+      N('df', 'dec', lx, 500, 'window width?', { loc: L('footer', 71, 89), w: 170 }),
+      N('f1', 'res', 110, 650, 'Footer compact\n(< 500 px)', { w: 160 }),
+      N('f2', 'res', 330, 650, 'Footer reduced\n(small, ≥ 500 px)', { w: 170 }),
+      N('f3', 'res', 560, 650, 'Footer full\n(large)', { w: 160 }));
     edges.push(E('rexp', 'df'),
       E('df', 'f1', '< 500', (c) => c.ctx.narrow), E('df', 'f2', 'small', (c) => !c.ctx.narrow && c.ctx.small), E('df', 'f3', 'large', (c) => !c.ctx.narrow && !c.ctx.small));
   }
   return { nodes, edges };
 }
-
 function previewGraph() {
   const nodes = [
     N('s', 'start', 440, 10, 'URL query\n?panels=…'),
-    N('d1', 'dec', 440, 100, '±preview in panels=?', { loc: L('query', 323) }),
-    N('d2', 'dec', 700, 250, 'embed=true?', { loc: L('hints', 62, 103) }),
-    N('split', 'proc', 130, 400, 'preview = Split\n(default 0.7 / split=)', { loc: L('defaults', 28) }),
-    N('rc', 'proc', 520, 400, 'preview = RightCollapsed', { loc: L('hints', 103) }),
-    N('rh', 'proc', 880, 400, 'preview = RightHidden', { loc: L('hints', 62) }),
-    N('d3', 'dec', 520, 540, 'large screen?', { loc: L('wl', 51, 279) }),
-    N('d4', 'dec', 250, 680, 'computed state?', { loc: L('split', 551) }),
+    N('d1', 'dec', 440, 100, '±preview in panels=?', { loc: L('query', 340) }),
+    N('d2', 'dec', 700, 250, 'embed=true?', { loc: L('hints', 57, 79) }),
+    N('split', 'proc', 130, 400, 'preview = Split\n(default 0.7 / split=)', { loc: L('defaults', 29) }),
+    N('rc', 'proc', 520, 400, 'preview = RightCollapsed', { loc: L('hints', 79) }),
+    N('rh', 'proc', 880, 400, 'preview = RightHidden', { loc: L('hints', 57) }),
+    N('d3', 'dec', 520, 540, 'large screen?', { loc: L('wl', 51, 290) }),
+    N('d4', 'dec', 250, 680, 'computed state?', { loc: L('split', 511) }),
     N('osplit', 'res', 80, 830, 'pane + drag handle', { w: 160 }),
     N('orail', 'res', 270, 830, 'narrow rail\n“Show preview”', { w: 160 }),
     N('onone', 'res', 460, 830, 'display: none', { w: 160 }),
-    N('d5', 'dec', 860, 680, 'selected tab?\n(small screen)', { loc: L('wl', 279) }),
+    N('d5', 'dec', 860, 680, 'selected tab?\n(small screen)', { loc: L('wl', 295) }),
     N('oout', 'res', 760, 830, 'Output tab: LeftHidden\npreview fills screen', { w: 200 }),
     N('ocode', 'res', 990, 830, 'Code tab: RightHidden\npreview not shown', { w: 200 }),
   ];
@@ -557,18 +573,18 @@ function previewGraph() {
 function fileTreeGraph() {
   const nodes = [
     N('s', 'start', 480, 10, 'URL query\n?panels=…'),
-    N('d1', 'dec', 480, 100, '±filetree in panels=?', { loc: L('query', 323) }),
-    N('d2', 'dec', 480, 250, 'embed or small?\n(default)', { loc: L('defaults', 51) }),
-    N('d3', 'dec', 880, 250, 'embed or small?\n(after “−”)', { loc: L('hints', 67, 108) }),
+    N('d1', 'dec', 480, 100, '±filetree in panels=?', { loc: L('query', 340) }),
+    N('d2', 'dec', 480, 250, 'embed or small?\n(default)', { loc: L('defaults', 40, 47) }),
+    N('d3', 'dec', 880, 250, 'embed or small?\n(after “−”)', { loc: L('hints', 62, 84) }),
     N('split', 'proc', 130, 420, 'filetree = Split(200)'),
-    N('hid', 'proc', 620, 420, 'filetree = LeftHidden', { loc: L('hints', 67, 108) }),
+    N('hid', 'proc', 620, 420, 'filetree = LeftHidden', { loc: L('hints', 62, 86) }),
     N('coll', 'proc', 1000, 420, 'filetree = LeftCollapsed'),
-    N('d4', 'dec', 620, 550, 'large screen?', { loc: L('wl', 51, 59) }),
+    N('d4', 'dec', 620, 550, 'large screen?', { loc: L('wl', 51, 60) }),
     N('d6', 'dec', 300, 680, 'state? (large)'),
     N('o1', 'res', 110, 830, 'column (200 px)', { w: 170 }),
     N('o2', 'res', 300, 830, 'narrow rail', { w: 170 }),
     N('o3', 'res', 490, 830, 'not rendered', { w: 170 }),
-    N('d5', 'dec', 950, 680, 'state? (small)', { loc: L('ctrl', 102) }),
+    N('d5', 'dec', 950, 680, 'state? (small)', { loc: L('ctrl', 88) }),
     N('o4', 'res', 850, 830, 'drawer open\n+ backdrop', { w: 190 }),
     N('o5', 'res', 1060, 830, 'drawer closed\n(toggle in Code/Output bar)', { w: 210 }),
   ];
@@ -592,24 +608,20 @@ function fileTreeGraph() {
 
 function navGraph() {
   const nodes = [
-    N('s', 'start', 500, 10, 'URL query\n?panels=…'),
-    N('d1', 'dec', 500, 100, '±tabs in panels=?', { loc: L('query', 323) }),
-    N('d2', 'dec', 500, 250, 'standalone, or embed\nwith ≥ 2 file=?\n(default)', { loc: L('app', 216), w: 210 }),
-    N('exp', 'proc', 140, 420, 'navigation = Expanded', { loc: L('hints', 85, 129) }),
-    N('hid', 'proc', 860, 420, 'navigation = Hidden'),
-    N('d3', 'dec', 500, 550, '≥ 2 tabs open?', { loc: L('shell', 77) }),
-    N('d4', 'dec', 800, 680, 'navigation state?', { loc: L('shell', 77) }),
-    N('v', 'proc', 300, 810, 'visible\n(“-tabs” overridden if ≥ 2 tabs)', { w: 220 }),
-    N('n', 'res', 950, 810, 'not visible'),
-    N('d5', 'dec', 300, 930, 'small screen?', { loc: L('shell', 82) }),
-    N('o1', 'res', 140, 1060, 'tab bar +\nbreadcrumbs', { w: 170 }),
-    N('o2', 'res', 460, 1060, 'breadcrumbs only', { w: 170 }),
+    N('s', 'start', 500, 10, 'App._loadProject'),
+    N('d2', 'dec', 500, 110, 'standalone, or embed\nwith ≥ 2 file=?', { loc: L('app', 217, 766), w: 210 }),
+    N('exp', 'proc', 220, 270, 'editorNavigation = Expanded', { w: 220, loc: L('ctrl', 81) }),
+    N('hid', 'proc', 780, 270, 'editorNavigation = Hidden', { w: 220 }),
+    N('d3', 'dec', 500, 400, '≥ 2 tabs open?', { loc: L('shell', 79) }),
+    N('d4', 'dec', 800, 530, 'navigation state?', { loc: L('shell', 75) }),
+    N('v', 'proc', 300, 660, 'visible', { w: 160 }),
+    N('n', 'res', 950, 660, 'not visible'),
+    N('d5', 'dec', 300, 780, 'small screen?', { loc: L('shell', 84) }),
+    N('o1', 'res', 140, 910, 'tab bar +\nbreadcrumbs', { w: 170 }),
+    N('o2', 'res', 460, 910, 'breadcrumbs only', { w: 170 }),
   ];
   const edges = [
-    E('s', 'd1'),
-    E('d1', 'exp', '+', (c) => c.h.tabs === true),
-    E('d1', 'hid', '−', (c) => c.h.tabs === false),
-    E('d1', 'd2', 'not set', (c) => c.h.tabs === null),
+    E('s', 'd2'),
     E('d2', 'exp', 'yes', (c) => !c.ctx.embed || c.ctx.multi),
     E('d2', 'hid', 'no', (c) => c.ctx.embed && !c.ctx.multi),
     E('exp', 'd3'), E('hid', 'd3'),
@@ -625,28 +637,28 @@ function bottomGraph() {
   const w = 170;
   const nodes = [
     N('s', 'start', 700, 10, 'URL query\n?panels=…'),
-    N('d0', 'dec', 700, 100, 'small screen?\n(< 866 px)', { loc: L('hints', 82, 126) }),
-    N('sdef', 'proc', 1330, 260, 'Collapsed(problems)\nall bottom hints ignored', { w: 190, loc: L('defaults', 52) }),
-    N('dc', 'dec', 300, 250, '±console in panels=?', { loc: L('query', 323), w: 200 }),
-    N('cexp', 'proc', 110, 410, 'console = Expanded', { w, loc: L('hints', 156) }),
+    N('d0', 'dec', 700, 100, 'standalone · small?\n(< 866 px)', { loc: L('hints', 90), w: 210 }),
+    N('sdef', 'proc', 1330, 260, 'Collapsed(problems)\nall bottom hints ignored', { w: 190, loc: L('defaults', 49) }),
+    N('dc', 'dec', 300, 250, '±console in panels=?', { loc: L('query', 340), w: 200 }),
+    N('cexp', 'proc', 110, 410, 'console = Expanded', { w, loc: L('hints', 113) }),
     N('cnon', 'proc', 300, 410, 'console = non-expanded\n(embed Hidden,\nstandalone Collapsed)', { w }),
-    N('cdef', 'proc', 490, 410, 'console = default\n(embed Collapsed,\nstandalone Expanded)', { w, loc: L('defaults', 37) }),
-    N('dp', 'dec', 950, 250, '±problems in panels=?', { loc: L('query', 323), w: 200 }),
-    N('pexp', 'proc', 760, 410, 'problems = Expanded', { w, loc: L('hints', 161) }),
+    N('cdef', 'proc', 490, 410, 'console = default\n(embed Collapsed,\nstandalone Expanded)', { w, loc: L('defaults', 41, 50) }),
+    N('dp', 'dec', 950, 250, '±problems in panels=?', { loc: L('query', 340), w: 200 }),
+    N('pexp', 'proc', 760, 410, 'problems = Expanded', { w, loc: L('hints', 118) }),
     N('pnon', 'proc', 950, 410, 'problems = non-expanded\n(embed Hidden,\nstandalone Collapsed)', { w }),
-    N('pdef', 'proc', 1140, 410, 'problems = default\n(embed Collapsed,\nstandalone Expanded)', { w, loc: L('defaults', 37) }),
-    N('dm', 'dec', 625, 570, 'most visible state wins', { loc: L('hints', 180), w: 220 }),
+    N('pdef', 'proc', 1140, 410, 'problems = default\n(embed Collapsed,\nstandalone Expanded)', { w, loc: L('defaults', 41, 50) }),
+    N('dm', 'dec', 625, 570, 'most visible state wins', { loc: L('hints', 137), w: 220 }),
     N('sexp', 'proc', 325, 710, 'bottom = Expanded', { w }),
     N('scol', 'proc', 625, 710, 'bottom = Collapsed', { w }),
     N('shid', 'proc', 925, 710, 'bottom = Hidden', { w }),
-    N('dt', 'dec', 625, 840, 'which tab?', { loc: L('hints', 189) }),
+    N('dt', 'dec', 625, 840, 'which tab?', { loc: L('hints', 146) }),
     N('tpref', 'proc', 325, 980, 'preferred tab\n(last positive hint)', { w }),
     N('tvis', 'proc', 625, 980, 'tab of the more\nvisible state', { w }),
     N('tdef', 'proc', 925, 980, 'default tab\n(problems)', { w }),
-    N('da', 'dec', 625, 1120, 'analyzer on?\n(not a mobile browser)', { loc: L('bp', 110), w: 230 }),
+    N('da', 'dec', 625, 1120, 'analyzer on?\n(AnalyzerConfiguration)', { loc: L('bp', 119), w: 230 }),
     N('aon', 'proc', 375, 1260, 'show selected tab\n(Problems + Console tabs)', { w: 210 }),
     N('aoff', 'proc', 875, 1260, 'show Console only\n(no Problems tab)', { w: 210 }),
-    N('dr', 'dec', 625, 1400, 'BottomPanelState?', { loc: L('bp', 106) }),
+    N('dr', 'dec', 625, 1400, 'BottomPanelState?', { loc: L('bp', 115) }),
     N('ohid', 'res', 325, 1540, 'Hidden:\nempty div', { w }),
     N('ocol', 'res', 625, 1540, 'Collapsed:\ntab bar only', { w }),
     N('oexp', 'res', 925, 1540, 'Expanded:\ntab bar + content', { w }),
@@ -654,8 +666,8 @@ function bottomGraph() {
   const v = (c) => c.r.bottom.value;
   const edges = [
     E('s', 'd0'),
-    E('d0', 'sdef', 'small', (c) => c.ctx.small),
-    E('d0', 'dc', 'large', (c) => !c.ctx.small), E('d0', 'dp', 'large', (c) => !c.ctx.small),
+    E('d0', 'sdef', 'yes', (c) => c.ctx.small && !c.ctx.embed),
+    E('d0', 'dc', 'no', (c) => !(c.ctx.small && !c.ctx.embed)), E('d0', 'dp', 'no', (c) => !(c.ctx.small && !c.ctx.embed)),
     E('dc', 'cexp', '+', (c) => c.h.console === true), E('dc', 'cnon', '−', (c) => c.h.console === false), E('dc', 'cdef', 'not set', (c) => c.h.console === null),
     E('dp', 'pexp', '+', (c) => c.h.problems === true), E('dp', 'pnon', '−', (c) => c.h.problems === false), E('dp', 'pdef', 'not set', (c) => c.h.problems === null),
     ...['cexp', 'cnon', 'cdef', 'pexp', 'pnon', 'pdef'].map((id) => E(id, 'dm')),
@@ -709,9 +721,9 @@ function evalGraph(key, ctx, h, r) {
 /* ---------- proposal ----------
    - Only embeds are configurable (URL param `embedLayout`); standalone is a fixed layout.
    - In embeds “-” always hides (no collapsed/hidden policy).
-   - AppBar / StatusBar: standalone shows, embeds don’t. Tabs/breadcrumbs: policy “several files”, no hint.
+   - AppBar / StatusBar: standalone shows, embeds don’t. Tabs/breadcrumbs: policy “several files”, no hint. (landed: #4299)
    - File tree: hidden in embeds (“+” shows it: expanded on large, toggle button on compact). No “-”.
-   - Console/problems hints also apply on compact embeds. */
+   - Console/problems hints also apply on compact embeds. (landed: #4248) */
 const PROPOSAL_HINTS = ['console', 'problems', 'preview', 'fileTree'];
 function computeProposal(ctx, h) {
   const { embed, small } = ctx;
@@ -754,12 +766,13 @@ const PANEL_TABS = [
   { key: 'bottom', label: 'Bottom (Console + Problems)' }, { key: 'preview', label: 'Preview' }, { key: 'fileTree', label: 'FileTree' },
   { key: 'appBar', label: 'AppBar' }, { key: 'statusBar', label: 'StatusBar' }, { key: 'nav', label: 'Tabs + Breadcrumbs' },
 ];
-const ui = { hintStr: '', env: { mobile: false, multi: false, narrow: false }, tabs: {}, view: 'standalone', panel: 'bottom', gpanel: 'bottom', page: 'current',
+const ui = { hintStr: '', env: { mobile: false, multi: false, narrow: false }, tabs: {}, view: 'standalone', panel: 'bottom', gpanel: 'bottom', page: 'current', df: { trace: 'screen', node: null, cb: false },
   pu: { hintStr: '', env: { mobile: false, multi: false, narrow: false }, tabs: {}, drawer: {}, view: 'standalone' } };
-try { const saved = JSON.parse(localStorage.getItem('panel-explorer-v2') || 'null'); if (saved) Object.assign(ui, saved); } catch (_) {}
+try { const saved = JSON.parse(localStorage.getItem('panel-explorer-v3') || 'null'); if (saved) Object.assign(ui, saved); } catch (_) {}
+ui.df = Object.assign({ trace: 'screen', node: null, cb: false }, ui.df);
 ui.pu = Object.assign({ hintStr: '', env: { mobile: false, multi: false, narrow: false }, tabs: {}, drawer: {}, view: 'standalone' }, ui.pu);
 if (location.hash === '#proposal') ui.page = 'proposal'; else if (location.hash === '#current') ui.page = 'current';
-const save = () => { try { localStorage.setItem('panel-explorer-v2', JSON.stringify(ui)); } catch (_) {} };
+const save = () => { try { localStorage.setItem('panel-explorer-v3', JSON.stringify(ui)); } catch (_) {} };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ctxOf = (v, st = ui) => ({ embed: v.embed, small: v.small, mobile: st.env.mobile, multi: st.env.multi, narrow: st.env.narrow, tab: st.tabs[v.id] || 'code' });
 const loc = (w) => `<button class="loc" data-copy="${ROOT}${F[w.f]}:${w.line}" title="${ROOT}${F[w.f]}:${w.line} (click to copy)">${esc(F[w.f].split('/').pop())}:${w.line}</button> <span class="mono">${esc(w.sym)}</span>`;
@@ -775,7 +788,7 @@ function controlsHTML(h) {
   const tog = (k, t, s) => `<label class="toggle"><input type="checkbox" data-env="${k}" ${ui.env[k] ? 'checked' : ''}> ${t} <small>${s}</small></label>`;
   return `
     <div class="row"><span class="label">Panel hints</span><div class="matrix">${matrix}</div></div>
-    <div class="row"><span class="label"></span><span class="caption">− = <code>-panel</code> · · = not set · + = <code>+panel</code>. Hints are applied in click order, like in the URL (the last positive console/problems hint selects the tab).</span></div>
+    <div class="row"><span class="label"></span><span class="caption">− = <code>-panel</code> · · = not set · + = <code>+panel</code>. Hints are applied in click order, like in the URL (the last positive console/problems hint selects the tab). ${REMOVED_PANELS.map((q) => `<code>${q}</code>`).join(', ')} were removed from <code>panels=</code> in #4299 and are ignored now.</span></div>
     <div class="row"><span class="label">Environment</span>
       ${tog('mobile', 'Mobile browser', '(user agent → analyzer off)')}
       ${tog('multi', 'several <code>file=</code>', '(≥ 2 tabs)')}
@@ -929,23 +942,234 @@ function chartHTML(results) {
 }
 
 const FINDINGS = [
-  { t: 'There is no “compact” layout — there are four independent axes', p: 'Mode (embed=true), viewport width (< 866 px = “smallScreen”, your “mobile”), mobile browser by user agent (only turns the analyzer / Problems tab off) and footer width (< 500 px = “compact”, footer only). Each is evaluated in a different place.',
-    w: [W('query', 53, 'isEmbeddedUri'), W('app', 68, 'minLargeScreenWidth'), W('analyzer', 11, 'analyzerEnabledByDefault'), W('footer', 69, '_isCompact')] },
-  { t: 'The PanelLayout enum loses the mode on small screens', p: 'standalone | embed | smallScreen: embed·small and standalone·small are both “smallScreen”. That is why `mode` and `isSmallScreen` are additionally passed around separately, and `layout` itself is only used for a single `== smallScreen` check in PanelHints.',
-    w: [W('hints', 82, '_buildEmbedLayout'), W('ctrl', 108, 'updateScreenSize')] },
-  { t: '_buildEmbedLayout and _buildStandaloneLayout are near duplicates', p: 'The only real difference is what “not visible” looks like (embed: Hidden, standalone: Collapsed) — except for appbar/statusbar/tabs (always Hidden). This could be one parameter “nonVisibleKind” per panel.',
-    w: [W('hints', 61, '_buildEmbedLayout'), W('hints', 102, '_buildStandaloneLayout')] },
-  { t: 'The small-screen rule applies on load only, not on resize', p: 'On start, bottom hints are ignored on small screens (always Collapsed). updateScreenSize never touches the bottom area, though: large → small leaves it Expanded, small → large leaves it Collapsed. The file tree, in contrast, has a memory (_largeScreenFileTree).',
-    w: [W('ctrl', 108, 'updateScreenSize'), W('hints', 126, 'small gate for bottom')] },
-  { t: 'The preview state is overridden at runtime on small screens', p: 'The computed preview state (including the -preview hint) has no visible effect on small screens: _PreviewSplitListenable replaces it with the Code/Output tab. The hint lies dormant until you switch back to large.',
-    w: [W('wl', 279, '_PreviewSplitListenable')] },
-  { t: 'Mobile browser: the Problems tab is removed only at render time', p: 'Hint resolution does not know about the analyzer. Result: “-console” in a mobile browser resolves to Problems = Expanded, but Console is forced as the displayed tab → the console is open although you wanted it hidden. Better: make the analyzer policy an input of the resolution.',
-    w: [W('bp', 110, 'activeTab'), W('hints', 146, '_resolveBottomPanel')] },
-  { t: 'AppBar.isEmbedMode is dead code', p: 'The component has an (isEmbedMode, isSmallScreen) switch, but app.dart never passes isEmbedMode. Embed behavior comes entirely from PanelVisibility + defaults; the Code/Output bar is built separately in app.dart.',
-    w: [W('appbar', 75, 'AppBar.build'), W('app', 883, 'SmallScreenTabBar')] },
-  { t: 'Duplicate rule for the tabs/breadcrumbs default', p: '“Standalone → visible, embed → only with ≥ 2 files” lives in app.dart (always passed explicitly) and again — differently — in panel_defaults.dart. On top of that, EditorShell overrides the result at runtime as soon as ≥ 2 tabs are open.',
-    w: [W('app', 216, 'showEditorNavigation'), W('defaults', 33, 'editorNavigation'), W('shell', 77, 'PanelVisibility.visible')] },
+  { t: 'There is no “compact” layout: there are four independent axes', p: 'Mode (embed=true), viewport width (< 866 px = “smallScreen”, your “mobile”), mobile browser by user agent (only turns the analyzer / Problems tab off) and footer width (< 500 px = “compact”, footer only). Each is evaluated in a different place, and only the first two reach PanelLayoutController.',
+    w: [W('query', 58, 'isEmbeddedUri'), W('app', 69, 'minLargeScreenWidth'), W('analyzer', 11, 'analyzerEnabledByDefault'), W('footer', 71, '_isCompact')] },
+  { t: 'Screen size and mode are each held twice', p: '_isLargeScreen (App) and PanelLayoutController.layout describe the same fact. _updateScreenSize writes both in one setState. AppBar, Footer, SmallScreenTabBar and PreviewContainer read the App copy as props; WorkspaceLayout, EditorShell and _FileTreePanel listen to the controller copy. The same goes for _isEmbedMode vs. PanelLayoutController.mode. See “Data flow” below.',
+    w: [W('app', 391, '_updateScreenSize'), W('app', 160, 'PanelLayoutController(mode:, isSmallScreen:)'), W('wl', 47, 'panels.mode'), W('app', 910, 'visible: !_isEmbedMode')] },
+  { t: 'The PanelLayout enum loses the mode on small screens', p: 'standalone | embed | smallScreen: embed·small and standalone·small are both “smallScreen”. That is why `mode` is kept separately next to `layout`, and PanelHints only checks `layout == smallScreen` in the standalone builder (file tree and bottom gate).',
+    w: [W('hints', 85, '_buildStandaloneLayout'), W('ctrl', 102, 'updateScreenSize')] },
+  { t: '_buildEmbedLayout and _buildStandaloneLayout are near duplicates', p: 'With appbar/statusbar/tabs gone (#4299) and the embed small-screen gate gone (#4248), the only differences are what “−” means (embed: Hidden, standalone: Collapsed; file tree on small: Hidden) and the standalone small-screen bottom gate. One builder with a per-mode “nonVisible” policy would do.',
+    w: [W('hints', 54, '_buildEmbedLayout'), W('hints', 76, '_buildStandaloneLayout')] },
+  { t: 'The small-screen rule applies on load only, not on resize', p: 'On start, standalone small screens ignore bottom hints (always Collapsed). updateScreenSize never touches the bottom area, though: large → small leaves it Expanded, small → large leaves it Collapsed. The file tree, in contrast, has a memory (_largeScreenFileTree).',
+    w: [W('ctrl', 92, 'updateScreenSize'), W('hints', 90, 'standalone small gate for bottom')] },
+  { t: 'The preview state is overridden at runtime on small screens', p: 'The computed preview state (including the -preview hint) has no visible effect on small screens: _PreviewSplitListenable replaces it with the Code/Output tab. That tab (_selectedSmallScreenTab) lives in the App, not in the controller, and has five writers (tab bar, file open, open console, preview start, …).',
+    w: [W('wl', 290, '_PreviewSplitListenable'), W('app', 147, '_selectedSmallScreenTab'), W('app', 404, '_onPreviewStateChanged')] },
+  { t: 'Mobile browser: the Problems tab is removed only at render time', p: 'Hint resolution does not know about the analyzer. Result: “-console” in a mobile browser resolves to Problems = Expanded, but BottomPanel forces Console as the displayed tab → the console is open although you wanted it hidden. Better: make the analyzer policy an input of the resolution.',
+    w: [W('bp', 119, 'activeTab'), W('hints', 103, '_resolveBottomPanel')] },
+  { t: 'Triple rule for the tabs/breadcrumbs default', p: '“Standalone → visible, embed → only with ≥ 2 files” is computed in app.dart twice (load and SDK switch, always passed explicitly) and again, differently, as the fallback in panel_defaults.dart. On top of that, EditorShell shows the bar anyway as soon as ≥ 2 tabs are open.',
+    w: [W('app', 217, 'showEditorNavigation (load)'), W('app', 766, 'showEditorNavigation (SDK switch)'), W('defaults', 33, 'editorNavigation'), W('shell', 79, 'PanelVisibility.visible')] },
+  { t: 'Parts of the layout logic depend on the SplitPanel parent', p: 'BottomPanel and PreviewContainer call SplitPanel.of(context) for canCollapse / collapse() / expand() and the preview rail. They only work inside a SplitPanel and talk to the panel controller indirectly through SplitPanel.onStateChanged.',
+    w: [W('bp', 110, 'SplitPanel.of'), W('prev', 143, 'SplitPanel.of'), W('split', 219, 'SplitPanel.of')] },
 ];
+/* ---------- data flow (props drilling) ----------
+   How the panel inputs travel from the browser / URL through App state into the widgets.
+   kind: prop = constructor parameter · listen = ValueListenable / ListenableBuilder · inherited = InheritedComponent .of(context)
+         slot = component built by App and handed in as a child · cb = callback / write back up */
+const DF_LANES = [
+  { y: 0, h: 96, t: 'Inputs · browser + URL' },
+  { y: 112, h: 92, t: 'App state · _AppState fields' },
+  { y: 220, h: 104, t: 'Shared holders' },
+  { y: 340, h: 92, t: 'App children · built in App._build*' },
+  { y: 448, h: 92, t: 'Inside WorkspaceLayout' },
+  { y: 556, h: 92, t: 'Slots · built by App, mounted inside the splits' },
+  { y: 664, h: 92, t: 'Inside EditorShell' },
+  { y: 772, h: 92, t: 'Bottom panel' },
+];
+const DN = (id, lane, cx, title, sub, loc, w = 200) => ({ id, lane, cx, title, sub, loc, w });
+const DF_NODES = [
+  DN('in_embed', 0, 130, 'embed=true', 'URL', ['query', 58]),
+  DN('in_hints', 0, 360, 'panels= · split=', 'URL', ['query', 340]),
+  DN('in_files', 0, 590, 'file= (distinct count)', 'URL', ['req', 155]),
+  DN('in_width', 0, 820, 'innerWidth ≥ 866', 'window + resize', ['app', 69]),
+  DN('in_ua', 0, 1050, 'userAgent', 'isMobileBrowser()', ['browser', 14]),
+  DN('in_w500', 0, 1280, 'innerWidth < 500', 'Footer’s own listener', ['footer', 71]),
+  DN('s_embed', 1, 130, '_isEmbedMode', 'bool, fixed', ['app', 157]),
+  DN('s_req', 1, 360, 'ProjectRequest', '.panels · .initialSplitRatio · .files', ['req', 149], 220),
+  DN('s_tab', 1, 590, '_selectedSmallScreenTab', 'code | output', ['app', 147], 210),
+  DN('s_large', 1, 820, '_isLargeScreen', 'bool, setState on resize', ['app', 112]),
+  DN('s_an', 1, 1050, '_enableAnalyzer', 'bool, fixed', ['app', 156]),
+  DN('c_panels', 2, 470, 'PanelLayoutController _panels', 'mode · layout · preview · fileTree · bottom · editorNavigation', ['ctrl', 16], 400),
+  DN('c_an', 2, 1050, 'AnalyzerConfiguration', 'InheritedComponent', ['app', 787], 210),
+  DN('w_appbar', 3, 130, 'AppBar', 'in PanelVisibility #app-bar-panel', ['app', 908], 210),
+  DN('w_stb', 3, 380, 'SmallScreenTabBar', 'Code / Output / 📁', ['app', 919]),
+  DN('w_wl', 3, 700, 'WorkspaceLayout', 'fileTree · editor · preview slots', ['app', 864], 220),
+  DN('w_footer', 3, 1280, 'Footer', 'in PanelVisibility #status-bar-panel', ['app', 934], 220),
+  DN('n_ftpanel', 4, 130, '_FileTreePanel', 'drawer role + focus trap', ['wl', 166]),
+  DN('n_ftsplit', 4, 380, 'SplitPanel · file tree', 'useRatio: false', ['wl', 54]),
+  DN('n_pvsplit', 4, 700, 'SplitPanel · preview', '← _PreviewSplitListenable', ['wl', 70], 220),
+  DN('l_ft', 5, 130, 'FileTreeView', 'no panel props', ['app', 1029]),
+  DN('l_shell', 5, 560, 'EditorShell', 'editor slot of the preview split', ['app', 852], 220),
+  DN('l_prev', 5, 1000, 'PreviewContainer', 'preview slot (rail, device mode)', ['app', 1046], 220),
+  DN('n_nav', 6, 380, 'PanelVisibility #editor-navigation', '→ EditorTabBar · EditorBreadcrumbs', ['shell', 77], 270),
+  DN('n_bsplit', 6, 720, 'SplitPanel · bottom', 'vertical, canCollapseRight', ['shell', 119], 220),
+  DN('l_bp', 7, 720, 'BottomPanel', 'bottomPanel slot of EditorShell', ['app', 979], 220),
+  DN('l_bpt', 7, 1050, 'BottomPanelTabs', 'tabs or console header', ['bp', 123], 200),
+];
+/* tr = traces the edge belongs to */
+const DE = (a, b, kind, what, at, tr) => ({ a, b, kind, what, at, tr });
+const DF_EDGES = [
+  DE('in_embed', 's_embed', 'prop', 'QueryParameters.isEmbeddedUri(initialUri)', ['app', 157], ['embed']),
+  DE('in_hints', 's_req', 'prop', 'ProjectRequest.fromUri → PresentationParameters (_validatePanels, _validateSplit)', ['query', 340], ['hints']),
+  DE('in_files', 's_req', 'prop', 'request.files', ['req', 155], ['nav']),
+  DE('in_width', 's_large', 'prop', 'initState + _updateScreenSize (resize listener)', ['app', 391], ['screen']),
+  DE('in_ua', 's_an', 'prop', 'analyzerEnabledByDefault() = !isMobileBrowser()', ['analyzer', 11], ['analyzer']),
+  DE('in_w500', 'w_footer', 'prop', '_FooterState._isCompact, own resize subscription (bypasses App)', ['footer', 71], ['screen']),
+
+  DE('s_embed', 'c_panels', 'prop', 'mode: WorkspaceMode (ctor) · showEditorNavigation: !_isEmbedMode || files > 1 (applyInitialDefaults)', ['app', 160], ['embed', 'nav']),
+  DE('s_req', 'c_panels', 'prop', 'applyInitialDefaults(hints: request.panels, previewRatio: initialSplitRatio, showEditorNavigation) on load and on SDK switch', ['app', 215], ['hints', 'nav']),
+  DE('s_large', 'c_panels', 'prop', 'isSmallScreen (ctor) + updateScreenSize() in the same setState: second copy of the screen size', ['app', 394], ['screen']),
+  DE('s_an', 'c_an', 'prop', 'AnalyzerConfiguration(enabled: _enableAnalyzer) wraps the whole tree', ['app', 787], ['analyzer']),
+
+  DE('s_embed', 'w_appbar', 'prop', 'PanelVisibility(visible: !_isEmbedMode)', ['app', 910], ['embed']),
+  DE('s_large', 'w_appbar', 'prop', 'AppBar.isSmallScreen', ['app', 912], ['screen']),
+  DE('s_large', 'w_stb', 'prop', 'mounted only if showNavigation && !_isLargeScreen', ['app', 919], ['screen']),
+  DE('s_tab', 'w_stb', 'prop', 'selectedTab', ['app', 923], ['tab']),
+  DE('c_panels', 'w_stb', 'listen', 'ValueListenableBuilder(fileTreeListenable) → isFileTreeExpanded', ['app', 921], ['controller']),
+  DE('s_embed', 'w_footer', 'prop', 'PanelVisibility(visible: !_isEmbedMode)', ['app', 936], ['embed']),
+  DE('s_large', 'w_footer', 'prop', 'Footer.isSmallScreen', ['app', 940], ['screen']),
+  DE('c_panels', 'w_wl', 'prop', 'panels: _panels · rebuilds on layoutListenable · panels.mode → embed min/max split', ['wl', 47], ['controller', 'screen', 'embed']),
+  DE('s_tab', 'w_wl', 'prop', 'showOutput: _selectedSmallScreenTab == output', ['app', 869], ['tab']),
+
+  DE('w_wl', 'n_ftpanel', 'prop', 'controller: panels (listens fileTree + layout itself)', ['wl', 182], ['controller', 'screen']),
+  DE('w_wl', 'n_ftsplit', 'listen', 'state: fileTreeListenable · canCollapseLeft: isLargeScreen', ['wl', 55], ['controller', 'screen']),
+  DE('w_wl', 'n_pvsplit', 'prop', '_PreviewSplitListenable(previewListenable, isLargeScreen, showOutput) · canCollapseRight · keepHiddenPaneLaidOut · min/max by mode', ['wl', 71], ['controller', 'screen', 'tab', 'embed']),
+  DE('n_ftsplit', 'n_pvsplit', 'slot', 'right: workspace content (inert while the drawer is open)', ['wl', 62], ['screen']),
+  DE('n_ftpanel', 'l_ft', 'slot', 'child: fileTree (from WorkspaceLayout.fileTree)', ['wl', 61], []),
+  DE('n_pvsplit', 'l_shell', 'slot', 'left: editor (from WorkspaceLayout.editor)', ['wl', 84], []),
+  DE('n_pvsplit', 'l_prev', 'inherited', 'right: preview · SplitPanel.of → isPanelCollapsed (rail), canCollapse, collapse()/expand()', ['prev', 143], ['controller', 'screen']),
+
+  DE('c_panels', 'l_shell', 'prop', 'panelController: _panels (passed by App, not through WorkspaceLayout)', ['app', 860], ['controller']),
+  DE('l_shell', 'n_nav', 'listen', 'editorNavigationListenable + openTabs.length > 1 · layoutListenable → tab bar only on large screens', ['shell', 75], ['controller', 'nav', 'screen']),
+  DE('l_shell', 'n_bsplit', 'listen', 'state: bottomSplitListenable (derived from bottom)', ['shell', 122], ['controller']),
+  DE('n_bsplit', 'l_bp', 'inherited', 'right: bottomPanel · SplitPanel.of → canCollapse', ['bp', 110], ['controller']),
+  DE('c_panels', 'l_bp', 'prop', 'panelController: _panels · ListenableBuilder(bottomListenable)', ['app', 980], ['controller']),
+  DE('c_an', 'l_bp', 'inherited', 'isEnabledOf → activeTab forced to console when off', ['bp', 119], ['analyzer']),
+  DE('c_an', 'l_bpt', 'inherited', 'isEnabledOf → tabs vs. console header', ['bpt', 52], ['analyzer']),
+  DE('l_bp', 'l_bpt', 'prop', 'activeTab · isCollapsed · onSelectTab · onCollapse / onExpand (only if canCollapse)', ['bp', 123], ['controller', 'analyzer']),
+  DE('s_embed', 'l_prev', 'prop', 'initialDeviceMode: embed || small → current, else mobile', ['app', 1052], ['embed']),
+  DE('s_large', 'l_prev', 'prop', 'initialDeviceMode: embed || small → current, else mobile', ['app', 1052], ['screen']),
+
+  DE('w_stb', 's_tab', 'cb', 'onTabSelected → closeSmallScreenFileTree + setState(tab)', ['app', 926], ['tab']),
+  DE('w_stb', 'c_panels', 'cb', 'onToggleFileTree: _panels.toggleFileTree (also in embeds → bug)', ['app', 925], ['controller']),
+  DE('n_ftsplit', 'c_panels', 'cb', 'onStateChanged: updateFileTree', ['wl', 56], ['controller']),
+  DE('n_ftpanel', 'c_panels', 'cb', 'Escape · backdrop click → closeSmallScreenFileTree', ['wl', 237], ['controller']),
+  DE('n_pvsplit', 'c_panels', 'cb', 'onStateChanged: updatePreview', ['wl', 76], ['controller']),
+  DE('l_ft', 'c_panels', 'cb', 'onFileOpened → closeSmallScreenFileTree', ['app', 1033], ['controller']),
+  DE('l_ft', 's_tab', 'cb', 'onFileOpened → tab = code', ['app', 1035], ['tab']),
+  DE('l_prev', 's_tab', 'cb', 'onOpenConsole → _openConsole → tab = code, then OpenConsoleEvent', ['app', 1070], ['tab']),
+  DE('l_prev', 'c_panels', 'cb', 'preview start (App listener _onPreviewStateChanged) → expandPreview, tab = output', ['app', 404], ['controller', 'tab']),
+  DE('n_bsplit', 'c_panels', 'cb', 'onStateChanged: updateBottomSplit', ['shell', 123], ['controller']),
+  DE('l_bp', 'c_panels', 'cb', 'openBottomPanel / collapseBottomPanel · OpenConsoleEvent → openBottomPanel(console)', ['bp', 93], ['controller']),
+];
+const DF_TRACES = [
+  { k: 'all', l: 'Everything' },
+  { k: 'embed', l: 'Mode (embed)' },
+  { k: 'screen', l: 'Screen size' },
+  { k: 'controller', l: 'PanelLayoutController' },
+  { k: 'hints', l: 'URL hints' },
+  { k: 'nav', l: 'Editor navigation' },
+  { k: 'tab', l: 'Code/Output tab' },
+  { k: 'analyzer', l: 'Analyzer' },
+];
+const DF_NOTES = [
+  'Screen size has two sources of truth: AppBar, Footer, SmallScreenTabBar and PreviewContainer get <code>_isLargeScreen</code> as a prop; WorkspaceLayout, EditorShell and _FileTreePanel listen to <code>panels.layoutListenable</code>. Footer adds a third breakpoint of its own.',
+  'Mode works the same way: <code>_isEmbedMode</code> drives AppBar/Footer visibility, the preview device mode and showEditorNavigation, while <code>panels.mode</code> drives hint resolution and the split limits in WorkspaceLayout.',
+  'The controller is passed wide, not deep: App builds EditorShell, BottomPanel, FileTreeView and PreviewContainer itself and hands them down as slots, so <code>_panels</code> goes straight from App to each of them. WorkspaceLayout only drills into its own internals (_FileTreePanel, _PreviewSplitListenable).',
+  'The Code/Output tab is not part of the controller although it overrides the preview split: <code>_selectedSmallScreenTab</code> lives in App, reaches WorkspaceLayout as <code>showOutput</code>, and is written by five callbacks.',
+  'BottomPanel and PreviewContainer reach the layout through two side channels: <code>SplitPanel.of(context)</code> (collapse/expand, rail) and <code>AnalyzerConfiguration.isEnabledOf</code>. Neither shows up in their constructors.',
+];
+function dfLayout() {
+  const byId = {};
+  for (const n of DF_NODES) {
+    const lane = DF_LANES[n.lane];
+    n.h = 52; n.x = n.cx - n.w / 2; n.y = lane.y + (lane.h - n.h) / 2 + 8;
+    byId[n.id] = n;
+  }
+  return byId;
+}
+function dfActive(st) {
+  const tr = st.trace, sel = st.node;
+  const show = (e) => e.kind !== 'cb' || st.cb;
+  const on = new Set();
+  DF_EDGES.forEach((e, i) => {
+    if (!show(e)) return;
+    if (sel) { if (e.a === sel || e.b === sel) on.add(i); }
+    else if (tr === 'all' || e.tr.includes(tr)) on.add(i);
+  });
+  return on;
+}
+function dfSVG(st) {
+  const byId = dfLayout();
+  const on = dfActive(st);
+  const W = 1420, H = DF_LANES[DF_LANES.length - 1].y + DF_LANES[DF_LANES.length - 1].h + 6;
+  const lanes = DF_LANES.map((l) => `<rect class="lane" x="2" y="${l.y + 2}" width="${W - 4}" height="${l.h - 4}" rx="8"/><text class="lane-t" x="12" y="${l.y + 16}">${esc(l.t)}</text>`).join('');
+  const nodesOn = new Set();
+  on.forEach((i) => { nodesOn.add(DF_EDGES[i].a); nodesOn.add(DF_EDGES[i].b); });
+  if (st.node) nodesOn.add(st.node);
+  const anyOn = on.size > 0 || !!st.node;
+  const order = DF_EDGES.map((e, i) => i).filter((i) => DF_EDGES[i].kind !== 'cb' || st.cb).sort((p, q) => (on.has(p) ? 1 : 0) - (on.has(q) ? 1 : 0));
+  // Offset parallel edges between the same lanes so they do not overlap completely.
+  const edges = order.map((i) => {
+    const e = DF_EDGES[i], a = byId[e.a], b = byId[e.b];
+    const up = a.y > b.y;
+    const sameLane = a.lane === b.lane;
+    const off = ((i * 37) % 5 - 2) * 9;
+    let d;
+    if (sameLane) {
+      const x1 = a.cx < b.cx ? a.x + a.w : a.x, x2 = a.cx < b.cx ? b.x : b.x + b.w, y = a.y + a.h / 2;
+      d = `M${x1},${y} L${x2 - Math.sign(x2 - x1) * 3},${y}`;
+    } else if (!up) {
+      const x1 = a.cx + off, y1 = a.y + a.h, x2 = b.cx + off, y2 = b.y;
+      const dy = Math.max(30, (y2 - y1) * 0.45);
+      d = `M${x1},${y1} C${x1},${y1 + dy} ${x2},${y2 - dy} ${x2},${y2 - 3}`;
+    } else {
+      const x1 = a.cx + 40 + off, y1 = a.y, x2 = b.cx + 60 + off, y2 = b.y + b.h;
+      const dy = Math.max(30, (y1 - y2) * 0.45);
+      d = `M${x1},${y1} C${x1},${y1 - dy} ${x2},${y2 + dy} ${x2},${y2 + 3}`;
+    }
+    const isOn = on.has(i);
+    const mk = isOn ? (e.kind === 'cb' ? 'df-cb' : 'df-on') : 'df-off';
+    return `<path class="e k-${e.kind} ${isOn ? 'on' : ''}" d="${d}" marker-end="url(#${mk})"><title>${esc(`${e.a} → ${e.b}: ${e.what}`)}</title></path>`;
+  }).join('');
+  const nodes = DF_NODES.map((n) => {
+    const cls = ['node', nodesOn.has(n.id) ? 'on' : anyOn ? 'dim' : '', st.node === n.id ? 'sel' : ''].join(' ');
+    const loc = `${F[n.loc[0]].split('/').pop()}:${n.loc[1]}`;
+    return `<g class="${cls}" data-df-node="${n.id}"><rect class="n" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="7"/>
+      <text class="nt b" x="${n.cx}" y="${n.y + 17}">${esc(n.title)}</text>
+      <text class="nt" x="${n.cx}" y="${n.y + 31}" style="font-size:10.5px;fill:var(--muted)">${esc(n.sub)}</text>
+      <text class="nl" x="${n.cx}" y="${n.y + 45}">${esc(loc)}</text></g>`;
+  }).join('');
+  return `<svg class="df" viewBox="0 0 ${W} ${H}" role="img" aria-label="Data flow of the panel state">
+    <defs>
+      <marker id="df-off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="m-off" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="df-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="m-on" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="df-cb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="m-cb" d="M0,0 L10,5 L0,10 z"/></marker>
+    </defs>${lanes}${edges}${nodes}</svg>`;
+}
+const KIND_LABEL = { prop: 'prop', listen: 'listenable', inherited: 'inherited', slot: 'slot', cb: 'callback ↑' };
+function dataflowHTML() {
+  const st = ui.df;
+  const on = dfActive(st);
+  const name = (id) => DF_NODES.find((n) => n.id === id).title;
+  const rows = DF_EDGES.map((e, i) => ({ e, i })).filter(({ i }) => on.has(i)).map(({ e }) =>
+    `<tr><td class="mono">${esc(name(e.a))} → ${esc(name(e.b))}</td><td><span class="kind k-${e.kind}">${KIND_LABEL[e.kind]}</span></td><td>${esc(e.what)}</td><td>${loc(W(e.at[0], e.at[1], ''))}</td></tr>`).join('');
+  const chips = DF_TRACES.map((t) => `<button class="chip-btn ${!st.node && st.trace === t.k ? 'active' : ''}" data-df-trace="${t.k}">${t.l}</button>`).join('');
+  const sel = st.node ? `<span class="caption">Selected: <b class="mono">${esc(name(st.node))}</b> (click it again or pick a trace to clear)</span>` : '';
+  return `<h2>Data flow · how the panel state is passed down</h2>
+    <p class="caption" style="margin:0 0 10px">From the inputs (top) through App state and the shared holders to the widgets that render the panels. Pick a trace or click a node to highlight its edges. Orange edges are callbacks that write the state back.</p>
+    <div class="panel-tabs">${chips}<label class="toggle"><input type="checkbox" data-df-cb ${st.cb ? 'checked' : ''}> callbacks <small>(write path ↑)</small></label>${sel}</div>
+    <div class="chart-wrap">${dfSVG(st)}</div>
+    <div class="chart-legend">
+      <span><svg width="38" height="12"><path d="M2,6 L36,6" stroke="currentColor"/></svg> prop (constructor)</span>
+      <span><svg width="38" height="12"><path d="M2,6 L36,6" stroke="currentColor" stroke-dasharray="7 4"/></svg> listenable</span>
+      <span><svg width="38" height="12"><path d="M2,6 L36,6" stroke="currentColor" stroke-dasharray="2 4" stroke-linecap="round"/></svg> InheritedComponent .of()</span>
+      <span><svg width="38" height="12"><path d="M2,6 L36,6" stroke="currentColor" stroke-dasharray="12 4 2 4"/></svg> slot (child built by App)</span>
+      <span><svg width="38" height="12"><path d="M2,6 L36,6" stroke="#d9822b" stroke-width="2"/></svg> callback ↑</span>
+    </div>
+    ${rows ? `<table class="df-table"><thead><tr><th>Edge</th><th>Channel</th><th>What is passed</th><th>Where</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="caption">Pick a trace or click a node to list its edges.</p>'}
+    <h2 style="margin-top:16px">What the graph shows</h2>
+    <div class="rules">${DF_NOTES.map((n) => `<span class="caption" style="color:var(--text)">${n}</span>`).join('')}</div>`;
+}
 const findsHTML = () => FINDINGS.map((f) => `<div class="find"><h4>${esc(f.t)}</h4><p>${esc(f.p)}</p><div class="where">${f.w.map(loc).join(' · ')}</div></div>`).join('');
 
 function render() {
@@ -955,6 +1179,7 @@ function render() {
   document.getElementById('views').innerHTML = viewsHTML(results);
   document.getElementById('flow').innerHTML = flowHTML(results);
   document.getElementById('chart').innerHTML = chartHTML(results);
+  document.getElementById('dataflow').innerHTML = dataflowHTML();
   document.getElementById('finds').innerHTML = findsHTML();
   document.getElementById('bugs').innerHTML = bugsHTML();
   renderProposal();
@@ -964,13 +1189,18 @@ function render() {
 
 /* ---------- bugs (current implementation) ---------- */
 const BUGS = [
-  { t: 'File tree button is displayed on compact mobile (embed)', p: 'SmallScreenTabBar always receives onToggleFileTree, so the 📁 button appears in the Code/Output bar on every small screen — also in embeds, where the file tree is hidden by default and not meant to be used. Visible in “Embed · Small” (red outline).',
-    w: [W('app', 889, 'SmallScreenTabBar(onToggleFileTree: _panels.toggleFileTree)'), W('stb', 42, 'if (onToggleFileTree != null)')] },
-  { t: 'Problems/console hints are ignored in embed compact', p: '_buildEmbedLayout returns defaults.bottom on small screens before looking at the console/problems hints, so +console, -problems etc. do nothing in “Embed · Small”. For standalone this is by design (and goes away with the proposal, because standalone is no longer configurable).',
-    w: [W('hints', 82, 'PanelHints._buildEmbedLayout (defaults.layout == smallScreen ? defaults.bottom : …)')] },
+  { t: 'File tree button is displayed on compact mobile (embed)', p: 'SmallScreenTabBar always receives onToggleFileTree, so the 📁 button appears in the Code/Output bar on every small screen. That includes embeds, where the file tree is hidden by default and not meant to be used. Visible in “Embed · Small” (red outline).',
+    w: [W('app', 925, 'SmallScreenTabBar(onToggleFileTree: _panels.toggleFileTree)'), W('stb', 42, 'if (onToggleFileTree != null)')] },
 ];
-const bugsHTML = () => `<h2>Known bugs in the current implementation <span class="caption">— fixed in the Proposal</span></h2><div class="bugs">${
-  BUGS.map((b) => `<div class="bug-item"><h4>${esc(b.t)}</h4><p>${esc(b.p)}</p><div class="where">${b.w.map(loc).join(' · ')}</div></div>`).join('')}</div>`;
+const FIXED = [
+  { t: 'Problems/console hints were ignored in embed compact', p: 'Fixed in #4248: _buildEmbedLayout now always calls _resolveBottomPanel.', w: [W('hints', 65, 'PanelHints._buildEmbedLayout')] },
+  { t: 'appbar / statusbar / tabs were configurable through panels=', p: 'Removed in #4299. AppBar and StatusBar follow !_isEmbedMode directly, tabs/breadcrumbs follow showEditorNavigation.', w: [W('query', 380, 'enum WorkspacePanel')] },
+  { t: 'AppBar.isEmbedMode was dead code', p: 'The unused parameter and its switch branches are gone. AppBar only takes isSmallScreen and onSelectExample.', w: [W('appbar', 80, 'AppBar.build')] },
+];
+const bugsHTML = () => `<h2>Known bugs in the current implementation <span class="caption">(fixed in the Proposal)</span></h2><div class="bugs">${
+  BUGS.map((b) => `<div class="bug-item"><h4>${esc(b.t)}</h4><p>${esc(b.p)}</p><div class="where">${b.w.map(loc).join(' · ')}</div></div>`).join('')}</div>
+  <h2 style="margin-top:14px">Already fixed on main</h2><div class="bugs">${
+  FIXED.map((b) => `<div class="find" style="border-left-color:var(--fix)"><h4 style="color:var(--fix)">✓ ${esc(b.t)}</h4><p>${esc(b.p)}</p><div class="where">${b.w.map(loc).join(' · ')}</div></div>`).join('')}</div>`;
 
 /* ---------- proposal page ---------- */
 const PVIEWS = [
@@ -997,7 +1227,7 @@ function pControlsHTML(h) {
     <div class="row"><span class="label">embedLayout</span><div class="matrix">${matrix}</div></div>
     <div class="row"><span class="label"></span><div class="rules">
       <span class="caption">URL param <code>embedLayout=</code> applies to <b>embeds only</b>; standalone is a fixed layout and ignores it. <code>−</code> always hides (no collapsed/hidden policy), <code>+</code> expands/shows. Hints are applied in click order.</span>
-      <span class="caption">Not configurable anymore: app bar + status bar (standalone shows them, embeds don’t) and tabs/breadcrumbs (embeds: only with several files; standalone: always).</span>
+      <span class="caption">✓ Already on main (#4299): app bar + status bar are not configurable (standalone shows them, embeds don’t), tabs/breadcrumbs neither (embeds: only with several files; standalone: always). ✓ Console/problems hints on compact embeds (#4248).</span>
       <span class="caption">File tree: hidden in embeds. <code>+filetree</code> shows it — expanded on large screens, as 📁 button in the Code/Output bar on compact. <code>−</code> is not used.</span>
     </div></div>
     <div class="row"><span class="label">Environment</span>
@@ -1018,8 +1248,8 @@ function renderProposal() {
   document.getElementById('p-views').innerHTML = viewsHTML(results, st, true);
 }
 const SUBS = {
-  current: 'Mirrors the panel logic in <code>dartpad_frontend</code> (current <code>main</code>): URL parsing → defaults → hints → render. Pick hints below, compare the four views, then follow the decision path per panel — as a step ladder or as the full flowchart.',
-  proposal: 'Proposal: only embeds are configurable (<code>embedLayout=</code>), standalone is a fixed layout, and the two bugs from the current version are fixed. Pick hints and compare the four layouts.',
+  current: 'Mirrors the panel logic in <code>pkgs/dartpad_frontend</code> (current <code>main</code>, after #4248 and #4299): URL parsing → defaults → hints → render. Pick hints below, compare the four views, follow the decision path per panel (step ladder or flowchart), and see how the state is passed down to the widgets in “Data flow”.',
+  proposal: 'Proposal: only embeds are configurable (<code>embedLayout=</code>), standalone is a fixed layout, “−” always hides, and the remaining file tree button bug is fixed. Parts of it have already landed on main (marked ✓). Pick hints and compare the four layouts.',
 };
 function renderChrome() {
   document.getElementById('sub').innerHTML = SUBS[ui.page];
@@ -1030,9 +1260,12 @@ function renderChrome() {
 }
 
 document.addEventListener('click', (e) => {
+  const dn = e.target.closest('[data-df-node]');
+  if (dn) { ui.df.node = ui.df.node === dn.dataset.dfNode ? null : dn.dataset.dfNode; render(); return; }
   const t = e.target.closest('button, .view, .cmp');
   if (!t) return;
   if (t.dataset.copy) { try { navigator.clipboard.writeText(t.dataset.copy); } catch (_) {} return; }
+  if (t.dataset.dfTrace) { ui.df.trace = t.dataset.dfTrace; ui.df.node = null; render(); return; }
   if (t.dataset.page) {
     ui.page = t.dataset.page;
     try { history.replaceState(null, '', '#' + ui.page); } catch (_) {}
@@ -1058,6 +1291,7 @@ document.addEventListener('click', (e) => {
   render();
 });
 document.addEventListener('change', (e) => {
+  if (e.target.dataset.dfCb !== undefined) { ui.df.cb = e.target.checked; render(); return; }
   if (e.target.dataset.env) {
     const st = e.target.closest('#page-proposal') ? ui.pu : ui;
     st.env[e.target.dataset.env] = e.target.checked;
