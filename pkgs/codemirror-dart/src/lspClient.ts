@@ -41,9 +41,9 @@ export type NotificationHandler = {
 };
 
 /** Creates hover support that stays hidden while rename UI is active. */
-function lspHoverTooltips(config: { hoverTime?: number } = {}) {
+function lspHoverTooltips() {
   return hoverTooltip(
-    async (view, pos, _side) => {
+    async (view, pos) => {
       if (
         view.state.field(renameTooltipField, false) ||
         getDialog(view, "cm-lsp-rename-panel")
@@ -93,7 +93,7 @@ function lspHoverTooltips(config: { hoverTime?: number } = {}) {
     },
     {
       hideOn: (tr) => tr.docChanged,
-      hoverTime: config.hoverTime,
+      hoverTime: 300,
     },
   );
 }
@@ -107,7 +107,6 @@ function lspHoverTooltips(config: { hoverTime?: number } = {}) {
 export function createLspClient(
   sendToServer: (msg: string) => void,
   rootUri: string,
-  onInitialized: () => void,
   onDisplayFile: (uri: string) => any,
   onWorkspaceEdit: ApplyWorkspaceEdit,
   notificationHandlers: NotificationHandler[],
@@ -180,7 +179,7 @@ export function createLspClient(
         },
       },
       serverCompletion(),
-      [lspHoverTooltips({ hoverTime: 300 })],
+      [lspHoverTooltips()],
       [
         keymap.of([
           ...formatKeymap,
@@ -193,8 +192,6 @@ export function createLspClient(
       serverDiagnostics(),
     ],
   }).connect(transport);
-
-  client.initializing.then(() => onInitialized());
 
   return {
     createExtension: (uri: string) => [

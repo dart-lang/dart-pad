@@ -18,7 +18,6 @@ import 'browser_test_utils.dart';
 void main() {
   late JSFunction originalCreateLspClient;
   late JSFunction sendToServerCallback;
-  late JSFunction initializedCallback;
   late JSFunction displayFileCallback;
   late JSFunction workspaceEditCallback;
   late JSFunction progressCallback;
@@ -63,14 +62,12 @@ void main() {
       ((
             JSFunction sendToServer,
             JSString rootUri,
-            JSFunction onInitialized,
             JSFunction onDisplayFile,
             JSFunction onWorkspaceEdit,
             JSArray notificationHandlers,
             JSAny capturedLanguage,
           ) {
             sendToServerCallback = sendToServer;
-            initializedCallback = onInitialized;
             displayFileCallback = onDisplayFile;
             workspaceEditCallback = onWorkspaceEdit;
             capturedRootUri = rootUri.toDart;
@@ -118,17 +115,9 @@ void main() {
     );
 
     expect(capturedRootUri, 'file:///workspace');
-    var initialized = false;
-    unawaited(client.initialized.then((_) => initialized = true));
-    await pumpEventQueue();
-    expect(initialized, isFalse);
 
     sendToServerCallback.callAsFunction(null, 'outbound'.toJS);
     expect(outgoingMessages, ['outbound']);
-
-    initializedCallback.callAsFunction();
-    initializedCallback.callAsFunction();
-    await expectLater(client.initialized, completes);
 
     final displayPromise =
         displayFileCallback.callAsFunction(

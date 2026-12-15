@@ -44,7 +44,7 @@ void main() {
       for (final hints in [
         '',
         '&panels=',
-        '&panels=console,+unknown,++tabs,-,+Preview,%252Bpreview',
+        '&panels=console,+unknown,++preview,-,+Preview,%252Bpreview',
         '&panels=-file_tree,-app_bar,-status_bar',
       ]) {
         final request = ProjectRequest.fromUri(Uri.parse('?file=a&file=b$suffix$hints'));
@@ -57,20 +57,18 @@ void main() {
 
     test('all positive hints open their panels and override embed defaults, embed=$embed', () {
       final request = ProjectRequest.fromUri(
-        Uri.parse('?panels=+console,+problems,+preview,+tabs,+filetree,+appbar,+statusbar&split=60$suffix'),
+        Uri.parse('?panels=+console,+problems,+preview,+filetree&split=60$suffix'),
       );
       final state = request.panels.resolve(mode: mode, previewRatio: request.initialSplitRatio);
       expect(state.bottom, const BottomPanelExpanded(BottomPanelTab.problems, editorFraction: 0.75));
       expect(state.preview, const Split(0.6));
       expect(state.fileTree, const Split(200));
-      expect(state.editorNavigation, PanelPresentationState.expanded);
-      expect(state.appBar, PanelPresentationState.expanded);
-      expect(state.statusBar, PanelPresentationState.expanded);
+      expect(state.editorNavigation, embed ? PanelPresentationState.hidden : PanelPresentationState.expanded);
     });
 
-    test('negative hints hide bars and tabs; split panels collapse in standalone and hide in embeds, embed=$embed', () {
+    test('negative hints collapse split panels in standalone and hide them in embeds, embed=$embed', () {
       final request = ProjectRequest.fromUri(
-        Uri.parse('?panels=-console,-problems,-preview,-tabs,-filetree,-appbar,-statusbar&split=60$suffix'),
+        Uri.parse('?panels=-console,-problems,-preview,-filetree&split=60$suffix'),
       );
       final state = request.panels.resolve(
         mode: mode,
@@ -85,9 +83,7 @@ void main() {
       );
       expect(state.preview, embed ? const RightHidden(0.6) : const RightCollapsed(0.6));
       expect(state.fileTree, embed ? const LeftHidden(200) : const LeftCollapsed(200));
-      expect(state.editorNavigation, PanelPresentationState.hidden);
-      expect(state.appBar, PanelPresentationState.hidden);
-      expect(state.statusBar, PanelPresentationState.hidden);
+      expect(state.editorNavigation, PanelPresentationState.expanded);
     });
 
     for (final (hints, selected) in [
@@ -125,20 +121,19 @@ void main() {
     test('last hints win across repeated parameters, with superseded focus removed, embed=$embed', () {
       final request = ProjectRequest.fromUri(
         Uri.parse(
-          '?panels=+console,+problems,-preview,+filetree,-tabs&panels=-problems,+preview,-filetree,+tabs$suffix',
+          '?panels=+console,+problems,-preview,+filetree&panels=-problems,+preview,-filetree$suffix',
         ),
       );
       final state = request.panels.resolve(mode: mode);
       expect(state.bottom, const BottomPanelExpanded(BottomPanelTab.console, editorFraction: 0.75));
       expect(state.preview, const Split(0.7));
       expect(state.fileTree, embed ? const LeftHidden(200) : const LeftCollapsed(200));
-      expect(state.editorNavigation, PanelPresentationState.expanded);
     });
 
     test('hints initialize shared state and do not constrain later actions, embed=$embed', () {
       final panels = PanelLayoutController(mode: mode);
       addTearDown(panels.dispose);
-      final request = ProjectRequest.fromUri(Uri.parse('?panels=-console,-problems,-preview,-tabs&split=60$suffix'));
+      final request = ProjectRequest.fromUri(Uri.parse('?panels=-console,-problems,-preview&split=60$suffix'));
       panels.applyInitialDefaults(previewRatio: request.initialSplitRatio, hints: request.panels);
       expect(panels.bottomSplitListenable.value, embed ? const RightHidden(0.75) : const RightCollapsed(0.75));
       panels.openBottomPanel(BottomPanelTab.console);
@@ -183,13 +178,13 @@ void main() {
 
   test('literal and encoded plus signs survive request/history round trips', () {
     for (final query in [
-      '?panels=+console,-problems,+tabs&panels=+filetree&embed=true',
-      '?panels=%2Bconsole%2C-problems%2C%2Btabs&panels=%2Bfiletree&embed=true',
-      '?panels=%20+console%20,%20-problems,%09+tabs%20&panels=%20+filetree%20&embed=true',
+      '?panels=+console,-problems,-preview&panels=+filetree&embed=true',
+      '?panels=%2Bconsole%2C-problems%2C-preview&panels=%2Bfiletree&embed=true',
+      '?panels=%20+console%20,%20-problems,%09-preview%20&panels=%20+filetree%20&embed=true',
     ]) {
       final request = ProjectRequest.fromUri(Uri.parse(query));
       final restored = ProjectRequest.fromUri(Uri.parse(request.search));
-      expect(request.query['panels'], ['+console,-problems,+tabs', '+filetree']);
+      expect(request.query['panels'], ['+console,-problems,-preview', '+filetree']);
       expect(restored.query, request.query);
       final expected = request.panels.resolve(mode: WorkspaceMode.embed);
       expect(expected.bottom.selectedTab, BottomPanelTab.console);

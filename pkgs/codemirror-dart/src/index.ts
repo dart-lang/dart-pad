@@ -18,7 +18,7 @@ import {
   Compartment,
   Extension,
 } from "@codemirror/state";
-import { EditorView, keymap, showPanel, KeyBinding } from "@codemirror/view";
+import { EditorView, keymap, KeyBinding } from "@codemirror/view";
 import {
   formatKeymap,
   renameKeymap,
@@ -34,9 +34,6 @@ import {
   cursorMatchingBracket,
 } from "@codemirror/commands";
 import {
-  syntaxHighlighting,
-  defaultHighlightStyle,
-  HighlightStyle,
   indentUnit,
   foldCode,
   unfoldCode,
@@ -51,10 +48,8 @@ import { diagnosticHoverToolbar } from "./diagnosticHoverToolbar";
 import { forceSemanticTokensRefresh } from "./semanticHighlighting";
 import { formatDocument, formatDocumentAsync } from "./formatting";
 import { selectAllOccurrences } from "./search";
-import { selectionAction } from "./selectionAction";
-import { renameTooltipField, showRenameMessage, startRename } from "./rename";
 
-export const extraKeymap: readonly KeyBinding[] = [
+const extraKeymap: readonly KeyBinding[] = [
   { key: "Mod-Shift-l", run: selectAllOccurrences, preventDefault: true },
   { key: "Mod-Shift-L", run: selectAllOccurrences, preventDefault: true },
   { key: "Shift-Mod-\\", run: cursorMatchingBracket },
@@ -90,7 +85,6 @@ declare global {
 
       // codemirror extensions
       basicSetup: Extension;
-      defaultHighlightStyle: HighlightStyle;
       indentUnit: typeof indentUnit;
       indentWithTab: any;
       keymap: typeof keymap;
@@ -100,8 +94,6 @@ declare global {
       LSPPlugin: typeof LSPPlugin;
       formatDocumentAsync: typeof formatDocumentAsync;
       dartpadTheme: Extension;
-      showPanel: typeof showPanel;
-      syntaxHighlighting: (style: any, options?: any) => Extension;
 
       // custom extensions
       dartLanguage: typeof dartLanguage;
@@ -116,12 +108,8 @@ declare global {
       sql: typeof sql;
       createLspClient: typeof createLspClient;
       gotoDefinitionOnClick: typeof gotoDefinitionOnClick;
-      selectionAction: typeof selectionAction;
       diagnosticHoverToolbar: typeof diagnosticHoverToolbar;
       forceSemanticTokensRefresh: typeof forceSemanticTokensRefresh;
-      renameTooltipField: typeof renameTooltipField;
-      showRenameMessage: typeof showRenameMessage;
-      startRename: typeof startRename;
 
       // test utilities
       getRegisteredKeys: (state: EditorState) => string[];
@@ -170,7 +158,6 @@ window._codemirror = {
 
   // codemirror extensions
   basicSetup,
-  defaultHighlightStyle,
   indentUnit,
   indentWithTab,
   keymap,
@@ -180,8 +167,6 @@ window._codemirror = {
   LSPPlugin,
   formatDocumentAsync,
   dartpadTheme,
-  showPanel,
-  syntaxHighlighting,
 
   // custom extensions
   dartLanguage,
@@ -196,12 +181,8 @@ window._codemirror = {
   sql,
   createLspClient,
   gotoDefinitionOnClick,
-  selectionAction,
   diagnosticHoverToolbar,
   forceSemanticTokensRefresh,
-  renameTooltipField,
-  showRenameMessage,
-  startRename,
 
   // test utilities
   getRegisteredKeys,

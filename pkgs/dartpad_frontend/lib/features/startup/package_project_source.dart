@@ -4,30 +4,41 @@
 
 part of 'project_source.dart';
 
-/// A package downloaded using archive metadata from pub.dev.
+/// A package downloaded using archive metadata from a hosted pub repository.
 final class PackageProjectSource extends ProjectSource {
   /// Describes [package] at [version], or its latest version when null.
-  const PackageProjectSource(this.package, {this.version});
+  ///
+  /// Uses [pubHostedUrl] when provided; otherwise reads [configuredPubHostedUrl]
+  /// and falls back to [defaultPubHostedUrl].
+  const PackageProjectSource(this.package, {this.version, this.pubHostedUrl});
 
-  /// The package name used to request metadata from pub.dev.
+  /// The package name used to request metadata from the pub repository.
   final String package;
 
-  /// Exact package version, or null to load the latest version from pub.dev.
+  /// Exact package version, or null to load the latest version.
   final String? version;
+
+  /// Hosted pub repository base URL override, or null to use the configured default.
+  final Uri? pubHostedUrl;
 
   @override
   Future<Project> loadProject() async => _loadArchive(
-    await _loadPackageArchiveUrl(package, version: version),
+    await _loadPackageArchiveUrl(
+      package,
+      version: version,
+      pubHostedUrl: pubHostedUrl ?? configuredPubHostedUrl() ?? defaultPubHostedUrl,
+    ),
   );
 }
 
-Future<String> _loadPackageArchiveUrl(String packageName, {String? version}) async {
+Future<String> _loadPackageArchiveUrl(
+  String packageName, {
+  required Uri pubHostedUrl,
+  String? version,
+}) async {
   final packageDescription = '$packageName${version == null ? '' : ' version $version'}';
-  final uri = Uri(
-    scheme: 'https',
-    host: 'pub.dev',
-    pathSegments: ['api', 'packages', packageName],
-  );
+  final uri = pubPackageMetadataUri(pubHostedUrl, packageName);
+  final pubHost = pubHostedUrl.authority;
   final http.Response response;
   try {
     response = await retry(
@@ -47,22 +58,22 @@ Future<String> _loadPackageArchiveUrl(String packageName, {String? version}) asy
     throw ProjectSourceRetrievalException('Failed to GET package $packageDescription');
   } on _RetryablePubResponse catch (error) {
     throw PubPackageMetadataException(
-      'pub.dev returned HTTP ${error.response.statusCode} for $packageDescription.',
+      '$pubHost returned HTTP ${error.response.statusCode} for $packageDescription.',
     );
   }
   if (response.statusCode != 200) {
     throw PubPackageMetadataException(
-      'pub.dev returned HTTP ${response.statusCode} for $packageDescription.',
+      '$pubHost returned HTTP ${response.statusCode} for $packageDescription.',
     );
   }
   final Object? json;
   try {
     json = jsonDecode(response.body);
   } on FormatException {
-    throw PubPackageMetadataException('pub.dev returned invalid JSON for $packageDescription.');
+    throw PubPackageMetadataException('$pubHost returned invalid JSON for $packageDescription.');
   }
   if (json is! Map<String, Object?>) {
-    throw PubPackageMetadataException('pub.dev returned an unexpected response for $packageDescription.');
+    throw PubPackageMetadataException('$pubHost returned an unexpected response for $packageDescription.');
   }
   final Object? metadata;
   if (version == null) {
@@ -71,7 +82,7 @@ Future<String> _loadPackageArchiveUrl(String packageName, {String? version}) asy
     final versions = json['versions'];
     if (versions is! List<Object?> ||
         versions.any((entry) => entry is! Map<String, Object?> || entry['version'] is! String)) {
-      throw PubPackageMetadataException('pub.dev returned an unexpected response for $packageDescription.');
+      throw PubPackageMetadataException('$pubHost returned an unexpected response for $packageDescription.');
     }
     metadata = versions.whereType<Map<String, Object?>>().where((entry) => entry['version'] == version).firstOrNull;
     if (metadata == null) {
@@ -79,9 +90,14 @@ Future<String> _loadPackageArchiveUrl(String packageName, {String? version}) asy
     }
   }
   if (metadata is Map<String, Object?> && metadata['archive_url'] is String) {
-    return metadata['archive_url'] as String;
+    final rawArchiveUrl = metadata['archive_url'] as String;
+    try {
+      return uri.resolve(rawArchiveUrl).toString();
+    } on FormatException {
+      throw PubPackageMetadataException('$pubHost returned an unexpected response for $packageDescription.');
+    }
   }
-  throw PubPackageMetadataException('pub.dev returned an unexpected response for $packageDescription.');
+  throw PubPackageMetadataException('$pubHost returned an unexpected response for $packageDescription.');
 }
 
 /// Carries a transient HTTP response through the retry loop.

@@ -2,17 +2,26 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
-import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:test/test.dart';
 
-Future<MemoryWorkspaceResourceApi> createPopulatedWorkspace({
+final class _RecordingWorkspaceResourceApi extends MemoryWorkspaceResourceApi {
+  final Map<String, String> moveIntentions = {};
+
+  @override
+  void addMoveIntention(String oldPath, String newPath) {
+    super.addMoveIntention(oldPath, newPath);
+    moveIntentions[newPath] = oldPath;
+  }
+}
+
+Future<_RecordingWorkspaceResourceApi> _createPopulatedWorkspace({
   List<String> folders = const [],
   Map<String, List<int>> files = const {},
 }) async {
-  final workspace = MemoryWorkspaceResourceApi();
+  final workspace = _RecordingWorkspaceResourceApi();
   for (final folder in folders) {
     if (folder.isNotEmpty) {
       await workspace.createFolder(folder);
@@ -39,7 +48,7 @@ void main() {
   });
 
   test('shared target validation rejects existing files and folders', () async {
-    final workspace = await createPopulatedWorkspace(
+    final workspace = await _createPopulatedWorkspace(
       folders: ['lib', 'lib/existing'],
       files: {
         'lib/existing.dart': [1],
@@ -74,7 +83,7 @@ void main() {
   });
 
   test('WorkspaceFile.rename preserves bytes and records the move intention', () async {
-    final workspace = await createPopulatedWorkspace(
+    final workspace = await _createPopulatedWorkspace(
       folders: ['lib'],
       files: {
         'lib/old.dart': [0, 1, 255],
@@ -87,11 +96,11 @@ void main() {
     expect(renamed.path, 'lib/new.dart');
     expect(await workspace.readFileAsBytes('lib/new.dart'), [0, 1, 255]);
     expect(await workspace.fileExist('lib/old.dart'), isFalse);
-    expect(workspace.pendingMoves, {'lib/new.dart': 'lib/old.dart'});
+    expect(workspace.moveIntentions, {'lib/new.dart': 'lib/old.dart'});
   });
 
   test('WorkspaceFolder.moveTo preserves a nested hierarchy and records every move', () async {
-    final workspace = await createPopulatedWorkspace(
+    final workspace = await _createPopulatedWorkspace(
       folders: ['src', 'src/nested', 'archive'],
       files: {
         'src/a.dart': [1],
@@ -110,7 +119,7 @@ void main() {
     expect(await workspace.readFileAsBytes('archive/src/nested/b.dart'), [2]);
     expect(await workspace.folderExist('src'), isFalse);
     expect(await workspace.fileExist('src/a.dart'), isFalse);
-    expect(workspace.pendingMoves, {
+    expect(workspace.moveIntentions, {
       'archive/src': 'src',
       'archive/src/a.dart': 'src/a.dart',
       'archive/src/nested': 'src/nested',
@@ -119,7 +128,7 @@ void main() {
   });
 
   test('rename and move to the current path perform no mutations', () async {
-    final workspace = await createPopulatedWorkspace(
+    final workspace = await _createPopulatedWorkspace(
       folders: ['lib', 'lib/src'],
       files: {
         'lib/main.dart': [1, 2, 3],
@@ -133,13 +142,13 @@ void main() {
     expect(await folder.rename('src'), same(folder));
     expect(await folder.moveTo(folder.parent), same(folder));
 
-    expect(workspace.pendingMoves, isEmpty);
+    expect(workspace.moveIntentions, isEmpty);
     expect(await workspace.readFileAsBytes('lib/main.dart'), [1, 2, 3]);
     expect(await workspace.folderExist('lib/src'), isTrue);
   });
 
   test('file rename refuses an existing file or folder without mutating the workspace', () async {
-    final workspace = await createPopulatedWorkspace(
+    final workspace = await _createPopulatedWorkspace(
       folders: ['lib', 'lib/existing'],
       files: {
         'lib/source.dart': [1],
@@ -157,12 +166,12 @@ void main() {
       throwsA(isA<WorkspaceResourceConflictException>()),
     );
 
-    expect(workspace.pendingMoves, isEmpty);
+    expect(workspace.moveIntentions, isEmpty);
     expect(await workspace.readFileAsBytes('lib/source.dart'), [1]);
   });
 
   test('folder move refuses an existing target before creating or deleting anything', () async {
-    final workspace = await createPopulatedWorkspace(
+    final workspace = await _createPopulatedWorkspace(
       folders: ['source', 'target', 'target/source'],
       files: {
         'source/a.dart': [1],
@@ -176,12 +185,12 @@ void main() {
       throwsA(isA<WorkspaceResourceConflictException>()),
     );
 
-    expect(workspace.pendingMoves, isEmpty);
+    expect(workspace.moveIntentions, isEmpty);
     expect(await workspace.readFileAsBytes('source/a.dart'), [1]);
   });
 
   test('folder move rejects moving a folder into itself', () async {
-    final workspace = await createPopulatedWorkspace(
+    final workspace = await _createPopulatedWorkspace(
       folders: ['source', 'source/nested'],
     );
     final source = WorkspaceFolder(workspace: workspace, path: 'source');

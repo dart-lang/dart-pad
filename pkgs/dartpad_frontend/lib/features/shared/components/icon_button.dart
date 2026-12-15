@@ -11,12 +11,11 @@ import 'package:web/web.dart' as web;
 import '../../../app_styles.dart';
 import '../icons.dart';
 
-/// A button component displaying an icon or a custom child component,
+/// A button component displaying an icon,
 /// with support for tooltips, labels, and disabled states.
 class IconButton extends StatefulComponent {
   const IconButton({
-    this.icon,
-    this.child,
+    required this.icon,
     this.onClick,
     this.disabled = false,
     this.tooltip,
@@ -24,10 +23,9 @@ class IconButton extends StatefulComponent {
     this.iconSize = 18.0,
     this.label,
     super.key,
-  }) : assert(icon != null || child != null, 'Either icon or child must be provided.');
+  });
 
-  final String? icon;
-  final Component? child;
+  final String icon;
   final FutureOr<void> Function(web.Event event)? onClick;
   final bool disabled;
   final String? tooltip;
@@ -169,23 +167,11 @@ class _IconButtonState extends State<IconButton> {
         'pointerdown': (_) => _hideTooltip(),
       },
       [
-        if (component.child != null)
-          component.child!
-        else if (component.icon != null)
-          Icon(
-            component.icon!,
-            size: component.iconSize,
-          ),
+        Icon(component.icon, size: component.iconSize),
         if (_isTooltipVisible && tooltipText != null)
           div(
-            classes: 'custom-tooltip${tooltipText.contains('\n') ? ' rich-tooltip' : ''}',
-            [
-              if (tooltipText.contains('\n')) ...[
-                span(classes: 'tooltip-title', [.text(tooltipText.split('\n')[0])]),
-                span(classes: 'tooltip-desc', [.text(tooltipText.substring(tooltipText.indexOf('\n') + 1))]),
-              ] else
-                .text(tooltipText),
-            ],
+            classes: 'custom-tooltip',
+            [.text(tooltipText)],
           ),
       ],
     );
@@ -237,26 +223,6 @@ class _IconButtonState extends State<IconButton> {
         fontWeight: .w500,
         whiteSpace: .noWrap,
         backgroundColor: colorSurface,
-      ),
-      css('.custom-tooltip.rich-tooltip').styles(
-        display: .flex,
-        width: 220.px,
-        padding: Padding.all(8.px),
-        flexDirection: .column,
-        alignItems: .center,
-        gap: Gap.all(2.px),
-        whiteSpace: .normal,
-      ),
-      css('.tooltip-title').styles(
-        color: colorOnSurface,
-        fontSize: 11.5.px,
-        fontWeight: .w600,
-      ),
-      css('.tooltip-desc').styles(
-        color: colorOnSurface,
-        fontSize: 11.px,
-        fontWeight: .w400,
-        lineHeight: 1.4.em,
       ),
     ]),
   ];

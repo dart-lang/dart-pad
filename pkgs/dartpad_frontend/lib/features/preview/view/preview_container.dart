@@ -316,13 +316,6 @@ final class _PreviewContainerState extends State<PreviewContainer> {
         flex: const .shrink(0),
         backgroundColor: colorSurface,
       ),
-      css('.active-icon-btn').styles(
-        color: colorOnPrimary,
-        backgroundColor: colorPrimary,
-      ),
-      css('.active-icon-btn:not(.disabled):hover').styles(
-        backgroundColor: colorPrimary,
-      ),
       css('.preview-toolbar', [
         css('&').styles(
           display: .flex,
@@ -447,6 +440,11 @@ final class _PreviewContainerState extends State<PreviewContainer> {
     // Flutter: device dropdown label expands at >= 320px
     ContainerStyleRule('(min-width: 320px)', [
       css('.preview-toolbar.has-device-mode .device-dropdown-label').styles(display: .inline),
+    ]),
+    // Flutter: device dropdown opens leftward while the label is hidden (< 320px),
+    // otherwise it overflows the container's right edge.
+    ContainerStyleRule('(max-width: 319.98px)', [
+      css('.preview-toolbar.has-device-mode .dropdown-menu-panel-left').styles(raw: {'left': 'auto', 'right': '0'}),
     ]),
     // Flutter: all 3 buttons expand at >= 410px
     ContainerStyleRule('(min-width: 410px)', [

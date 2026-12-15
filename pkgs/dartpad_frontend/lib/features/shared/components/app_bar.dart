@@ -7,7 +7,6 @@ import 'package:jaspr/jaspr.dart';
 import 'package:web/web.dart' as web;
 
 import '../../../app_styles.dart';
-import '../../editor/components/small_screen_tab_bar.dart';
 import '../../startup/examples.g.dart';
 import '../icons.dart';
 import '../links.dart';
@@ -31,20 +30,12 @@ const FontFamily _headerFontFamily = .list([
 final class AppBar extends StatelessComponent {
   const AppBar({
     this.onSelectExample,
-    this.isEmbedMode = false,
     this.isSmallScreen = false,
-    this.smallScreenTabBar,
     super.key,
   });
 
   /// Called when the user selects an example from the New menu.
   final void Function(Example example)? onSelectExample;
-
-  /// Whether the application is running in embed mode.
-  final bool isEmbedMode;
-
-  /// Code / Output [SmallScreenTabBar] displayed in small-screen layouts.
-  final SmallScreenTabBar? smallScreenTabBar;
 
   /// Whether this [AppBar] is being rendered in a small-screen layout.
   final bool isSmallScreen;
@@ -76,19 +67,6 @@ final class AppBar extends StatelessComponent {
 
   @override
   Component build(BuildContext context) {
-    return switch ((isEmbedMode, isSmallScreen)) {
-      // Large embedded layouts show neither AppBar nor SmallScreenTabBar.
-      (true, false) => const Component.fragment([]),
-      // Small embedded layouts show only SmallScreenTabBar.
-      (true, true) => smallScreenTabBar ?? const Component.fragment([]),
-      // Large standalone layouts show AppBar.
-      (false, false) => _buildAppBar(),
-      // Small standalone layouts show AppBar and SmallScreenTabBar.
-      (false, true) => _buildAppBar(smallScreenTabBar),
-    };
-  }
-
-  Component _buildAppBar([SmallScreenTabBar? smallScreenTabBar]) {
     final isNewDisabled = onSelectExample == null;
 
     final appBar = div(classes: 'app-bar', [
@@ -171,7 +149,6 @@ final class AppBar extends StatelessComponent {
 
     return div(classes: 'app-bar-container', [
       appBar,
-      ?smallScreenTabBar,
     ]);
   }
 

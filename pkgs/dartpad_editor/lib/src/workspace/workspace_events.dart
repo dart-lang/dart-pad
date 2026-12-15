@@ -5,7 +5,6 @@
 import 'dart:async';
 
 import 'package:dartpad/dartpad.dart';
-import 'package:meta/meta.dart';
 
 import 'workspace_api.dart';
 
@@ -55,17 +54,9 @@ abstract mixin class WorkspaceResourceEventsMixin implements WorkspaceResourceAp
   /// The map of pending moves, mapping new target path to original source path.
   final Map<String, String> _pendingMoves = {};
 
-  /// Exposes the map of pending moves for testing purposes.
-  @visibleForTesting
-  Map<String, String> get pendingMoves => _pendingMoves;
-
   @override
   void addMoveIntention(String oldPath, String newPath) {
     _pendingMoves[newPath] = oldPath;
-  }
-
-  String? _removeMoveIntention(String newPath) {
-    return _pendingMoves.remove(newPath);
   }
 
   /// The raw event stream that subclasses must provide.
@@ -93,7 +84,7 @@ abstract mixin class WorkspaceResourceEventsMixin implements WorkspaceResourceAp
           (e) {
             final path = e.path;
             if (e is FileAddedEvent) {
-              final oldPath = _removeMoveIntention(path);
+              final oldPath = _pendingMoves.remove(path);
               if (oldPath != null) {
                 _pendingRemovesToDrop.add(oldPath);
                 controller.add(

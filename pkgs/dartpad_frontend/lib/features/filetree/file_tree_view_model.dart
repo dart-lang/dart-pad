@@ -87,16 +87,6 @@ final class FileTreeViewModel extends ChangeNotifier {
     focusPath: focusPath,
   );
 
-  /// Whether [path] has unsaved changes.
-  ///
-  /// When [folder] is true, descendants of [path] are checked as well.
-  bool hasDirtyEntry(String path, {required bool folder}) {
-    final normalized = normalizeWorkspacePath(path);
-    return tabs.dirtyFiles.any(
-      (dirtyPath) => folder ? isWithinWorkspaceFolder(dirtyPath, normalized) : dirtyPath == normalized,
-    );
-  }
-
   /// Creates and opens a file in the target folder, returning whether it succeeded.
   Future<bool> createFile(String parentPath, String name) async {
     final targetPath = joinWorkspacePath(parentPath, name);

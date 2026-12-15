@@ -9,11 +9,15 @@ class CounterApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const seedColor = Colors.deepPurple;
+
     return MaterialApp(
       title: 'Counter',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-        useMaterial3: true,
+      // This follows the device's light/dark setting. Try .light or .dark.
+      themeMode: .system,
+      theme: ThemeData(colorScheme: .fromSeed(seedColor: seedColor)),
+      darkTheme: ThemeData(
+        colorScheme: .fromSeed(seedColor: seedColor, brightness: .dark),
       ),
       home: const CounterPage(title: 'Flutter Demo Home Page'),
     );

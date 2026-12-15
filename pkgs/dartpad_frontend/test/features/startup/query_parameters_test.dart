@@ -20,19 +20,13 @@ Matcher panelHints({
   bool? console,
   bool? problems,
   bool? preview,
-  bool? editorNavigation,
   bool? fileTree,
-  bool? appBar,
-  bool? statusBar,
   BottomPanelTab? preferredBottomTab,
 }) => isA<PanelHints>()
     .having((hints) => hints.console, 'console', console)
     .having((hints) => hints.problems, 'problems', problems)
     .having((hints) => hints.preview, 'preview', preview)
-    .having((hints) => hints.editorNavigation, 'editorNavigation', editorNavigation)
     .having((hints) => hints.fileTree, 'fileTree', fileTree)
-    .having((hints) => hints.appBar, 'appBar', appBar)
-    .having((hints) => hints.statusBar, 'statusBar', statusBar)
     .having((hints) => hints.preferredBottomTab, 'preferredBottomTab', preferredBottomTab);
 
 void main() {
@@ -181,27 +175,23 @@ void main() {
         '',
         '?panels',
         '?panels=',
-        '?panels=console,+unknown,++tabs,-,+Preview,%252Bpreview',
+        '?panels=console,+unknown,++preview,-,+Preview,%252Bpreview',
         '?panels=-file_tree,-app_bar,-status_bar',
+        '?panels=-appbar,+tabs,-tabbar,+statusbar',
       ]) {
         expect(parse(query).appearance.panels, panelHints(), reason: query);
       }
     });
 
     test('recognizes every panel name', () {
-      final panels = parse(
-        '?panels=+console,-problems,+preview,-tabs,+filetree,-appbar,+statusbar',
-      ).appearance.panels;
+      final panels = parse('?panels=+console,-problems,+preview,+filetree').appearance.panels;
       expect(
         panels,
         panelHints(
           console: true,
           problems: false,
           preview: true,
-          editorNavigation: false,
           fileTree: true,
-          appBar: false,
-          statusBar: true,
           preferredBottomTab: BottomPanelTab.console,
         ),
       );
@@ -217,7 +207,7 @@ void main() {
 
     for (final (query, expected) in [
       ('', null),
-      ('?panels=+preview,-tabs', null),
+      ('?panels=+preview,-filetree', null),
       ('?panels=-console,-problems', null),
       ('?panels=+console,-console', null),
       ('?panels=+console,+problems,-console,-problems', null),
@@ -239,16 +229,16 @@ void main() {
 
     test('normalizes signs and whitespace for query serialization without decoding twice', () {
       for (final query in [
-        '?panels=+console,-problems&panels=+tabs',
-        '?panels=%2Bconsole%2C-problems&panels=%2Btabs',
-        '?pan%65ls=%20+console%20,%09-problems%20&panels=%20+tabs%20',
+        '?panels=+console,-problems&panels=+filetree',
+        '?panels=%2Bconsole%2C-problems&panels=%2Bfiletree',
+        '?pan%65ls=%20+console%20,%09-problems%20&panels=%20+filetree%20',
       ]) {
         final parameters = parse(query);
-        expect(parameters.raw[QueryParameters.panels], ['+console,-problems', '+tabs']);
+        expect(parameters.raw[QueryParameters.panels], ['+console,-problems', '+filetree']);
         final expected = panelHints(
           console: true,
           problems: false,
-          editorNavigation: true,
+          fileTree: true,
           preferredBottomTab: BottomPanelTab.console,
         );
         expect(parameters.appearance.panels, expected);

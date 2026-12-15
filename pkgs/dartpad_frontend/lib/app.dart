@@ -45,17 +45,18 @@ import 'features/shared/events/error_toast_event.dart';
 import 'features/shared/events/log_event.dart';
 import 'features/shared/events/open_console_event.dart';
 import 'features/shared/panel_layout_controller.dart';
-import 'features/shared/panel_presentation_state.dart';
 import 'features/shared/project_exceptions.dart';
 import 'features/shared/sdk_info.dart';
 import 'features/shared/task_status.dart';
 import 'features/shared/workspace_mode.dart';
 import 'features/startup/analyzer_policy.dart';
+import 'features/startup/examples.g.dart';
 import 'features/startup/initial_project_state.dart';
 import 'features/startup/project_loader.dart';
 import 'features/startup/project_request.dart';
 import 'features/startup/project_source.dart';
 import 'features/startup/query_parameters.dart';
+import 'features/startup/remembered_sample.dart';
 import 'features/workspace/data/workspace_repository.dart';
 import 'features/workspace/embed_message_controller.dart';
 import 'features/workspace/embed_runtime_controller.dart';
@@ -195,7 +196,7 @@ final class _AppState extends State<App> {
     PersistenceLoadStrategy? loadStrategy;
     try {
       await _loadingTasks.runTask(TaskKind.loadingCode, () async {
-        final request = ProjectRequest.fromUri(uri);
+        final request = ProjectRequest.fromUri(uri, rememberedSampleId: _isEmbedMode ? null : readRememberedSample());
         final previous = _activeSession;
         try {
           await previous?.tabs.saveAllTabs();
@@ -244,14 +245,18 @@ final class _AppState extends State<App> {
 
   Future<_LoadedProject> _loadProjectFromSource(ProjectRequest request, {String? preferredSdkChannel}) async {
     final contents = await component.loadSource(request.source);
+    final initialState = InitialProjectState.resolve(
+      request,
+      contents,
+      availableSdks,
+      preferredChannel: preferredSdkChannel,
+    );
+    if (request.source case SampleProjectSource(:final sampleId?) when !_isEmbedMode) {
+      rememberSample(sampleId);
+    }
     return _LoadedProject(
       request: request,
-      initialState: InitialProjectState.resolve(
-        request,
-        contents,
-        availableSdks,
-        preferredChannel: preferredSdkChannel,
-      ),
+      initialState: initialState,
       contents: contents,
     );
   }
@@ -700,6 +705,16 @@ final class _AppState extends State<App> {
     unawaited(_loadProject(Uri.base.replace(queryParameters: request.query), preferredSdkChannel: _currentSdk.channel));
   }
 
+  void _openDefaultSample() {
+    final uri = Uri(
+      queryParameters: {
+        QueryParameters.sample: Examples.defaultExample.id,
+        if (_isEmbedMode) QueryParameters.embed: 'true',
+      },
+    );
+    _resetWorkspace(ProjectRequest.fromUri(uri));
+  }
+
   /// Rebuilds worker resources from a copy of the current workspace, keeping the snapshot.
   Future<void> _switchSdk(SdkInfo newSdk) async {
     final oldSession = _activeSession;
@@ -809,7 +824,7 @@ final class _AppState extends State<App> {
                   ],
                 )
               else if (_workspacePreparationFailure case final failure?)
-                ErrorDialog(errorMessage: failure.message)
+                ErrorDialog(errorMessage: failure.message, onOpenDefaultSample: _openDefaultSample)
               else
                 _buildPendingWorkspace(),
             ]),
@@ -890,17 +905,14 @@ final class _AppState extends State<App> {
   }
 
   Component _buildAppBar({bool showNavigation = false}) => Component.fragment([
-    ValueListenableBuilder(
-      listenable: _panels.appBarListenable,
-      builder: (_, state) => PanelVisibility(
-        id: 'app-bar-panel',
-        visible: state == PanelPresentationState.expanded,
-        child: AppBar(
-          isSmallScreen: !_isLargeScreen,
-          onSelectExample: _isInitializingWorkspace
-              ? null
-              : (example) => _resetWorkspace(ProjectRequest.example(example.id)),
-        ),
+    PanelVisibility(
+      id: 'app-bar-panel',
+      visible: !_isEmbedMode,
+      child: AppBar(
+        isSmallScreen: !_isLargeScreen,
+        onSelectExample: _isInitializingWorkspace
+            ? null
+            : (example) => _resetWorkspace(ProjectRequest.example(example.id)),
       ),
     ),
     // Navigation must remain reachable even when the app bar is hidden.
@@ -919,24 +931,21 @@ final class _AppState extends State<App> {
       ),
   ]);
 
-  Component _buildStatusBar({String? statusMessage}) => ValueListenableBuilder(
-    listenable: _panels.statusBarListenable,
-    builder: (_, state) => PanelVisibility(
-      id: 'status-bar-panel',
-      visible: state == PanelPresentationState.expanded,
-      child: Footer(
-        taskStatus: _activeTaskStatus,
-        statusMessage: statusMessage,
-        isSmallScreen: !_isLargeScreen,
-        currentSdk: _currentSdk,
-        onSelectSdk: _isInitializingWorkspace ? null : _switchSdk,
-        onOpenShortcuts: () {
-          setState(() {
-            _isShortcutsOpen = true;
-            _isCommandPaletteOpen = false;
-          });
-        },
-      ),
+  Component _buildStatusBar({String? statusMessage}) => PanelVisibility(
+    id: 'status-bar-panel',
+    visible: !_isEmbedMode,
+    child: Footer(
+      taskStatus: _activeTaskStatus,
+      statusMessage: statusMessage,
+      isSmallScreen: !_isLargeScreen,
+      currentSdk: _currentSdk,
+      onSelectSdk: _isInitializingWorkspace ? null : _switchSdk,
+      onOpenShortcuts: () {
+        setState(() {
+          _isShortcutsOpen = true;
+          _isCommandPaletteOpen = false;
+        });
+      },
     ),
   );
 

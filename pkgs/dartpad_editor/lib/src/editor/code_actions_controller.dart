@@ -2,7 +2,6 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
-import 'dart:async';
 import 'dart:js_interop';
 
 import 'package:codemirror_dart/codemirror_dart.dart' as cm;
@@ -76,9 +75,6 @@ class CodeActionsController {
   /// Requests quick fixes from the LSP server for the specified range, or for
   /// the current editor selection when no explicit range is provided.
   ///
-  /// A single result is applied immediately. Multiple results are displayed in
-  /// the floating panel so the user can choose one.
-  ///
   /// - [from]: The optional 0-based character offset at the start of the range
   ///   in the document.
   /// - [to]: The optional 0-based character offset at the end of the range in
@@ -86,7 +82,6 @@ class CodeActionsController {
   Future<void> triggerQuickFixes({int? from, int? to}) => _triggerActions(
     from: from,
     to: to,
-    autoApplySingle: false,
     loader: (plugin, rangeFrom, rangeTo) => _loadActions(
       plugin,
       rangeFrom,
@@ -103,18 +98,12 @@ class CodeActionsController {
   /// Unlike [triggerQuickFixes], this does not filter by kind and is intended
   /// for the Cmd/Ctrl+. shortcut.
   Future<void> triggerCodeActions() => _triggerActions(
-    loader: (plugin, rangeFrom, rangeTo) => _loadActions(
-      plugin,
-      rangeFrom,
-      rangeTo,
-      cache: _allActionsCache,
-    ),
+    loader: (plugin, rangeFrom, rangeTo) => _loadActions(plugin, rangeFrom, rangeTo, cache: _allActionsCache),
   );
 
   Future<void> _triggerActions({
     int? from,
     int? to,
-    bool autoApplySingle = false,
     required Future<List<cm.LSPCodeAction>> Function(cm.LSPPlugin, int, int) loader,
   }) async {
     if (_disposed) {
@@ -128,8 +117,14 @@ class CodeActionsController {
     }
 
     final selection = codeEditor.view.state.selection.main;
-    final rangeFrom = (from ?? selection.from).clamp(0, codeEditor.view.state.doc.length);
-    final rangeTo = (to ?? selection.to).clamp(rangeFrom, codeEditor.view.state.doc.length);
+    final rangeFrom = (from ?? selection.from).clamp(
+      0,
+      codeEditor.view.state.doc.length,
+    );
+    final rangeTo = (to ?? selection.to).clamp(
+      rangeFrom,
+      codeEditor.view.state.doc.length,
+    );
 
     final rect = codeEditor.view.coordsAtPos(rangeFrom);
     panelLeft = rect?.left ?? 100;
@@ -146,10 +141,6 @@ class CodeActionsController {
         return;
       }
 
-      if (autoApplySingle && actions.length == 1) {
-        await applyCodeAction(actions.single);
-        return;
-      }
       codeActions = actions;
       showFloatingPanel = true;
       onStateChanged();
@@ -204,10 +195,7 @@ class CodeActionsController {
     }
     final params = {
       'textDocument': {'uri': plugin.uri.toDart},
-      'range': {
-        'start': plugin.toPosition(from),
-        'end': plugin.toPosition(to),
-      },
+      'range': {'start': plugin.toPosition(from), 'end': plugin.toPosition(to)},
       'context': context,
     };
     final result = await plugin.client.request('textDocument/codeAction'.toJS, params.jsify() as JSObject).toDart;
@@ -251,7 +239,10 @@ class CodeActionsController {
       final commandMap = (command.dartify() as Map).cast<String, Object?>();
       final commandStr = commandMap['command'] as String;
       final arguments = commandMap['arguments'] as List<Object?>?;
-      await codeEditor.languageServerClient?.executeCommand(commandStr, arguments);
+      await codeEditor.languageServerClient?.executeCommand(
+        commandStr,
+        arguments,
+      );
     }
 
     _clearCache();
@@ -274,8 +265,6 @@ class CodeActionsController {
   /// Cancels pending UI updates when the owning editor tab is destroyed.
   void dispose() {
     _disposed = true;
-    _requestSerial++;
-    _loadSerial++;
     showFloatingPanel = false;
     codeActions = null;
     _clearCache();

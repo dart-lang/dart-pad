@@ -63,7 +63,7 @@ final class BottomPanelTabs extends StatelessComponent {
         },
         onClick: onToggle,
         [
-          const span(classes: 'bottom-panel-console-label', [.text('Console')]),
+          const span([.text('Console')]),
           _buildConsoleIndicator(),
         ],
       ),
@@ -273,7 +273,7 @@ final class _BottomPanelTabButton extends StatelessComponent {
         'aria-selected': active.toString(),
       },
       [
-        span(classes: 'bottom-panel-tab-label', [.text(label)]),
+        span([.text(label)]),
         if (countLabel case final countLabel?) span(classes: 'bottom-panel-tab-count', [.text(countLabel)]),
         ?indicator,
       ],

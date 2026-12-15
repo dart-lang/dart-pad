@@ -13,6 +13,7 @@ import 'package:yaml/yaml.dart';
 
 import '../shared/flutter_api_channel.dart';
 import '../shared/project_exceptions.dart';
+import '../shared/pub_hosted_url.dart';
 import 'examples.g.dart';
 import 'gzip/gzip.dart';
 import 'project_loader.dart';
@@ -32,13 +33,6 @@ part 'sample_project_source.dart';
 sealed class ProjectSource {
   /// Creates the base source for a concrete project source.
   const ProjectSource();
-
-  /// Describes a bundled sample; null selects the default sample (`counter`).
-  const factory ProjectSource.example([String? sampleId]) = SampleProjectSource;
-
-  /// Describes a generated Flutter API documentation sample.
-  const factory ProjectSource.flutterApiDocs(String sampleId, {FlutterApiChannel? channel}) =
-      FlutterApiDocsProjectSource;
 
   /// Loads and prepares the files supplied by this source.
   Future<Project> loadProject();

@@ -409,12 +409,14 @@ interface class PreviewViewModel extends ChangeNotifier implements RunAvailabili
     }
   }
 
-  /// Runs [launch]. A sync throw from `main()` rejects with [ExecutionFailedException];
+  /// Runs [launch]. A sync throw from `main()` rejects with `ExecutionFailedException`;
   /// report it as app output, like an uncaught async error.
-  /// Remove once the DartPad SDK no longer rejects on sync throws.
+  /// Newer `sandbox.js` bundles (Flutter bundles, Dart `main`) report these on the
+  /// sandbox console instead. Remove once the stable and beta Dart bundles do too.
   Future<({String log})> _guardMainThrow(Future<({String log})> Function() launch) async {
     try {
       return await launch();
+      // ignore: deprecated_member_use
     } on ExecutionFailedException catch (error) {
       if (_disposed) {
         return (log: '');
