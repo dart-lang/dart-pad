@@ -74,17 +74,12 @@ class _ShortcutsDialogState extends State<ShortcutsDialog> {
       if (!mounted) {
         return;
       }
-      final searchInput = web.document.querySelector('.shortcuts-dialog-search-input') as web.HTMLInputElement?;
-      if (searchInput != null) {
-        searchInput.focus();
-      } else {
-        final closeButton =
-            web.document.querySelector(
-                  '.shortcuts-dialog-backdrop [aria-label="Close shortcuts dialog"]',
-                )
-                as web.HTMLElement?;
-        closeButton?.focus();
-      }
+      final closeButton =
+          web.document.querySelector(
+                '.shortcuts-dialog-backdrop [aria-label="Close shortcuts dialog"]',
+              )
+              as web.HTMLElement?;
+      closeButton?.focus();
     });
   }
 
@@ -226,19 +221,6 @@ class _ShortcutsDialogState extends State<ShortcutsDialog> {
                 },
               },
             ),
-            if (isSearching)
-              IconButton(
-                icon: 'close',
-                iconSize: 14.0,
-                label: 'Clear search',
-                onClick: (_) {
-                  setState(() {
-                    _query = '';
-                  });
-                  final input = web.document.querySelector('.shortcuts-dialog-search-input') as web.HTMLInputElement?;
-                  input?.focus();
-                },
-              ),
           ]),
           div(classes: 'shortcuts-dialog-list', [
             if (isSearching && shortcutRows.isEmpty)

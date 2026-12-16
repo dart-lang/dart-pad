@@ -156,14 +156,16 @@ void main() {
     expect(commandPaletteSeparator.length, 1);
   });
 
-  testClient('renders search input and focuses it on open', (tester) async {
+  testClient('renders search input without focusing it on open', (tester) async {
     tester.pumpComponent(ShortcutsDialog(onClose: () {}));
     await pumpEventQueue();
 
     final input = web.document.querySelector('.shortcuts-dialog-search-input') as web.HTMLInputElement?;
     expect(input, isNotNull);
     expect(input?.placeholder, 'Search shortcuts...');
-    expect(web.document.activeElement, equals(input));
+    final closeButton = web.document.querySelector('[aria-label="Close shortcuts dialog"]');
+    expect(web.document.activeElement, equals(closeButton));
+    expect(web.document.activeElement, isNot(equals(input)));
   });
 
   testClient('filters shortcuts by query and shows matching rows', (tester) async {
@@ -218,22 +220,32 @@ void main() {
     expect(empty?.textContent, 'No matching shortcuts found');
   });
 
-  testClient('clears search query and restores full list via clear button', (tester) async {
-    tester.pumpComponent(ShortcutsDialog(onClose: () {}));
+  testClient('keeps search input width when typing and clearing', (tester) async {
+    tester.pumpComponent(
+      div([
+        Style(styles: ShortcutsDialog.styles),
+        ShortcutsDialog(onClose: () {}),
+      ]),
+    );
+    await pumpEventQueue();
 
     final input = web.document.querySelector('.shortcuts-dialog-search-input') as web.HTMLInputElement?;
-    input!.value = 'Rename symbol';
+    final width = input!.getBoundingClientRect().width;
+    expect(width, greaterThan(0));
+    input.value = 'Rename symbol';
     input.dispatchEvent(web.Event('input'));
     await pumpEventQueue();
 
-    final clearBtn = web.document.querySelector('[aria-label="Clear search"]') as web.HTMLButtonElement?;
-    expect(clearBtn, isNotNull);
-    clearBtn!.click();
+    expect(web.document.querySelector('[aria-label="Clear search"]'), isNull);
+    expect(input.getBoundingClientRect().width, width);
+    input.value = '';
+    input.dispatchEvent(web.Event('input'));
     await pumpEventQueue();
 
     final rows = web.document.querySelectorAll('.shortcuts-dialog-row');
     expect(rows.length, primaryShortcutCount);
     expect(input.value, '');
+    expect(input.getBoundingClientRect().width, width);
   });
 
   testClient('Cmd+F or Ctrl+F focuses and selects search input', (tester) async {
@@ -314,6 +326,7 @@ void main() {
     await pumpEventQueue();
 
     final input = web.document.querySelector('.shortcuts-dialog-search-input')! as web.HTMLInputElement;
+    input.focus();
     expect(web.document.activeElement, equals(input));
     expect(web.window.getComputedStyle(input).outlineStyle, isNot('none'));
   });
