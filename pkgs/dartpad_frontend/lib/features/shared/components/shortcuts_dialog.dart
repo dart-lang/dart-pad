@@ -44,8 +44,14 @@ class ShortcutsDialog extends StatefulComponent {
     if (normalizedQuery.isEmpty) {
       return false;
     }
-    return shortcut.resolvedDisplayKeys.any((key) => _normalizeKey(key).contains(normalizedQuery)) ||
-        shortcut.displayKeys.any((key) => _normalizeKey(key).contains(normalizedQuery));
+    bool matchesKey(String key) {
+      final normalizedKey = _normalizeKey(key);
+      // Searching for F should not match the F in the Shift modifier.
+      final searchableKey = normalizedQuery == 'f' ? normalizedKey.replaceAll('shift', '') : normalizedKey;
+      return searchableKey.contains(normalizedQuery);
+    }
+
+    return shortcut.resolvedDisplayKeys.any(matchesKey) || shortcut.displayKeys.any(matchesKey);
   }
 
   static String _normalizeKey(String value) {

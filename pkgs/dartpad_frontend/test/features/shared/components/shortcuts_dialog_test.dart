@@ -292,6 +292,16 @@ void main() {
     expect(await searchLabels('ctrl + g'), isMac ? isEmpty : ['Find next']);
     expect(await searchLabels('cmd + f'), ['Find']);
     expect(await searchLabels('shift + f3'), ['Find previous']);
+    expect(await searchLabels('f'), isNot(contains('Delete line')));
+  });
+
+  test('does not match the f in shift when searching for an f key', () {
+    const shiftK = ShortcutDefinition(label: 'Example', displayKey: 'Shift + K');
+    const shiftF3 = ShortcutDefinition(label: 'Example', displayKey: 'Shift + F3');
+
+    expect(ShortcutsDialog.matchesShortcut(shiftK, 'f'), isFalse);
+    expect(ShortcutsDialog.matchesShortcut(shiftF3, 'f'), isTrue);
+    expect(ShortcutsDialog.matchesShortcut(shiftK, 'shi'), isTrue);
   });
 
   test('distinguishes a plus key from a separator', () {
