@@ -106,38 +106,48 @@ function lspHoverTooltips() {
   );
 }
 
+/** Returns the instance of the `ViewPlugin` that `hoverTooltip` creates. */
+function hoverTooltipPlugin(hover: Extension): ViewPlugin<any> | undefined {
+  const parts = (hover as { extension?: unknown }).extension;
+  return Array.isArray(parts)
+    ? parts.find((part) => part instanceof ViewPlugin)
+    : undefined;
+}
+
 /**
  * Closes hover popups when the editor scrolls, then asks CodeMirror to look
  * for a new hover under the resting pointer.
  */
-const refreshHoverTooltipsOnScroll = ViewPlugin.define(
-  () => ({ pointer: null as { x: number; y: number } | null }),
-  {
-    eventObservers: {
-      mousemove(event) {
-        this.pointer = { x: event.clientX, y: event.clientY };
-      },
-      mouseleave() {
-        this.pointer = null;
-      },
-      scroll(_, view) {
-        if (hasHoverTooltips(view.state)) {
-          view.dispatch({ effects: closeHoverTooltips });
-        }
-        if (!this.pointer) return;
-        const { x, y } = this.pointer;
-        // Synthetic event to re-trigger the hover popup in case the pointer lands on another symbol.
-        document.elementFromPoint(x, y)?.dispatchEvent(
-          new MouseEvent("mousemove", {
-            bubbles: true,
-            clientX: x,
-            clientY: y,
-          }),
-        );
+function refreshHoverTooltipsOnScroll(hover: Extension) {
+  const hoverPlugin = hoverTooltipPlugin(hover);
+  return ViewPlugin.define(
+    () => ({ pointer: null as { x: number; y: number } | null }),
+    {
+      eventObservers: {
+        mousemove(event) {
+          this.pointer = { x: event.clientX, y: event.clientY };
+        },
+        mouseleave() {
+          this.pointer = null;
+        },
+        scroll(_, view) {
+          if (hasHoverTooltips(view.state)) {
+            view.dispatch({ effects: closeHoverTooltips });
+          }
+          if (!this.pointer || !hoverPlugin) return;
+          const { x, y } = this.pointer;
+          const target = document.elementFromPoint(x, y);
+          // Calls the hover plugin's own `mousemove` handler with a plain
+          // object, because `hoverTooltip` only starts from a `mousemove` and
+          // a real DOM event would end an active text selection.
+          view
+            .plugin(hoverPlugin)
+            ?.mousemove?.({ clientX: x, clientY: y, target });
+        },
       },
     },
-  },
-);
+  );
+}
 
 /**
  * Connects a shared CodeMirror LSP client to the supplied transport callbacks.
@@ -174,6 +184,7 @@ export function createLspClient(
     handlersObj[handler.method] = handler.callback;
   }
 
+  const hover = lspHoverTooltips();
   const client = new LSPClient({
     rootUri,
     timeout: 15000,
@@ -220,7 +231,7 @@ export function createLspClient(
         },
       },
       serverCompletion(),
-      [lspHoverTooltips(), refreshHoverTooltipsOnScroll],
+      [hover, refreshHoverTooltipsOnScroll(hover)],
       [
         keymap.of([
           ...formatKeymap,

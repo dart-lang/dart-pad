@@ -98,6 +98,19 @@ void main() {
     expect(hoverTooltip(view), isNotNull);
   });
 
+  test('restoring the hover does not dispatch a DOM mousemove', () async {
+    var mouseMoves = 0;
+    final listener = ((web.Event _) => mouseMoves++).toJS;
+    web.document.addEventListener('mousemove', listener, true.toJS);
+    addTearDown(() => web.document.removeEventListener('mousemove', listener, true.toJS));
+
+    view.scrollDOM.scrollTop = 40;
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+
+    expect(hoverTooltip(view), isNotNull);
+    expect(mouseMoves, 0);
+  });
+
   test('scrolling inside the hover tooltip keeps it open', () async {
     final tooltip = hoverTooltip(view)!
       ..style.maxHeight = '40px'
