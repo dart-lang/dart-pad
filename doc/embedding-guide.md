@@ -17,25 +17,25 @@ DartPad analyzes and compiles code in the browser, in a WebWorker. No code is se
 
 ## Choose what to load
 
-Each URL loads one project source:
+Each URL loads a dart/flutter project from one project source defined in its query parameters:
 
 | Query                              | Source                                                                                  |
 | ---------------------------------- | --------------------------------------------------------------------------------------- |
 | `sample=<id>`                      | Bundled sample: `counter`, `sunflower`, `fibonacci`, `flame-game`, `dart`, or `flutter` |
-| `gist=<id>` (or `id=<id>`)         | GitHub Gist. See the [Sharing guide](sharing-guide.md) |
+| `gist=<id>` (or `id=<id>`)         | GitHub Gist via its SHA hash. See the [Sharing guide](sharing-guide.md) |
 | `package=<name>`                   | Latest version of a pub.dev package                                                     |
 | `package=<name>&version=<version>` | Exact version of a pub.dev package                                                      |
 | `url=<url>`                        | Tar archive, optionally gzip compressed                                                 |
 
 Optional project settings:
 
-- `file=<path>`: open a file in the editor. Repeat it to open several tabs; the first one is active.
-- `entrypoint=<path>`: the file that Run executes.
-- `root=<path>`: the directory used for the file tree, analysis, and dependency resolution.
+- `file=<path>`: open a file in an editor tab. Repeat it to open several tabs; the first one will be opened as active.
+- `entrypoint=<path>`: the file that the Run button executes.
+- `root=<path>`: the root directory used for the file tree, analysis, and dependency resolution.
 - `sdk=dart` or `sdk=flutter`: the SDK to use. Append `:<version>` for an exact bundled version.
-- `mode=console` or `mode=flutter`: the execution mode.
+- `mode=console` or `mode=flutter`: the execution mode. Depends on `sdk` and inferred if omitted.
 
-For example, to embed the example of a pub.dev package:
+For example, to embed the example of a pub.dev package use:
 
 ```html
 <iframe

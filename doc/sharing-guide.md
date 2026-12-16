@@ -1,6 +1,6 @@
 # Sharing guide
 
-You can share a DartPad project with a link. DartPad can load code from a GitHub Gist, a pub.dev package, a tar archive, or a bundled sample.
+You can share a DartPad project with a link. DartPad can load code from a GitHub Gist, a pub.dev package, a hosted tar archive, or a bundled sample.
 
 ## Share with a gist
 

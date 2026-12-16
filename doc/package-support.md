@@ -15,7 +15,9 @@ list of approved packages.
 If a project uses `dev_dependencies` or `dependency_overrides` that DartPad
 cannot resolve, DartPad removes them and leaves them as comments. The original
 file is saved as `pubspec.original.dartpad.yaml`. DartPad never changes
-`dependencies`.
+`dependencies`. Therefore, if your project includes a dependency which
+DartPad cannot resolve (e.g., a path dependency pointing outside of project root)
+your project will fail on `pub get`.
 
 ## Limits
 
