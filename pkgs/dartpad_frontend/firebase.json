@@ -45,7 +45,7 @@
       },
       {
         "source": "/workshops?(.html)",
-        "destination": "https://github.com/dart-lang/dart-pad/issues/2702",
+        "destination": "https://github.com/dart-lang/dart-pad/blob/main/doc/workshop-authoring-guide.md",
         "type": 301
       },
       {
