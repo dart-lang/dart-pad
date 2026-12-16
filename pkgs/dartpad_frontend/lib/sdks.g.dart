@@ -27,14 +27,6 @@ const availableSdks = <SdkInfo>[
     flutterVersion: '3.51.0-0.2.pre',
   ),
   SdkInfo(
-    id: 'flutter-main',
-    name: 'Flutter',
-    path: 'dartpad/flutter-main/',
-    channel: 'main',
-    dartVersion: '3.15.0 (build 3.15.0-168.0.dev)',
-    flutterVersion: '3.51.0-1.0.pre-255',
-  ),
-  SdkInfo(
     id: 'dart',
     name: 'Dart',
     path: 'dartpad/dart/',

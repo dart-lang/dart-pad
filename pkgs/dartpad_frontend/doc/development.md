@@ -19,14 +19,15 @@ dart run tool/setup_sdk_assets.dart
 | `lib/sdks.g.dart`        | Available SDK versions and the default SDK selection |
 
 - [setup_sdk_assets.dart](../tool/setup_sdk_assets.dart) prepares Stable, Beta,
-  and Dev runtimes for Dart, and Stable, Beta, and Main for Flutter. Flutter bundles use
-  `--web-sdk=copy` with their matching Dart SDK.
+  and Dev runtimes for Dart, and Stable and Beta for Flutter. Flutter bundles use
+  `--web-sdk=copy` with their matching Dart SDK. Flutter Main is temporarily
+  excluded because `dartpad 0.2.1` cannot compile its `ffi` dependency for web.
 - All channels are resolved on each run. Stable remains the default. When
   refreshing assets, include the regenerated SDK manifest in the change.
 - SDK versions come from each bundle's `version.json`. Missing or invalid version
   metadata, including an entirely missing required bundle, fails setup before
-  the existing runtime assets are replaced. Setup requires all three channels
-  for Dart and Flutter; manifest generation can explicitly request Dart only.
+  the existing runtime assets are replaced. Setup requires all configured Dart
+  and Flutter channels; manifest generation can explicitly request Dart only.
 
 ## Bundled examples
 

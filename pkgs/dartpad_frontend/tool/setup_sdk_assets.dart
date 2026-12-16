@@ -10,7 +10,8 @@ import 'package:process/process.dart';
 
 const sdkChannels = {
   'dart': ['stable', 'beta', 'main'],
-  'flutter': ['stable', 'beta', 'main'],
+  // Flutter main depends on ffi, which dartpad 0.2.1 cannot compile for web.
+  'flutter': ['stable', 'beta'],
 };
 
 Future<void> main() => const SdkAssetSetup().setup(Directory.fromUri(Platform.script.resolve('..')));

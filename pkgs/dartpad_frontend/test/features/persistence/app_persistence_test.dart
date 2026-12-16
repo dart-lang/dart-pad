@@ -103,6 +103,22 @@ void main() {
     expect(web.document.querySelector('.persistence-notice'), isNull);
   });
 
+  testClient('restores a project saved with Flutter main using Flutter stable', (tester) async {
+    const removedSdk = SdkInfo(
+      id: 'flutter-main',
+      name: 'Flutter',
+      path: 'dartpad/flutter-main/',
+      dartVersion: '3.15.0',
+      flutterVersion: '3.51.0',
+      channel: 'main',
+    );
+    await store.create(savedProject(query: '', text: 'saved work', sdk: removedSdk, sessionId: 1));
+    tester.pumpComponent(app('?s=1'));
+    await pumpEventQueue();
+    expect(repositories.single.sdk.id, 'flutter');
+    expect(await repositories.single.workspaceResourceApi.readFileAsText('lib/main.dart'), 'saved work');
+  });
+
   for (final channel in ['beta', 'main']) {
     testClient('restores the $channel channel after its SDK version advances', (tester) async {
       final currentSdk = availableSdks.singleWhere((sdk) => !sdk.isFlutter && sdk.channel == channel);
