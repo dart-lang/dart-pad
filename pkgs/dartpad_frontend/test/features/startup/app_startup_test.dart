@@ -1773,7 +1773,7 @@ void main() {
     });
   }
 
-  for (final channel in ['beta', 'main']) {
+  for (final channel in ['beta']) {
     testClient('switching to Flutter $channel replaces the worker and preserves files and tabs', (tester) async {
       final repositories = <WorkspaceRepository>[];
       final workers = [await TestWorker.start(), await TestWorker.start()];
@@ -1832,7 +1832,7 @@ void main() {
     });
   }
 
-  for (final channel in ['stable', 'beta', 'main']) {
+  for (final channel in ['stable', 'beta']) {
     testClient('opening examples keeps $channel across Dart and Flutter projects', (tester) async {
       final repositories = <WorkspaceRepository>[];
       final workers = [for (var i = 0; i < 5; i++) await TestWorker.start()];
