@@ -9,3 +9,6 @@ import 'dart:io';
 
 /// Native implementation of gzipDecoder using `dart:io`.
 Converter<List<int>, List<int>> get gzipDecoder => gzip.decoder;
+
+/// Native implementation of gzipEncoder using `dart:io`.
+Converter<List<int>, List<int>> get gzipEncoder => gzip.encoder;

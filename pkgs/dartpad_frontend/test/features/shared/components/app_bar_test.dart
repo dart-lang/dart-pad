@@ -19,17 +19,32 @@ import 'package:jaspr_test/client_test.dart';
 import 'package:web/web.dart' as web;
 
 void main() {
-  testClient('disables example menu while workspace initialization is pending', (
+  testClient('disables example menu and export button while workspace initialization is pending', (
     tester,
   ) {
     tester.pumpComponent(const AppBar());
 
-    final newButton =
-        web.document.querySelector(
-              '[aria-label="New"]',
-            )!
-            as web.HTMLButtonElement;
-    expect(newButton.disabled, isTrue);
+    for (final label in ['New', 'Export']) {
+      final button =
+          web.document.querySelector(
+                '[aria-label="$label"]',
+              )!
+              as web.HTMLButtonElement;
+      expect(button.disabled, isTrue, reason: '$label button should be disabled when callback is null');
+    }
+  });
+
+  testClient('invokes Export callback when button is clicked', (tester) {
+    var exportClicks = 0;
+    tester.pumpComponent(
+      AppBar(onExportArchive: () => exportClicks++),
+    );
+
+    final exportButton = web.document.querySelector('[aria-label="Export"]')! as web.HTMLButtonElement;
+    expect(exportButton.disabled, isFalse);
+
+    exportButton.click();
+    expect(exportClicks, 1);
   });
 
   testClient('renders beta ribbon, logo and DartPad title', (tester) {
@@ -105,7 +120,7 @@ void main() {
     );
 
     const pureWhite = 'rgb(255, 255, 255)';
-    for (final label in ['New', 'Theme Toggle', 'More options']) {
+    for (final label in ['New', 'Export', 'Theme Toggle', 'More options']) {
       final button = web.document.querySelector('[aria-label="$label"]')! as web.HTMLButtonElement;
       expect(web.window.getComputedStyle(button).color, pureWhite, reason: '$label button should be pure white');
     }
@@ -232,12 +247,14 @@ void main() {
     expect((items.item(3)! as web.HTMLButtonElement).textContent, contains('Feedback'));
   });
 
-  testClient('renders AppBar with button label and without SmallScreenTabBar on large screens', (tester) {
+  testClient('renders AppBar with button labels and without SmallScreenTabBar on large screens', (tester) {
     tester.pumpComponent(const AppBar());
 
     final labels = web.document.querySelectorAll('.app-bar-button-label');
-    expect(labels.length, 1);
-    expect((labels.item(0)! as web.HTMLElement).textContent, 'New');
+    expect(
+      [for (var i = 0; i < labels.length; i++) (labels.item(i)! as web.HTMLElement).textContent],
+      ['New', 'Export'],
+    );
 
     final smallScreenTabBar = web.document.querySelector('.small-screen-tab-bar');
     expect(smallScreenTabBar, isNull);
@@ -248,5 +265,9 @@ void main() {
     expect(web.document.querySelector('.app-bar'), isNotNull);
     expect(web.document.querySelector('.app-bar-button-label'), isNull);
     expect(web.document.querySelector('.small-screen-tab-bar'), isNull);
+
+    final exportButton = web.document.querySelector('[aria-label="Export"]')! as web.HTMLButtonElement;
+    expect(exportButton.classList.contains('app-bar-icon-only'), isTrue);
+    expect(exportButton.textContent, contains('download'));
   });
 }

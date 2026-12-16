@@ -25,17 +25,21 @@ const FontFamily _headerFontFamily = .list([
   FontFamilies.sansSerif,
 ]);
 
-/// The main [AppBar] with the DartPad logo, title, theme toggle, and
-/// overflow menu.
+/// The main [AppBar] with the DartPad logo, title, project actions, theme
+/// toggle, and overflow menu.
 final class AppBar extends StatelessComponent {
   const AppBar({
     this.onSelectExample,
+    this.onExportArchive,
     this.isSmallScreen = false,
     super.key,
   });
 
   /// Called when the user selects an example from the New menu.
   final void Function(Example example)? onSelectExample;
+
+  /// Called when the user clicks the Export button to download the project archive.
+  final void Function()? onExportArchive;
 
   /// Whether this [AppBar] is being rendered in a small-screen layout.
   final bool isSmallScreen;
@@ -103,6 +107,20 @@ final class AppBar extends StatelessComponent {
             ],
           ),
           items: _buildExampleItems(),
+        ),
+        button(
+          classes: isSmallScreen ? 'app-bar-text-button app-bar-icon-only' : 'app-bar-text-button',
+          disabled: onExportArchive == null,
+          onClick: onExportArchive,
+          attributes: const {
+            'type': 'button',
+            'aria-label': 'Export',
+            'title': 'Export project as .tar.gz archive',
+          },
+          [
+            const Icon('download', size: 18),
+            if (!isSmallScreen) const span(classes: 'app-bar-button-label', [.text('Export')]),
+          ],
         ),
       ]),
       // Spacer.

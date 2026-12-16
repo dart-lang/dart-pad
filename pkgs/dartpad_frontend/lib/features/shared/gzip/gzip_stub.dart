@@ -9,3 +9,7 @@ import 'dart:convert';
 /// Default stub implementation of gzipDecoder.
 Converter<List<int>, List<int>> get gzipDecoder =>
     throw UnsupportedError('gzipDecoder is not supported on this platform.');
+
+/// Default stub implementation of gzipEncoder.
+Converter<List<int>, List<int>> get gzipEncoder =>
+    throw UnsupportedError('gzipEncoder is not supported on this platform.');
