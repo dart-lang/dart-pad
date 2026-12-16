@@ -140,7 +140,6 @@ void main() {
         "channel: 'main'",
       ]),
     );
-    expect(manifest, isNot(contains("id: 'flutter-main'")));
     expect(manifest, isNot(contains("id: 'dart-dev'")));
   });
 
@@ -176,7 +175,7 @@ void main() {
     test('rejects an incomplete $kind channel bundle', () async {
       await writeChannels('dart', '{"dartVersion": "3.14.0", "properties": {}}');
       await writeChannels('flutter', '{"dartVersion": "3.14.0", "properties": {"flutterVersion": "3.48.0"}}');
-      final missingId = '$kind-beta';
+      final missingId = kind == 'flutter' ? 'flutter-beta' : 'dart-main';
       await Directory(p.join(assets.path, missingId)).delete(recursive: true);
 
       await expectLater(

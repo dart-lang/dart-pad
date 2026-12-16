@@ -85,12 +85,12 @@ void main() {
 
     test('labels non-stable menu entries with their exact versions', () {
       const flutter = SdkInfo(
-        id: 'flutter-beta',
+        id: 'flutter-main',
         name: 'Flutter',
-        path: 'flutter-beta/',
+        path: 'flutter-main/',
         dartVersion: '3.15.0 (build 3.15.0-168.0.dev)',
         flutterVersion: '3.51.0-1.0.pre-255',
-        channel: 'beta',
+        channel: 'main',
       );
       const dart = SdkInfo(
         id: 'dart-beta',
