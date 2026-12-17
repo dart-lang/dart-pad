@@ -19,6 +19,12 @@ import 'file_tree_file_item.dart';
 import 'file_tree_input_item.dart';
 import 'file_tree_row.dart';
 
+/// A request to expand every folder that is or contains `path`.
+///
+/// A new `id` makes the same `path` reveal its folders again, for example
+/// after the user collapsed one of them.
+typedef FileTreeRevealRequest = ({String path, int id});
+
 /// A stateful item representing a folder node.
 class FileTreeFolderItem extends StatefulComponent {
   const FileTreeFolderItem({
@@ -37,6 +43,7 @@ class FileTreeFolderItem extends StatefulComponent {
     this.contextMenu,
     required this.onStartCreate,
     required this.onStartAddFile,
+    required this.revealRequest,
     super.key,
   });
 
@@ -85,6 +92,9 @@ class FileTreeFolderItem extends StatefulComponent {
   /// Callback to open the file picker for a file to add inside this folder.
   final void Function(String folderPath) onStartAddFile;
 
+  /// The latest request to expand the folders on the way to a path.
+  final FileTreeRevealRequest revealRequest;
+
   @override
   State<FileTreeFolderItem> createState() => _FileTreeFolderItemState();
 }
@@ -101,17 +111,22 @@ class _FileTreeFolderItemState extends State<FileTreeFolderItem> {
       component.state.focusedPath,
       'lib',
     );
-    final activeFile = component.state.activeFile;
-    final folderPath = component.node.resource.path;
-    final isActiveParent =
-        folderPath.isNotEmpty && isWithinWorkspaceFolder(activeFile, folderPath) && activeFile != folderPath;
-
-    if (folderPath == expectedLibPath || isActiveParent) {
-      _isCollapsed = false;
-    } else {
-      _isCollapsed = true;
-    }
+    _isCollapsed = component.node.resource.path != expectedLibPath && !_isRevealed && !_containsActiveFile;
   }
+
+  /// Whether the active file lies inside this folder.
+  ///
+  /// A folder that remounts after an ancestor was collapsed only sees the
+  /// latest reveal request, which may point elsewhere, so it also checks the
+  /// active file to stay open on the way to it.
+  bool get _containsActiveFile {
+    final folderPath = component.node.resource.path;
+    final activeFile = component.state.activeFile;
+    return folderPath.isNotEmpty && activeFile != folderPath && isWithinWorkspaceFolder(activeFile, folderPath);
+  }
+
+  /// Whether [FileTreeFolderItem.revealRequest] targets this folder or a path inside it.
+  bool get _isRevealed => isWithinWorkspaceFolder(component.revealRequest.path, component.node.resource.path);
 
   void _toggleCollapsed() {
     setState(() {
@@ -125,16 +140,7 @@ class _FileTreeFolderItemState extends State<FileTreeFolderItem> {
   @override
   void didUpdateComponent(FileTreeFolderItem oldComponent) {
     super.didUpdateComponent(oldComponent);
-    if (component.creatingEntry != null && component.creatingInFolder == component.node.resource.path) {
-      _isCollapsed = false;
-    }
-
-    final activeFile = component.state.activeFile;
-    final folderPath = component.node.resource.path;
-    final isActiveParent =
-        folderPath.isNotEmpty && isWithinWorkspaceFolder(activeFile, folderPath) && activeFile != folderPath;
-
-    if (isActiveParent && activeFile != oldComponent.state.activeFile) {
+    if (component.revealRequest != oldComponent.revealRequest && _isRevealed) {
       _isCollapsed = false;
     }
   }
@@ -342,6 +348,7 @@ class _FileTreeFolderItemState extends State<FileTreeFolderItem> {
                 contextMenu: component.contextMenu,
                 onStartCreate: component.onStartCreate,
                 onStartAddFile: component.onStartAddFile,
+                revealRequest: component.revealRequest,
               );
             }),
             ...component.node.children.whereType<FileTreeFileNode>().where((child) => !child.isIgnored).map((child) {
