@@ -12,7 +12,7 @@ dependencies:
   analyzer: '>=13.3.0 <15.0.0'
   clock: ^1.1.2
   codemirror_dart: any
-  dartpad: 0.2.1
+  dartpad: 0.2.2
   dartpad_editor: any
   http: ^1.6.0
   jaspr: ^0.24.0-beta.3

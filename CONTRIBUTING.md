@@ -42,4 +42,10 @@ See https://pub.dev/packages/layerlens
 
 See internal details at go/dartpad-manual.
 
-See code style at doc/CODE_STYLE.md
+See code style at [doc/CODE_STYLE.md](doc/CODE_STYLE.md).
+
+## Releases
+
+Changes follow the normal pull request, review, and merge workflow. Each merge
+to `main` deploys to dartpad.dev through Cloud Build. See
+[.cloud_build/deploy/README.md](.cloud_build/deploy/README.md).

@@ -23,17 +23,12 @@ execSync(
 
 // Run the Node.js test suite.
 const testFiles = readdirSync('test')
-  .filter(
-    (file) =>
-      file.startsWith('test-') &&
-      file.endsWith('.ts') &&
-      file !== 'test-helper.ts',
-  )
+  .filter((file) => file.endsWith('.test.ts'))
   .sort()
   .map((file) => join('test', file));
 
 if (testFiles.length === 0) {
-  throw new Error('No test files found matching test/test-*.ts');
+  throw new Error('No test files found matching test/*.test.ts');
 }
 
 execFileSync(

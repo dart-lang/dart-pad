@@ -154,8 +154,9 @@ above, then use the `sdk-assets` preset to run those tests separately.
 | [Frontend UI](pkgs/dartpad_frontend/README.md)                                | Contributors working on the Jaspr UI                           |
 | [Editor package](pkgs/dartpad_editor/README.md)                               | Contributors working on editor and language-server integration |
 | [Examples](pkgs/examples/README.md)                                           | Contributors adding bundled samples                            |
-| [Sharing Guide](https://github.com/dart-lang/dart-pad/wiki/Sharing-Guide)     | Users sharing DartPad links                                    |
-| [Embedding Guide](https://github.com/dart-lang/dart-pad/wiki/Embedding-Guide) | Users embedding DartPad in their websites                      |
+| [Sharing guide](doc/sharing-guide.md)                                         | Users sharing DartPad links                                    |
+| [Embedding guide](doc/embedding-guide.md)                                     | Users embedding DartPad in their websites                      |
+| [Package support](doc/package-support.md)                                     | Users importing packages from pub.dev                          |
 
 ## Background
 
@@ -168,7 +169,7 @@ look-and-feel and support for the popular Flutter UI toolkit. To learn more
 about the new DartPad, please check this [blog
 post](https://medium.com/dartlang/a-brand-new-dartpad-dev-with-flutter-support-16fe6027784).
 Interested in embedding DartPad in your websites? Check out this [embedding
-guide](https://github.com/dart-lang/dart-pad/wiki/Embedding-Guide).
+guide](doc/embedding-guide.md).
 
 ![DartPad](https://raw.githubusercontent.com/dart-lang/dart-pad/main/doc/Sunflower.png)
 

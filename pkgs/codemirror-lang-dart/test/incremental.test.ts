@@ -20,7 +20,7 @@ require("./dist/dart_impl.cjs");
 import { dartLanguage } from "../src/index.js";
 import { EditorState } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
-import { printTree } from "./test-helper.js";
+import { printTree } from "./helper.js";
 import * as assert from "assert";
 import { describe, it } from "node:test";
 

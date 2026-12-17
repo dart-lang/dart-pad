@@ -6,6 +6,7 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:dartpad_editor/dartpad_editor.dart';
 
@@ -154,11 +155,24 @@ final class FileTreeState {
   }
 }
 
+/// The outcome of creating or adding a file from the file tree.
+enum FileActionResult {
+  /// Nothing was saved.
+  failed,
+
+  /// The file is in the workspace and the tree, but no editor tab opened.
+  added,
+
+  /// The file was added and an editor tab opened.
+  opened,
+}
+
 /// User actions exposed by the file-tree view model.
 final class FileTreeActions {
   /// Creates the action bundle consumed by [FileTreeView].
   const FileTreeActions({
     required this.createFile,
+    required this.addFile,
     required this.createFolder,
     required this.renameFile,
     required this.renameFolder,
@@ -170,8 +184,20 @@ final class FileTreeActions {
     required this.focusPath,
   });
 
-  /// Creates and opens a file, returning whether the operation succeeded.
-  final Future<bool> Function(String parentPath, String name) createFile;
+  /// Creates a file and opens it if it can be shown in a tab.
+  final Future<FileActionResult> Function(String parentPath, String name) createFile;
+
+  /// Adds a file picked from the user's device and opens it if it can be shown
+  /// in a tab.
+  ///
+  /// The `readBytes` callback is only called once the file passes validation.
+  final Future<FileActionResult> Function(
+    String parentPath,
+    String name,
+    int size,
+    Future<Uint8List> Function() readBytes,
+  )
+  addFile;
 
   /// Creates a folder in the selected folder.
   final Future<void> Function(String parentPath, String name) createFolder;

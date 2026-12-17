@@ -3,6 +3,7 @@
 // BSD-style license that can be found in the LICENSE file.
 
 import 'dart:async';
+import 'dart:js_interop';
 
 import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:jaspr/dom.dart';
@@ -11,6 +12,7 @@ import 'package:jaspr_content/components/file_icon.dart';
 import 'package:web/web.dart' as web;
 
 import '../../app_styles.dart';
+import '../shared/components/container_style_rule.dart';
 import '../shared/components/context_menu.dart';
 import '../shared/components/dropdown_menu.dart';
 import '../shared/components/icon_button.dart';
@@ -65,6 +67,8 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
   bool _isRootDropTarget = false;
   int _dragEnterCount = 0;
   final _treeKey = GlobalNodeKey<web.HTMLElement>();
+  final _fileInputKey = GlobalNodeKey<web.HTMLInputElement>();
+  String? _addFileTargetFolder;
 
   @override
   void didUpdateComponent(FileTreeView oldComponent) {
@@ -105,6 +109,42 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
   void _startCreateFile() => _startCreate(FileTreeEntryKind.file, _createTargetFolder);
 
   void _startCreateFolder() => _startCreate(FileTreeEntryKind.folder, _createTargetFolder);
+
+  /// Opens the browser file picker for a file to add to [folderPath].
+  void _startAddFile(String folderPath) {
+    _addFileTargetFolder = folderPath;
+    _fileInputKey.currentNode?.click();
+  }
+
+  Future<void> _handleFilesPicked(List<web.File> files) async {
+    final parentPath = _addFileTargetFolder;
+    _addFileTargetFolder = null;
+    // Reset the input so picking the same file again fires another change.
+    _fileInputKey.currentNode?.value = '';
+    if (parentPath == null || files.isEmpty) {
+      return;
+    }
+    final file = files.first;
+    final result = await component.actions.addFile(
+      parentPath,
+      file.name,
+      file.size,
+      () async => (await file.arrayBuffer().toDart).toDart.asUint8List(),
+    );
+    if (!mounted) {
+      return;
+    }
+    // Select the new row only once it exists, so a rejected file keeps the
+    // current selection and the next add targets the same folder.
+    if (result != FileActionResult.failed) {
+      setState(() {
+        _selectedPath = joinWorkspacePath(parentPath, file.name);
+      });
+    }
+    if (result == FileActionResult.opened) {
+      component.onFileOpened?.call();
+    }
+  }
 
   void _startCreateFileInRoot() => _startCreate(FileTreeEntryKind.file, component.state.focusedPath);
 
@@ -153,7 +193,20 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
                 label: 'New Folder',
                 onPressed: _startCreateFolder,
               ),
+              DropdownMenuItem(
+                label: 'Add from Device…',
+                onPressed: () => _startAddFile(_createTargetFolder),
+              ),
             ],
+          ),
+          input(
+            key: _fileInputKey,
+            classes: 'file-tree-file-input',
+            attributes: {
+              'type': 'file',
+              'hidden': '',
+            },
+            events: events<List<web.File>>(onChange: _handleFilesPicked),
           ),
           if (showCollapse)
             button(
@@ -260,7 +313,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
               if (kind == FileTreeEntryKind.folder) {
                 await actions.createFolder(state.focusedPath, name);
               } else {
-                if (await actions.createFile(state.focusedPath, name) && mounted) {
+                if (await actions.createFile(state.focusedPath, name) == FileActionResult.opened && mounted) {
                   component.onFileOpened?.call();
                 }
               }
@@ -293,6 +346,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
                 onStartCreate: (folderPath, kind) {
                   _startCreate(kind, folderPath);
                 },
+                onStartAddFile: _startAddFile,
                 onConfirmCreate: (name) async {
                   final parentPath = _creatingInFolder!;
                   final kind = _creatingEntry!;
@@ -305,7 +359,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
                   if (kind == FileTreeEntryKind.folder) {
                     await actions.createFolder(parentPath, name);
                   } else {
-                    if (await actions.createFile(parentPath, name) && mounted) {
+                    if (await actions.createFile(parentPath, name) == FileActionResult.opened && mounted) {
                       component.onFileOpened?.call();
                     }
                   }
@@ -377,6 +431,11 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
         disabled: state.busy,
         onPressed: _startCreateFolderInRoot,
       ),
+      ContextMenuItem(
+        label: 'Add from device…',
+        disabled: state.busy,
+        onPressed: () => _startAddFile(state.focusedPath),
+      ),
     ];
   }
 
@@ -400,9 +459,10 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
         height: 100.percent,
         minWidth: 100.px,
         minHeight: .zero,
-        overflow: .hidden,
+        overflow: .visible,
         flexDirection: .column,
         backgroundColor: colorContainer,
+        raw: {'container-type': 'inline-size'},
       ),
       css('.file-tree-header').styles(
         display: .flex,
@@ -604,6 +664,12 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
         backgroundColor: colorErrorSurface,
         raw: const {'line-height': '1.3', 'word-break': 'break-word'},
       ),
+    ]),
+    // In a narrow tree the add menu no longer fits left of the "+" button, so
+    // it anchors to the tree's left edge and opens over the editor instead.
+    ContainerStyleRule('(max-width: 191px)', [
+      css('.file-tree-header .dropdown-menu-anchor').styles(raw: {'position': 'static'}),
+      css('.file-tree-header .dropdown-menu-panel').styles(raw: {'left': '0', 'right': 'auto'}),
     ]),
   ];
 }

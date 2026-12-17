@@ -127,7 +127,7 @@ final class AppBar extends StatelessComponent {
               label: 'Sharing guide',
               trailingIcon: 'launch',
               onPressed: () => _openLink(
-                'https://github.com/dart-lang/dart-pad/wiki/Sharing-Guide',
+                'https://github.com/dart-lang/dart-pad/blob/main/doc/sharing-guide.md',
               ),
             ),
             if (isSmallScreen) ...[
