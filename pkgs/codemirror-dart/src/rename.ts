@@ -2,7 +2,7 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
-import { StateEffect, StateField, type Text } from "@codemirror/state";
+import { Facet, StateEffect, StateField, type Text } from "@codemirror/state";
 import {
   closeHoverTooltips,
   getDialog,
@@ -45,6 +45,19 @@ export interface WorkspaceEdit {
  */
 export type ApplyWorkspaceEdit = (edit: WorkspaceEdit) => Promise<void> | void;
 type PluginLookup = (view: Parameters<Command>[0]) => LSPPlugin | null;
+
+/** Supplies the workspace edit handler belonging to the editor's LSP client. */
+export const renameWorkspaceEdit = Facet.define<
+  ApplyWorkspaceEdit,
+  ApplyWorkspaceEdit | null
+>({
+  combine: (handlers) => handlers[0] ?? null,
+});
+
+const renameTargets = new WeakMap<EditorView, { pos: number; doc: Text }>();
+const renameRequests = new WeakMap<EditorView, object>();
+const changedDocumentMessage =
+  "The document changed. Please try renaming again.";
 
 /** Updates the transient rename-message tooltip shown by an editor view. */
 const renameTooltipEffect = StateEffect.define<Tooltip | null>();
@@ -254,8 +267,23 @@ export async function startRename(
   view: EditorView,
   applyWorkspaceEdit: ApplyWorkspaceEdit,
   getPlugin: PluginLookup = LSPPlugin.get,
+  targetPos?: number,
 ): Promise<boolean> {
-  const pos = view.state.selection.main.head;
+  const pos = targetPos ?? view.state.selection.main.head;
+  const request = {};
+  renameRequests.set(view, request);
+  // A previously opened dialog must never submit its old target while a new
+  // rename request is being prepared.
+  renameTargets.delete(view);
+  if (pos < 0 || pos > view.state.doc.length) {
+    showRenameMessage(
+      view,
+      view.state.selection.main.head,
+      changedDocumentMessage,
+    );
+    return false;
+  }
+  const doc = view.state.doc;
   const wordRange = view.state.wordAt(pos);
   const plugin = getPlugin(view);
 
@@ -283,6 +311,16 @@ export async function startRename(
       position: plugin.toPosition(pos),
     });
 
+    if (renameRequests.get(view) !== request) return false;
+    if (view.state.doc !== doc || getPlugin(view) !== plugin) {
+      showRenameMessage(
+        view,
+        view.state.selection.main.head,
+        changedDocumentMessage,
+      );
+      return false;
+    }
+
     if (prepareResult === null) {
       showRenameMessage(view, pos, "The element can't be renamed.");
       return true;
@@ -297,6 +335,15 @@ export async function startRename(
       }
     }
   } catch (error: any) {
+    if (renameRequests.get(view) !== request) return false;
+    if (view.state.doc !== doc || getPlugin(view) !== plugin) {
+      showRenameMessage(
+        view,
+        view.state.selection.main.head,
+        changedDocumentMessage,
+      );
+      return false;
+    }
     // If the server doesn't support prepareRename (e.g. -32601 Method not found),
     // proceed to open the rename dialog.
     if (
@@ -311,6 +358,7 @@ export async function startRename(
     }
   }
 
+  renameTargets.set(view, { pos, doc });
   const panel = getDialog(view, "cm-lsp-rename-panel");
   if (panel) {
     const input = panel.dom.querySelector<HTMLInputElement>("[name=name]");
@@ -328,19 +376,69 @@ export async function startRename(
     });
     void result.then((form) => {
       view.dispatch({ effects: close });
+      const target = renameTargets.get(view);
+      renameTargets.delete(view);
+      renameRequests.delete(view);
       if (form) {
+        if (
+          !target ||
+          view.state.doc !== target.doc ||
+          getPlugin(view) !== plugin
+        ) {
+          showRenameMessage(
+            view,
+            view.state.selection.main.head,
+            changedDocumentMessage,
+          );
+          return;
+        }
         const input = form.elements.namedItem("name") as HTMLInputElement;
         void renameSymbolAsync(
           view,
           input.value,
           applyWorkspaceEdit,
           getPlugin,
-          pos,
+          target.pos,
         );
       }
     });
   }
   return true;
+}
+
+/** Opens rename at a target without changing the editor selection. */
+export async function startRenameAt(
+  view: EditorView,
+  targetPos?: number | null,
+  expectedDoc?: Text | null,
+): Promise<boolean> {
+  view.focus();
+  if (expectedDoc && view.state.doc !== expectedDoc) {
+    showRenameMessage(
+      view,
+      view.state.selection.main.head,
+      changedDocumentMessage,
+    );
+    return false;
+  }
+  const applyWorkspaceEdit = view.state.facet(renameWorkspaceEdit);
+  if (!applyWorkspaceEdit) {
+    showRenameMessage(
+      view,
+      view.state.selection.main.head,
+      "The element can't be renamed.",
+    );
+    return false;
+  }
+  view.dispatch({
+    effects: [renameTooltipEffect.of(null), closeHoverTooltips],
+  });
+  return startRename(
+    view,
+    applyWorkspaceEdit,
+    LSPPlugin.get,
+    targetPos ?? undefined,
+  );
 }
 
 /**

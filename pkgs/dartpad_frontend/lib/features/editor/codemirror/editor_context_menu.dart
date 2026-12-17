@@ -35,7 +35,7 @@ List<ContextMenuEntry> buildEditorContextMenu({
       const ContextMenuDivider(),
       ContextMenuItem.fromShortcut(
         shortcut: ShortcutDefinition.renameSymbol,
-        onPressed: () => dispatchEditorKey(editor, key: 'F2', code: 'F2'),
+        onPressed: () => unawaited(editor.renameSymbol()),
       ),
       ContextMenuItem.fromShortcut(
         shortcut: ShortcutDefinition.formatDocument,

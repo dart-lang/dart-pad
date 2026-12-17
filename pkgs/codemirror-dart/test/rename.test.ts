@@ -269,6 +269,79 @@ test("startRename shows tooltip when prepareRename returns null", async () => {
   assert.equal(created.dom.textContent, "The element can't be renamed.");
 });
 
+test("startRename prepares the explicit target without changing selection", async () => {
+  const view = fakeView("final alpha = beta;", 6);
+  const fake = fakePlugin(null, { prepareResponse: null });
+  let requestedPosition: unknown;
+  (fake.plugin.client as any).request = async (
+    _method: string,
+    params: any,
+  ) => {
+    requestedPosition = params.position;
+    return null;
+  };
+
+  await startRename(
+    view,
+    () => {},
+    () => fake.plugin,
+    14,
+  );
+
+  assert.deepEqual(requestedPosition, { line: 0, character: 14 });
+  assert.equal(view.state.selection.main.head, 6);
+});
+
+test("startRename rejects a target changed while prepareRename is pending", async () => {
+  const view = fakeView("final alpha = beta;", 6);
+  const fake = fakePlugin(null);
+  let finish: (result: unknown) => void = () => {};
+  (fake.plugin.client as any).request = () =>
+    new Promise((resolve) => {
+      finish = resolve;
+    });
+
+  const pending = startRename(
+    view,
+    () => {},
+    () => fake.plugin,
+    14,
+  );
+  view.dispatch({ changes: { from: 0, insert: "// " } });
+  finish({ defaultBehavior: true });
+
+  assert.equal(await pending, false);
+  assert.equal(
+    view.state.field(renameTooltipField)?.create(view).dom.textContent,
+    "The document changed. Please try renaming again.",
+  );
+});
+
+test("a newer rename request supersedes an older pending request", async () => {
+  const view = fakeView("final alpha = beta;", 6);
+  const fake = fakePlugin(null);
+  const replies: Array<(result: unknown) => void> = [];
+  (fake.plugin.client as any).request = () =>
+    new Promise((resolve) => replies.push(resolve));
+
+  const first = startRename(
+    view,
+    () => {},
+    () => fake.plugin,
+    6,
+  );
+  const second = startRename(
+    view,
+    () => {},
+    () => fake.plugin,
+    14,
+  );
+  replies[1](null);
+  assert.equal(await second, true);
+  replies[0]({ defaultBehavior: true });
+  assert.equal(await first, false);
+});
+
 test("tooltip clears on selection or doc change", () => {
   const view = fakeView("hello world", 0);
   showRenameMessage(view, 0, "Test error");

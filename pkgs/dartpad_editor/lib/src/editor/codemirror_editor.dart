@@ -51,7 +51,7 @@ final class CodeMirrorEditor {
     void Function()? onRun,
     void Function()? onBlur,
     void Function()? onCodeActionRequested,
-    void Function(int from, int to)? onQuickFixRequested,
+    void Function(int from, int to, int hoverPosition)? onQuickFixRequested,
     Future<bool> Function(int from, int to)? onQuickFixAvailabilityRequested,
     LanguageServerClient? languageServerClient,
     bool readOnly = false,
@@ -139,8 +139,8 @@ final class CodeMirrorEditor {
                       : ((cm.EditorView view, int from, int to, JSArray<JSObject> _) {
                           return onQuickFixAvailabilityRequested(from, to).then((available) => available.toJS).toJS;
                         }).toJS,
-                  run: ((cm.EditorView view, int from, int to, JSArray<JSObject> _) {
-                    onQuickFixRequested(from, to);
+                  run: ((cm.EditorView view, int from, int to, JSArray<JSObject> _, int hoverPosition) {
+                    onQuickFixRequested(from, to, hoverPosition);
                   }).toJS,
                 ),
               ].toJS,
@@ -235,6 +235,16 @@ final class CodeMirrorEditor {
     }
 
     return (await cm.formatDocumentAsync(view).toDart).toDart;
+  }
+
+  /// Opens symbol rename at [position], preserving the current selection.
+  ///
+  /// If [expectedDocument] has changed, no rename request is sent.
+  Future<bool> renameSymbol({int? position, cm.Text? expectedDocument}) async {
+    if (!_isDartFile(filePath)) {
+      return false;
+    }
+    return (await cm.startRenameAt(view, position, expectedDocument).toDart).toDart;
   }
 
   /// Focuses the editor input.

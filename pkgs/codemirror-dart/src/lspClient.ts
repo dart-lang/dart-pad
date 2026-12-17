@@ -24,6 +24,7 @@ import { LanguageSupport } from "@codemirror/language";
 import {
   createRenameKeymap,
   renameTooltipField,
+  renameWorkspaceEdit,
   type ApplyWorkspaceEdit,
 } from "./rename";
 
@@ -145,6 +146,7 @@ export function createLspClient(
     extensions: [
       semanticExtension,
       renameTooltipField,
+      [renameWorkspaceEdit.of(onWorkspaceEdit)],
       {
         clientCapabilities: {
           window: {

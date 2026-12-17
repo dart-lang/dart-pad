@@ -30,6 +30,8 @@ class CodeActionsController {
   double anchorTop = 0;
   double anchorBottom = 0;
   List<cm.LSPCodeAction>? codeActions;
+  int? _renameTarget;
+  cm.Text? _renameDocument;
   int _requestSerial = 0;
   int _loadSerial = 0;
   bool _disposed = false;
@@ -79,9 +81,11 @@ class CodeActionsController {
   ///   in the document.
   /// - [to]: The optional 0-based character offset at the end of the range in
   ///   the document.
-  Future<void> triggerQuickFixes({int? from, int? to}) => _triggerActions(
+  /// - [hoverPosition]: The position hovered when the action was requested.
+  Future<void> triggerQuickFixes({int? from, int? to, int? hoverPosition}) => _triggerActions(
     from: from,
     to: to,
+    hoverPosition: hoverPosition,
     loader: (plugin, rangeFrom, rangeTo) => _loadActions(
       plugin,
       rangeFrom,
@@ -104,6 +108,7 @@ class CodeActionsController {
   Future<void> _triggerActions({
     int? from,
     int? to,
+    int? hoverPosition,
     required Future<List<cm.LSPCodeAction>> Function(cm.LSPPlugin, int, int) loader,
   }) async {
     if (_disposed) {
@@ -117,6 +122,8 @@ class CodeActionsController {
     }
 
     final selection = codeEditor.view.state.selection.main;
+    _renameTarget = hoverPosition ?? selection.head;
+    _renameDocument = codeEditor.view.state.doc;
     final rangeFrom = (from ?? selection.from).clamp(
       0,
       codeEditor.view.state.doc.length,
@@ -223,6 +230,14 @@ class CodeActionsController {
     return kind == null || kind.startsWith('quickfix');
   }
 
+  /// Renames the hovered symbol or, for keyboard requests, the selected symbol.
+  Future<bool> renameSymbol() {
+    final position = _renameTarget;
+    final document = _renameDocument;
+    hideCodeActionPanel();
+    return codeEditor.renameSymbol(position: position, expectedDocument: document);
+  }
+
   /// Applies the selected LSP code action, which may include workspace edits or commands, and hides the panel.
   Future<void> applyCodeAction(cm.LSPCodeAction action) async {
     if (_disposed) {
@@ -259,6 +274,8 @@ class CodeActionsController {
     _requestSerial++;
     showFloatingPanel = false;
     codeActions = null;
+    _renameTarget = null;
+    _renameDocument = null;
     onStateChanged();
   }
 
@@ -267,6 +284,8 @@ class CodeActionsController {
     _disposed = true;
     showFloatingPanel = false;
     codeActions = null;
+    _renameTarget = null;
+    _renameDocument = null;
     _clearCache();
   }
 

@@ -48,6 +48,7 @@ import { diagnosticHoverToolbar } from "./diagnosticHoverToolbar";
 import { forceSemanticTokensRefresh } from "./semanticHighlighting";
 import { formatDocument, formatDocumentAsync } from "./formatting";
 import { selectAllOccurrences } from "./search";
+import { startRenameAt } from "./rename";
 
 const extraKeymap: readonly KeyBinding[] = [
   { key: "Mod-Shift-l", run: selectAllOccurrences, preventDefault: true },
@@ -93,6 +94,7 @@ declare global {
       setDiagnostics: typeof setDiagnostics;
       LSPPlugin: typeof LSPPlugin;
       formatDocumentAsync: typeof formatDocumentAsync;
+      startRenameAt: typeof startRenameAt;
       dartpadTheme: Extension;
 
       // custom extensions
@@ -166,6 +168,7 @@ window._codemirror = {
   setDiagnostics,
   LSPPlugin,
   formatDocumentAsync,
+  startRenameAt,
   dartpadTheme,
 
   // custom extensions

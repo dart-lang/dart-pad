@@ -36,6 +36,10 @@ external JSAny keymapOf(JSArray<KeyBinding> bindings);
 @JS()
 external JSPromise<JSBoolean> formatDocumentAsync(EditorView view);
 
+/// Opens the rename prompt for [position] without changing the selection.
+@JS()
+external JSPromise<JSBoolean> startRenameAt(EditorView view, [int? position, Text? expectedDocument]);
+
 // =============================================================================
 // Navigation
 // =============================================================================

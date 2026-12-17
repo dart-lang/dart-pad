@@ -32,6 +32,7 @@ void main() {
       'setDiagnostics',
       'LSPPlugin',
       'formatDocumentAsync',
+      'startRenameAt',
       'dartpadTheme',
       'dartLanguage',
       'yaml',
@@ -163,6 +164,7 @@ void main() {
     web.document.body!.append(parent);
     int? requestedFrom;
     int? requestedTo;
+    int? requestedPosition;
 
     final lintSource = ((EditorView _) {
       return [
@@ -199,10 +201,11 @@ void main() {
                 isAvailable: ((EditorView _, int from, int to, JSArray<JSObject> diagnostics) {
                   return Future.value(true.toJS).toJS;
                 }).toJS,
-                run: ((EditorView _, int from, int to, JSArray<JSObject> diagnostics) {
+                run: ((EditorView _, int from, int to, JSArray<JSObject> diagnostics, int position) {
                   expect(diagnostics.toDart, hasLength(1));
                   requestedFrom = from;
                   requestedTo = to;
+                  requestedPosition = position;
                 }).toJS,
               ),
             ].toJS,
@@ -242,6 +245,84 @@ void main() {
 
     expect(requestedFrom, 1);
     expect(requestedTo, 4);
+    expect(requestedPosition, 2);
+  });
+
+  test('diagnostic hover tracks a deliberate move within the diagnostic', () async {
+    final parent = web.HTMLDivElement()
+      ..style.width = '320px'
+      ..style.height = '120px';
+    web.document.body!.append(parent);
+    int? requestedPosition;
+    final state = EditorState.create(
+      EditorStateConfig(
+        doc: 'alpha + beta'.toJS,
+        extensions: [
+          linter(null),
+          diagnosticHoverToolbar(
+            [
+              ToolbarAction(
+                label: 'Show Quick Fix'.toJS,
+                run: ((EditorView _, int from, int to, JSArray<JSObject> diagnostics, int position) {
+                  requestedPosition = position;
+                }).toJS,
+              ),
+            ].toJS,
+          ),
+        ].toJS,
+      ),
+    );
+    final view = EditorView(EditorViewConfig(parent: parent, state: state));
+    addTearDown(() {
+      view.destroy();
+      parent.remove();
+    });
+    view.dispatch(
+      setDiagnostics(
+        view.state,
+        [
+          CMDiagnostic({'from': 0, 'to': 12, 'severity': 'warning', 'message': 'Problem'}.jsify() as JSObject),
+        ].toJS,
+      ),
+    );
+
+    void moveTo(int position) {
+      final rect = view.coordsAtPos(position)!;
+      view.contentDOM.dispatchEvent(
+        web.MouseEvent(
+          'mousemove',
+          web.MouseEventInit(
+            bubbles: true,
+            clientX: rect.left.round(),
+            clientY: ((rect.top + rect.bottom) / 2).round(),
+          ),
+        ),
+      );
+    }
+
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    moveTo(2);
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    final button = web.document.querySelector('.cm-diagnostic-toolbar-btn') as web.HTMLButtonElement;
+    moveTo(10);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    // Passing back over another symbol on the way to the button must not
+    // replace the position where the pointer deliberately rested.
+    moveTo(2);
+    button.dispatchEvent(web.MouseEvent('mousemove', web.MouseEventInit(bubbles: true)));
+    button.click();
+    expect(requestedPosition, 10);
+
+    view.scrollDOM.dispatchEvent(web.Event('scroll'));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(web.document.querySelector('.cm-diagnostic-toolbar-btn'), isNull);
+
+    moveTo(10);
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect(web.document.querySelector('.cm-diagnostic-toolbar-btn'), isNotNull);
+    view.dispatch(TransactionSpec(changes: ChangeSpec(from: 0, insert: 'prefix '.toJS)));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(web.document.querySelector('.cm-diagnostic-toolbar-btn'), isNull);
   });
 
   test('all language factories produce CodeMirror extensions', () {

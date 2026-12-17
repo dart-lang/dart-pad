@@ -12,7 +12,6 @@ import 'package:jaspr/jaspr.dart';
 import 'package:web/web.dart' as web;
 
 import '../../../app_styles.dart';
-import '../codemirror/editor_key_dispatch.dart';
 
 /// Displays quick fixes, refactorings, and source actions for the current diagnostic or selection.
 final class CodeActionPanel extends StatefulComponent {
@@ -220,10 +219,7 @@ final class _CodeActionPanelState extends State<CodeActionPanel> {
         refactorGroup.add(
           _ActionItem(
             title: 'Rename symbol',
-            onSelect: () {
-              component.controller.hideCodeActionPanel();
-              dispatchEditorKey(component.controller.codeEditor, key: 'F2', code: 'F2');
-            },
+            onSelect: () => unawaited(component.controller.renameSymbol()),
           ),
         );
       }

@@ -219,6 +219,7 @@ void main() {
       rootWorkspaceUri: Uri.parse('file:///workspace/'),
       editorRootUri: Uri.parse('file:///workspace/'),
       workspaceChangeEvents: const Stream.empty(),
+      documentEditsHandler: (file, edits) => tab.applyEdits(edits),
       languageServerMessages: messages.stream,
       sendToLanguageServer: (message) {
         final map = message! as Map<String, Object?>;
@@ -1151,21 +1152,38 @@ void main() {
     expect(controller.showFloatingPanel, isFalse);
   });
 
-  testClient('hover quick fix moves cursor to diagnostic before renaming symbol', (tester) async {
+  testClient('hover rename targets the hovered symbol and preserves the selection', (tester) async {
     final mainTab = tabs!.activeTab! as WorkspaceCodeMirrorTab;
     const source = 'void main() { final alpha = 1; final beta = 2; }';
     mainTab.editor.text = source;
     final alphaOffset = source.indexOf('alpha');
     final betaFrom = source.indexOf('beta');
     final betaTo = betaFrom + 'beta'.length;
+    int? renamedPosition;
 
     await attachFakeLsp(
       mainTab,
-      onRequest: (method, _) => switch (method) {
+      onRequest: (method, params) => switch (method) {
         'textDocument/codeAction' => [
           {'title': 'Remove unused', 'kind': 'quickfix'},
         ],
         'textDocument/prepareRename' => {'defaultBehavior': true},
+        'textDocument/rename' => () {
+          renamedPosition = (params['position'] as Map)['character'] as int;
+          return {
+            'changes': {
+              'file:///workspace/lib/main.dart': [
+                {
+                  'range': {
+                    'start': {'line': 0, 'character': betaFrom},
+                    'end': {'line': 0, 'character': betaTo},
+                  },
+                  'newText': 'gamma',
+                },
+              ],
+            },
+          };
+        }(),
         _ => null,
       },
     );
@@ -1173,13 +1191,13 @@ void main() {
     mountEditors(tester);
     await settleEditorLayout();
 
-    mainTab.editor.view.dispatch(TransactionSpec(selection: EditorSelection.single(alphaOffset)));
+    mainTab.editor.view.dispatch(TransactionSpec(selection: EditorSelection.single(alphaOffset, alphaOffset + 5)));
     mainTab.editor.view.dispatch(
       setDiagnostics(
         mainTab.editor.view.state,
         [
           CMDiagnostic(
-            {'from': betaFrom, 'to': betaTo, 'severity': 'warning', 'message': 'Unused'}.jsify() as JSObject,
+            {'from': alphaOffset, 'to': betaTo, 'severity': 'warning', 'message': 'Unused'}.jsify() as JSObject,
           ),
         ].toJS,
       ),
@@ -1208,7 +1226,8 @@ void main() {
     quickFixButton!.click();
     await pumpEventQueue();
 
-    expect(mainTab.editor.view.state.selection.main.head, betaFrom);
+    expect(mainTab.editor.view.state.selection.main.from, alphaOffset);
+    expect(mainTab.editor.view.state.selection.main.to, alphaOffset + 5);
 
     final buttons = web.document.querySelectorAll('.code-action-btn');
     web.HTMLButtonElement? renameButton;
@@ -1225,6 +1244,129 @@ void main() {
 
     final renameInput = web.document.querySelector('.cm-lsp-rename-panel input[name=name]') as web.HTMLInputElement?;
     expect(renameInput?.value, 'beta');
+    expect(mainTab.editor.view.state.selection.main.from, alphaOffset);
+    expect(mainTab.editor.view.state.selection.main.to, alphaOffset + 5);
+    renameInput!.value = 'gamma';
+    final submit = web.document.querySelector('.cm-lsp-rename-panel button[type=submit]') as web.HTMLButtonElement;
+    submit.click();
+    await pumpEventQueue();
+    expect(renamedPosition, betaFrom);
+    expect(mainTab.editor.text, source.replaceRange(betaFrom, betaTo, 'gamma'));
+  });
+
+  testClient('dismissing hover quick fixes keeps the selection', (tester) async {
+    final mainTab = tabs!.activeTab! as WorkspaceCodeMirrorTab;
+    mainTab.editor.text = 'final alpha = beta;';
+    await attachFakeLsp(mainTab, onRequest: (_, _) => []);
+    mountEditors(tester);
+    await settleEditorLayout();
+    mainTab.editor.view.dispatch(TransactionSpec(selection: EditorSelection.single(6, 11)));
+    await mainTab.codeActionsController.triggerQuickFixes(from: 14, to: 18, hoverPosition: 15);
+    await pumpEventQueue();
+    web.document.activeElement!.dispatchEvent(
+      web.KeyboardEvent('keydown', web.KeyboardEventInit(key: 'Escape', bubbles: true, cancelable: true)),
+    );
+    await pumpEventQueue();
+    expect(mainTab.codeActionsController.showFloatingPanel, isFalse);
+    expect(mainTab.editor.view.state.selection.main.from, 6);
+    expect(mainTab.editor.view.state.selection.main.to, 11);
+  });
+
+  testClient('keyboard actions rename the cursor symbol after a hover request', (tester) async {
+    final mainTab = tabs!.activeTab! as WorkspaceCodeMirrorTab;
+    mainTab.editor.text = 'final alpha = beta;';
+    await attachFakeLsp(
+      mainTab,
+      onRequest: (method, _) => method == 'textDocument/prepareRename' ? {'defaultBehavior': true} : [],
+    );
+    mountEditors(tester);
+    await settleEditorLayout();
+    mainTab.editor.view.dispatch(TransactionSpec(selection: EditorSelection.single(7)));
+    await mainTab.codeActionsController.triggerQuickFixes(from: 14, to: 18, hoverPosition: 15);
+    mainTab.codeActionsController.hideCodeActionPanel();
+    await mainTab.codeActionsController.triggerCodeActions();
+    await pumpEventQueue();
+    (web.document.querySelector('.code-action-btn')! as web.HTMLButtonElement).click();
+    await pumpEventQueue();
+    final input = web.document.querySelector('.cm-lsp-rename-panel input[name=name]') as web.HTMLInputElement?;
+    expect(input?.value, 'alpha');
+  });
+
+  testClient('rename rejects a document changed while the action panel is open', (tester) async {
+    final mainTab = tabs!.activeTab! as WorkspaceCodeMirrorTab;
+    mainTab.editor.text = 'final alpha = beta;';
+    var prepareRequests = 0;
+    await attachFakeLsp(
+      mainTab,
+      onRequest: (method, _) {
+        if (method == 'textDocument/prepareRename') {
+          prepareRequests++;
+        }
+        return [];
+      },
+    );
+    mountEditors(tester);
+    await settleEditorLayout();
+    await mainTab.codeActionsController.triggerQuickFixes(from: 14, to: 18, hoverPosition: 15);
+    await pumpEventQueue();
+    mainTab.editor.text = '// changed\nfinal alpha = beta;';
+    (web.document.querySelector('.code-action-btn')! as web.HTMLButtonElement).click();
+    await pumpEventQueue();
+    expect(prepareRequests, 0);
+    expect(web.document.querySelector('.cm-rename-message-tooltip')?.textContent, contains('document changed'));
+  });
+
+  testClient('rename rejects a document changed while its prompt is open', (tester) async {
+    final mainTab = tabs!.activeTab! as WorkspaceCodeMirrorTab;
+    mainTab.editor.text = 'final alpha = beta;';
+    var renameRequests = 0;
+    await attachFakeLsp(
+      mainTab,
+      onRequest: (method, _) {
+        if (method == 'textDocument/rename') {
+          renameRequests++;
+        }
+        return method == 'textDocument/prepareRename' ? {'defaultBehavior': true} : null;
+      },
+    );
+    mountEditors(tester);
+    await settleEditorLayout();
+    await mainTab.editor.renameSymbol(position: 15);
+    await pumpEventQueue();
+    final input = web.document.querySelector('.cm-lsp-rename-panel input[name=name]') as web.HTMLInputElement;
+    expect(input.value, 'beta');
+    mainTab.editor.text = '// changed\nfinal alpha = beta;';
+    input.value = 'gamma';
+    (web.document.querySelector('.cm-lsp-rename-panel button[type=submit]')! as web.HTMLButtonElement).click();
+    await pumpEventQueue();
+    expect(renameRequests, 0);
+    expect(web.document.querySelector('.cm-rename-message-tooltip')?.textContent, contains('document changed'));
+  });
+
+  testClient('reopening the rename prompt updates its target', (tester) async {
+    final mainTab = tabs!.activeTab! as WorkspaceCodeMirrorTab;
+    mainTab.editor.text = 'final alpha = beta;';
+    int? renamedPosition;
+    await attachFakeLsp(
+      mainTab,
+      onRequest: (method, params) {
+        if (method == 'textDocument/rename') {
+          renamedPosition = (params['position'] as Map)['character'] as int;
+        }
+        return method == 'textDocument/prepareRename' ? {'defaultBehavior': true} : null;
+      },
+    );
+    mountEditors(tester);
+    await settleEditorLayout();
+    await mainTab.editor.renameSymbol(position: 7);
+    await mainTab.editor.renameSymbol(position: 15);
+    await pumpEventQueue();
+    final input = web.document.querySelector('.cm-lsp-rename-panel input[name=name]') as web.HTMLInputElement;
+    expect(input.value, 'beta');
+    input.value = 'gamma';
+    (web.document.querySelector('.cm-lsp-rename-panel button[type=submit]')! as web.HTMLButtonElement).click();
+    await pumpEventQueue();
+    expect(renamedPosition, 14);
   });
 
   testClient('activating format document in quick-fix panel closes panel and formats document', (tester) async {
