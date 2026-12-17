@@ -114,7 +114,7 @@ void main() {
     final manifest = await generateSdkManifest(assets);
 
     expect(manifest, contains("const defaultSdkId = 'flutter';"));
-    expect(RegExp(r'\bSdkInfo\(').allMatches(manifest), hasLength(5));
+    expect(RegExp(r'\bSdkInfo\(').allMatches(manifest), hasLength(6));
     expect(
       manifest,
       stringContainsInOrder([
@@ -127,6 +127,9 @@ void main() {
         "id: 'flutter-beta'",
         "path: 'dartpad/flutter-beta/'",
         "channel: 'beta'",
+        "id: 'flutter-main'",
+        "path: 'dartpad/flutter-main/'",
+        "channel: 'main'",
         "id: 'dart'",
         "name: 'Dart'",
         "path: 'dartpad/dart/'",
@@ -175,7 +178,7 @@ void main() {
     test('rejects an incomplete $kind channel bundle', () async {
       await writeChannels('dart', '{"dartVersion": "3.14.0", "properties": {}}');
       await writeChannels('flutter', '{"dartVersion": "3.14.0", "properties": {"flutterVersion": "3.48.0"}}');
-      final missingId = kind == 'flutter' ? 'flutter-beta' : 'dart-main';
+      final missingId = '$kind-main';
       await Directory(p.join(assets.path, missingId)).delete(recursive: true);
 
       await expectLater(

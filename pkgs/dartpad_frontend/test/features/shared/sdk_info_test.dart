@@ -159,9 +159,14 @@ void main() {
       expect(availableSdks.contains(defaultSdk), isTrue);
       expect(defaultSdk.id, 'flutter');
       expect(defaultSdk.channel, 'stable');
-      expect(availableSdks.map((sdk) => sdk.id).toSet(), hasLength(5));
-      expect(availableSdks.where((sdk) => sdk.name == 'Flutter').map((sdk) => sdk.channel), ['stable', 'beta']);
-      expect(availableSdks.where((sdk) => sdk.name == 'Dart').map((sdk) => sdk.channel), ['stable', 'beta', 'main']);
+      expect(availableSdks.map((sdk) => sdk.id).toSet(), hasLength(6));
+      for (final kind in ['Dart', 'Flutter']) {
+        expect(availableSdks.where((sdk) => sdk.name == kind).map((sdk) => sdk.channel), [
+          'stable',
+          'beta',
+          'main',
+        ]);
+      }
     });
   });
 }
