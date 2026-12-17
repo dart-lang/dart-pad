@@ -38,7 +38,7 @@ final class AppBar extends StatelessComponent {
   /// Called when the user selects an example from the New menu.
   final void Function(Example example)? onSelectExample;
 
-  /// Called when the user clicks the Export button to download the project archive.
+  /// Called when the user selects Export Project to download the project archive.
   final void Function()? onExportArchive;
 
   /// Whether this [AppBar] is being rendered in a small-screen layout.
@@ -108,20 +108,6 @@ final class AppBar extends StatelessComponent {
           ),
           items: _buildExampleItems(),
         ),
-        button(
-          classes: isSmallScreen ? 'app-bar-text-button app-bar-icon-only' : 'app-bar-text-button',
-          disabled: onExportArchive == null,
-          onClick: onExportArchive,
-          attributes: const {
-            'type': 'button',
-            'aria-label': 'Export',
-            'title': 'Export project as .tar.gz archive',
-          },
-          [
-            const Icon('download', size: 18),
-            if (!isSmallScreen) const span(classes: 'app-bar-button-label', [.text('Export')]),
-          ],
-        ),
       ]),
       // Spacer.
       const div(classes: 'app-bar-spacer', []),
@@ -160,6 +146,10 @@ final class AppBar extends StatelessComponent {
                 onPressed: () => _openLink(feedbackUrl),
               ),
             ],
+            DropdownMenuItem(
+              label: 'Export Project',
+              onPressed: onExportArchive,
+            ),
           ],
         ),
       ]),
