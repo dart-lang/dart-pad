@@ -917,6 +917,7 @@ final class _AppState extends State<App> {
             key: const ValueKey('active-command-palette'),
             session: session,
             projectDir: _projectDir,
+            exportProject: _exportArchive,
             onClose: () {
               setState(() {
                 _isCommandPaletteOpen = false;

@@ -74,6 +74,7 @@ void main() {
       'Format document',
       'Run / Hot reload',
       'Save file',
+      'Export Project',
     ]);
   });
 

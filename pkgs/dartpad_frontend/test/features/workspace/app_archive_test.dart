@@ -12,6 +12,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:dartpad/dartpad.dart';
 import 'package:dartpad_frontend/app.dart';
+import 'package:dartpad_frontend/features/shared/components/shortcut_definitions.dart';
 import 'package:dartpad_frontend/features/workspace/data/workspace_repository.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:web/web.dart' as web;
@@ -80,6 +81,16 @@ void main() {
       );
     }
 
+    Future<web.HTMLButtonElement> openExportItem() async {
+      final moreButton = web.document.querySelector('[aria-label="More options"]')! as web.HTMLButtonElement;
+      moreButton.click();
+      await pumpEventQueue();
+      final items = web.document.querySelectorAll('nav.dropdown-menu .dropdown-menu-item');
+      final exportItem = items.item(items.length - 1)! as web.HTMLButtonElement;
+      expect(exportItem.textContent, 'Export Project');
+      return exportItem;
+    }
+
     testClient('saves dirty edits and downloads current workspace as .tar.gz', (tester) async {
       String? downloadedName;
       Uint8List? downloadedBytes;
@@ -95,7 +106,7 @@ void main() {
       );
       await pumpEventQueue();
 
-      final exportButton = web.document.querySelector('[aria-label="Export"]')! as web.HTMLButtonElement;
+      final exportButton = await openExportItem();
       expect(exportButton.disabled, isFalse);
 
       // Edit the open CodeMirror tab to verify unsaved changes are flushed before export.
@@ -123,14 +134,56 @@ void main() {
       );
       await pumpEventQueue();
 
-      final exportButton = web.document.querySelector('[aria-label="Export"]')! as web.HTMLButtonElement;
+      final exportButton = await openExportItem();
       exportButton.click();
       await pumpEventQueue();
 
       final toast = web.document.querySelector('.editor-error-toast');
       expect(toast, isNotNull);
       expect(toast!.textContent, contains('Could not export project archive.'));
-      expect(exportButton.disabled, isFalse);
+      expect((await openExportItem()).disabled, isFalse);
+    });
+
+    testClient('exports the project from the command palette without a shortcut', (tester) async {
+      String? downloadedName;
+      Uint8List? downloadedBytes;
+
+      tester.pumpComponent(
+        buildApp(
+          tester,
+          downloadArchive: (name, bytes) {
+            downloadedName = name;
+            downloadedBytes = bytes;
+          },
+        ),
+      );
+      await pumpEventQueue();
+
+      web.document.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'k', ctrlKey: !isMac, metaKey: isMac, bubbles: true, cancelable: true),
+        ),
+      );
+      await pumpEventQueue();
+
+      final input = web.document.querySelector('.command-palette-input')! as web.HTMLInputElement;
+      input.value = 'export project';
+      input.dispatchEvent(web.Event('input', web.EventInit(bubbles: true)));
+      await pumpEventQueue();
+
+      final items = web.document.querySelectorAll('.command-palette-item');
+      expect(items.length, 1);
+      final exportItem = items.item(0)! as web.HTMLElement;
+      expect(exportItem.querySelector('.command-palette-item-title')!.textContent, 'Export Project');
+      expect(exportItem.querySelector('.command-palette-item-shortcut'), isNull);
+      exportItem.click();
+      await pumpEventQueue();
+
+      expect(web.document.querySelector('.command-palette'), isNull);
+      expect(downloadedName, 'counter_demo.tar.gz');
+      expect(downloadedBytes, isNotNull);
+      expect(_decodeTextFiles(downloadedBytes!)['lib/main.dart'], 'void main() { print("initial"); }');
     });
   });
 }

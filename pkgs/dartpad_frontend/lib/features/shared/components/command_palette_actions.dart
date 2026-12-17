@@ -18,6 +18,7 @@ final class CommandContext {
   const CommandContext({
     this.session,
     this.projectDir = '',
+    this.exportProject,
   });
 
   /// The active [WorkspaceSession], or `null` in headless/test environments where
@@ -26,6 +27,9 @@ final class CommandContext {
 
   /// The relative directory of the active project within the workspace.
   final String projectDir;
+
+  /// Exports the active project using the app's export flow.
+  final Future<void> Function()? exportProject;
 }
 
 /// An executable command shown in the command palette.
@@ -127,6 +131,13 @@ const saveFileAction = CommandPaletteAction(
   onExecute: _executeSaveFile,
 );
 
+const exportProjectAction = CommandPaletteAction(
+  label: 'Export Project',
+  description: 'Download the current project as a .tar.gz archive',
+  aliases: ['export', 'download'],
+  onExecute: _executeExportProject,
+);
+
 /// The complete default list of registered [CommandPaletteAction]s.
 const allCommandActions = <CommandPaletteAction>[
   pubGetAction,
@@ -137,7 +148,12 @@ const allCommandActions = <CommandPaletteAction>[
   formatDocumentAction,
   runOrHotReloadAction,
   saveFileAction,
+  exportProjectAction,
 ];
+
+Future<void> _executeExportProject(CommandContext context) async {
+  await context.exportProject?.call();
+}
 
 Future<void> _executePubGet(CommandContext context) async {
   final session = context.session;
