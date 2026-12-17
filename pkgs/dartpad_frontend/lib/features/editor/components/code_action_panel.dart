@@ -259,7 +259,8 @@ final class _CodeActionPanelState extends State<CodeActionPanel> {
     css('.code-action-floating-panel').styles(
       display: .flex,
       position: const .fixed(),
-      zIndex: const ZIndex(100),
+      // CodeMirror panels use z-index 300 and can overlap this menu.
+      zIndex: const ZIndex(301),
       minWidth: 180.px,
       maxWidth: 320.px,
       maxHeight: const Unit.expression('min(360px, calc(100vh - 32px))'),
