@@ -79,6 +79,37 @@ void main() {
     expect(tooltip.querySelector('.tooltip-desc')!.textContent, 'Detailed description line');
   });
 
+  for (final rich in [false, true]) {
+    testClient('wraps long ${rich ? 'rich ' : ''}tooltip text within the viewport', (tester) async {
+      final longText = 'long_filename_' * 40;
+      final message = rich ? 'Entrypoint\n$longText' : longText;
+      tester.pumpComponent(
+        div([
+          Style(styles: Tooltip.styles),
+          Tooltip(
+            message: message,
+            waitDuration: const Duration(milliseconds: 20),
+            child: const button([.text('Target')]),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+
+      final target = web.document.querySelector('button')! as web.HTMLElement;
+      target.dispatchEvent(web.PointerEvent('pointerenter', web.PointerEventInit(pointerType: 'mouse')));
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await pumpEventQueue();
+
+      final tooltip = web.document.querySelector('.custom-tooltip')! as web.HTMLElement;
+      final rect = tooltip.getBoundingClientRect();
+      expect(tooltip.textContent, message.replaceAll('\n', ''));
+      expect(rect.left, greaterThanOrEqualTo(7));
+      expect(rect.right, lessThanOrEqualTo(web.window.innerWidth - 7));
+      expect(tooltip.scrollWidth, lessThanOrEqualTo(tooltip.clientWidth));
+      expect(rect.height, greaterThan(28));
+    });
+  }
+
   testClient('shows immediately within cooldown window', (tester) async {
     tester.pumpComponent(
       const Tooltip(

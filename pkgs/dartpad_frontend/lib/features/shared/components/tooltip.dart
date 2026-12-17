@@ -217,6 +217,7 @@ class _TooltipState extends State<Tooltip> {
         position: .fixed(left: (-9999).px, top: (-9999).px),
         zIndex: const ZIndex(2000),
         padding: .symmetric(vertical: 4.px, horizontal: 8.px),
+        boxSizing: .borderBox,
         border: .all(color: colorBorder, width: 1.px),
         radius: .circular(4.px),
         pointerEvents: .none,
@@ -224,8 +225,9 @@ class _TooltipState extends State<Tooltip> {
         color: colorOnSurface,
         fontSize: 12.px,
         fontWeight: .w500,
-        whiteSpace: .noWrap,
+        whiteSpace: .normal,
         backgroundColor: colorSurface,
+        raw: {'max-width': 'calc(100vw - 16px)', 'overflow-wrap': 'anywhere'},
       ),
       css('&.rich-tooltip').styles(
         display: .flex,
@@ -234,7 +236,6 @@ class _TooltipState extends State<Tooltip> {
         flexDirection: .column,
         alignItems: .center,
         gap: Gap.all(2.px),
-        whiteSpace: .normal,
       ),
       css('.tooltip-title').styles(
         color: colorOnSurface,
