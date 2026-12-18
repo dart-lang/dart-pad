@@ -13,6 +13,7 @@ import 'package:dartpad_frontend/features/editor/codemirror/code_mirror_tab.dart
 import 'package:dartpad_frontend/features/editor/codemirror/editor_context_menu.dart';
 import 'package:dartpad_frontend/features/shared/components/context_menu.dart';
 import 'package:dartpad_frontend/features/shared/components/shortcut_definitions.dart';
+import 'package:dartpad_frontend/features/startup/analyzer_policy.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:web/web.dart' as web;
 
@@ -358,16 +359,20 @@ void main() {
     late WorkspaceCodeMirrorTab tab;
     late ContextMenuController contextMenu;
 
-    setUp(() {
-      contextMenu = ContextMenuController();
+    void createTab({required bool analyzerEnabled}) {
       tab = WorkspaceCodeMirrorTab(
         path: 'lib/main.dart',
         content: 'void main() {}',
         onSaveAll: () {},
         workspaceResourceApi: MemoryWorkspaceResourceApi(),
         contextMenu: contextMenu,
+        analyzerEnabled: analyzerEnabled,
       );
       web.document.body?.appendChild(tab.container);
+    }
+
+    setUp(() {
+      contextMenu = ContextMenuController();
     });
 
     tearDown(() {
@@ -376,31 +381,31 @@ void main() {
       contextMenu.dispose();
     });
 
-    test('leaves contextmenu native on mobile browsers', () {
-      setUserAgent('Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Mobile Safari/537.36');
+    for (final (browser, userAgent) in mobileUserAgents) {
+      test('does not open the custom menu for $browser with the default analyzer policy', () {
+        setUserAgent(userAgent);
+        createTab(analyzerEnabled: analyzerEnabledByDefault());
 
-      for (final event in [
-        web.PointerEvent(
-          'contextmenu',
-          web.PointerEventInit(bubbles: true, cancelable: true, pointerType: 'touch'),
-        ),
-        // Android Chrome emits pointerType: 'mouse' when releasing a selection handle.
-        web.PointerEvent(
-          'contextmenu',
-          web.PointerEventInit(bubbles: true, cancelable: true, pointerType: 'mouse'),
-        ),
-      ]) {
-        tab.editor.view.contentDOM.dispatchEvent(event);
+        // Android Chrome can emit 'mouse' when releasing a selection handle.
+        for (final pointerType in ['touch', 'mouse']) {
+          final event = web.PointerEvent(
+            'contextmenu',
+            web.PointerEventInit(bubbles: true, cancelable: true, pointerType: pointerType),
+          );
+          tab.editor.view.contentDOM.dispatchEvent(event);
 
-        expect(event.defaultPrevented, isFalse);
-        expect(contextMenu.isOpen, isFalse);
-      }
-    });
+          expect(event.defaultPrevented, isFalse);
+          expect(contextMenu.isOpen, isFalse);
+        }
+      });
+    }
 
-    test('leaves touch PointerEvent contextmenu native on desktop user agents', () {
+    test('does not open the custom menu on desktop when the analyzer is disabled', () {
+      setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36');
+      createTab(analyzerEnabled: false);
       final event = web.PointerEvent(
         'contextmenu',
-        web.PointerEventInit(bubbles: true, cancelable: true, pointerType: 'touch'),
+        web.PointerEventInit(bubbles: true, cancelable: true, pointerType: 'mouse'),
       );
       tab.editor.view.contentDOM.dispatchEvent(event);
 
@@ -408,8 +413,10 @@ void main() {
       expect(contextMenu.isOpen, isFalse);
     });
 
-    test('opens custom menu on mouse and keyboard contextmenu on desktop user agents', () {
-      for (final pointerType in ['mouse', '']) {
+    test('opens the custom menu on desktop for mouse, keyboard and touch when the analyzer is enabled', () {
+      setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36');
+      createTab(analyzerEnabled: true);
+      for (final pointerType in ['mouse', '', 'touch']) {
         contextMenu.hide();
         final event = web.PointerEvent(
           'contextmenu',
@@ -420,6 +427,19 @@ void main() {
         expect(event.defaultPrevented, isTrue);
         expect(contextMenu.isOpen, isTrue);
       }
+    });
+
+    test('opens the custom menu on mobile when the analyzer is enabled', () {
+      setUserAgent(mobileUserAgents.first.$2);
+      createTab(analyzerEnabled: true);
+      final event = web.PointerEvent(
+        'contextmenu',
+        web.PointerEventInit(bubbles: true, cancelable: true, pointerType: 'touch'),
+      );
+      tab.editor.view.contentDOM.dispatchEvent(event);
+
+      expect(event.defaultPrevented, isTrue);
+      expect(contextMenu.isOpen, isTrue);
     });
   });
 }

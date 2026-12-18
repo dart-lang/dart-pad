@@ -12,7 +12,6 @@ import 'package:jaspr/jaspr.dart';
 import 'package:web/web.dart' as web;
 
 import '../../shared/app_event_bus.dart';
-import '../../shared/browser_device.dart';
 import '../../shared/components/context_menu.dart';
 import '../../shared/node_container.dart';
 import '../components/code_action_panel.dart';
@@ -157,7 +156,7 @@ final class WorkspaceCodeMirrorTab extends CodeMirrorTab with _WorkspaceMarkdown
       onStateChanged: _notifyUpdate,
     );
     _contextMenuHandler = (web.MouseEvent event) {
-      if (contextMenu == null || _shouldUseNativeContextMenu(event)) {
+      if (contextMenu == null || !analyzerEnabled) {
         return;
       }
       event.preventDefault();
@@ -306,13 +305,6 @@ final class WorkspaceCodeMirrorTab extends CodeMirrorTab with _WorkspaceMarkdown
   void _handleEditorUpdate(String content) {
     _isDirty = content != _savedContent;
     _notifyUpdate();
-  }
-
-  bool _shouldUseNativeContextMenu(web.MouseEvent event) {
-    if (isMobileBrowser()) {
-      return true;
-    }
-    return event.isA<web.PointerEvent>() && (event as web.PointerEvent).pointerType == 'touch';
   }
 
   void _showContextMenu(double clientX, double clientY) {
