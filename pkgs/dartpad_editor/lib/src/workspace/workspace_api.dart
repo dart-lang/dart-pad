@@ -73,40 +73,40 @@ class MemoryWorkspaceResourceApi with WorkspaceResourceEventsMixin implements Wo
   late final ResourceWatcher _rpWatcher = _root.watch();
 
   @override
-  Future<bool> fileExist(String path) => Future.value(_root.getChildAssumingFile(path).exists);
+  Future<bool> fileExist(String path) => Future.value(_root.getFile(path).exists);
 
   @override
-  Future<bool> folderExist(String path) => Future.value(_root.getChildAssumingFolder(path).exists);
+  Future<bool> folderExist(String path) => Future.value(_root.getFolder(path).exists);
 
   @override
-  Future<String> readFileAsText(String path) => Future.value(_root.getChildAssumingFile(path).readAsStringSync());
+  Future<String> readFileAsText(String path) => Future.value(_root.getFile(path).readAsStringSync());
 
   @override
-  Future<Uint8List> readFileAsBytes(String path) => Future.value(_root.getChildAssumingFile(path).readAsBytesSync());
+  Future<Uint8List> readFileAsBytes(String path) => Future.value(_root.getFile(path).readAsBytesSync());
 
   @override
   Future<void> writeFileFromText(String path, String content) async {
-    _root.getChildAssumingFile(path).writeAsStringSync(content);
+    _root.getFile(path).writeAsStringSync(content);
   }
 
   @override
   Future<void> writeFileFromBytes(String path, Uint8List bytes) async {
-    _root.getChildAssumingFile(path).writeAsBytesSync(bytes);
+    _root.getFile(path).writeAsBytesSync(bytes);
   }
 
   @override
   Future<void> createFolder(String path) async {
-    _root.getChildAssumingFolder(path).create();
+    _root.getFolder(path).create();
   }
 
   @override
   Future<void> deleteFileSystemEntity(String path) async {
-    final file = _root.getChildAssumingFile(path);
+    final file = _root.getFile(path);
     if (file.exists) {
       file.delete();
       return;
     }
-    final folder = _root.getChildAssumingFolder(path);
+    final folder = _root.getFolder(path);
     if (folder.exists) {
       folder.delete();
       return;
@@ -115,7 +115,7 @@ class MemoryWorkspaceResourceApi with WorkspaceResourceEventsMixin implements Wo
 
   @override
   Future<List<({String path, String type})>> listDirectory({required String path, bool recursive = false}) async {
-    final folder = _root.getChildAssumingFolder(path);
+    final folder = _root.getFolder(path);
     if (!folder.exists) {
       return [];
     }

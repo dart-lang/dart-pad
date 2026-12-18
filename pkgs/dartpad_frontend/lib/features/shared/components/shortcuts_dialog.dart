@@ -42,11 +42,9 @@ class _ShortcutsDialogState extends State<ShortcutsDialog> {
       if (!mounted) {
         return;
       }
-      final closeButton =
-          web.document.querySelector(
-                '.shortcuts-dialog-backdrop [aria-label="Close shortcuts dialog"]',
-              )
-              as web.HTMLElement?;
+      final closeButton = web.document.querySelector(
+        '.shortcuts-dialog-backdrop [aria-label="Close shortcuts dialog"]',
+      ) as web.HTMLElement?;
       closeButton?.focus();
     });
   }

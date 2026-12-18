@@ -17,7 +17,7 @@ analyzer:
 # Plugins can only be specified at the workspace root.
 plugins:
   jaspr_lints:
-    version: ^0.7.1
+    version: ^0.8.0-beta.0
     diagnostics:
       prefer_html_components: true
       sort_children_last: true

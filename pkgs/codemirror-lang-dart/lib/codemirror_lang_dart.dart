@@ -7,11 +7,8 @@ import 'dart:typed_data';
 
 import 'package:analyzer/dart/analysis/features.dart';
 import 'package:analyzer/dart/ast/token.dart';
-import 'package:analyzer/error/listener.dart';
 // ignore: implementation_imports  // TODO: remove when https://github.com/dart-lang/sdk/issues/63822 is fixed
 import 'package:analyzer/src/dart/scanner/scanner.dart';
-// ignore: implementation_imports  // TODO: remove when https://github.com/dart-lang/sdk/issues/63822 is fixed
-import 'package:analyzer/src/string_source.dart';
 
 @JS('window._codemirror')
 external _CodemirrorNamespace get _codemirrorModule;
@@ -150,19 +147,23 @@ JSInt32Array parseCodeCallback(JSString codeStr, [JSArray<JSNumber>? cleanRanges
       // so we can retry if unclosed syntax bleeds into the next clean range.
       final savedBufferLength = buffer.length;
 
-      // Extract only the modified source text span.
-      String substring = code.substring(dirtyStart, dirtyEnd);
-      var source = StringSource(substring, '');
-      var diagnosticCollector = RecordingDiagnosticListener();
-      var diagnosticReporter = DiagnosticReporter(diagnosticCollector, source);
-
-      // Initialize the Dart token scanner isolated to just this dirty substring.
-      var scanner = Scanner(substring, diagnosticReporter)
-        ..configureFeatures(
-          featureSetForOverriding: FeatureSet.latestLanguageVersion(),
-          featureSet: FeatureSet.latestLanguageVersion(),
-        );
+      // Scan only the edited span. An error may invalidate the next clean range.
+      var hasScanError = false;
+      var scanner =
+          Scanner(
+            inputText: code.substring(dirtyStart, dirtyEnd),
+            reportError: (_) => hasScanError = true,
+          )..configureFeatures(
+            featureSetForOverriding: FeatureSet.latestLanguageVersion(),
+            featureSet: FeatureSet.latestLanguageVersion(),
+          );
       var token = scanner.tokenize();
+      // The scanner prepends lexical errors to the token stream.
+      // They invalidate reuse but aren't part of the syntax tree.
+      while (token.type == TokenType.BAD_INPUT) {
+        hasScanError = true;
+        token = token.next!;
+      }
 
       while (token.type != TokenType.EOF) {
         int absOffset = token.offset + dirtyStart;
@@ -255,18 +256,8 @@ JSInt32Array parseCodeCallback(JSString codeStr, [JSArray<JSNumber>? cleanRanges
       addCommentsBetween(token.precedingComments, lastValidOffset, dirtyEnd, dirtyStart);
       lastValidOffset = dirtyEnd;
 
-      // Validate structural integrity of the dirty chunk to prevent invalid reuse bounds.
-      bool chunkBleeds = false;
-
-      // If the scanner emitted any lexical errors (like an unclosed multi-line comment), it bleeds.
-      if (diagnosticCollector.diagnostics.isNotEmpty) {
-        chunkBleeds = true;
-      }
-      // If we crossed into a clean range while holding an open parenthesis or unresolved top-level bracket, it bleeds!
-      if (stack.isNotEmpty || currentTopLevel != null) {
-        chunkBleeds = true;
-      }
-
+      // Retry with a wider span if scanning failed or a construct is still open.
+      final chunkBleeds = hasScanError || stack.isNotEmpty || currentTopLevel != null;
       if (chunkBleeds && hasCleanRange) {
         // Rollback the buffer state to before we parsed the dirty chunk.
         buffer.length = savedBufferLength;

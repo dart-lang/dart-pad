@@ -1602,9 +1602,9 @@ void main() {
       ),
     );
 
-    final dartIcon =
-        web.document.querySelector('.file-tree-item.file[title="main.dart"] .file-tree-icon.file-icon-dart')
-            as web.HTMLImageElement?;
+    final dartIcon = web.document.querySelector(
+      '.file-tree-item.file[title="main.dart"] .file-tree-icon.file-icon-dart',
+    ) as web.HTMLImageElement?;
     expect(dartIcon, isNotNull);
     expect(dartIcon!.getAttribute('src'), 'images/dart-192.svg');
     expect(dartIcon.getAttribute('draggable'), 'false');

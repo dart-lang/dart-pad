@@ -5,7 +5,6 @@
 import 'dart:async';
 
 import 'package:dartpad_editor/dartpad_editor.dart';
-import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:logging/logging.dart';
 
@@ -97,25 +96,20 @@ final class _PubspecEditorActionsState extends State<PubspecEditorActions> {
 
   @override
   Component build(BuildContext context) {
-    final fileName = basenameWorkspacePath(component.activeFile);
-    final directory = parentWorkspacePath(component.activeFile);
-    final isPubspecFile = fileName == 'pubspec.yaml' || fileName == 'pubspec.lock';
+    if (basenameWorkspacePath(component.activeFile) case != 'pubspec.yaml' && != 'pubspec.lock') {
+      return const .empty();
+    }
 
-    // Keep the stateful component's root render object stable while switching
-    // between editor tabs. Jaspr cannot safely replace an empty fragment root
-    // with an element when this component is nested in the editor overlay.
-    return div([
-      if (isPubspecFile)
-        EditorFloatingAction(
-          className: 'pubspec-editor-actions',
-          busy: _busy,
-          child: Button(
-            label: 'Pub get',
-            tooltip: 'Run pub get in ${directory.isEmpty ? 'project root' : directory}',
-            disabled: _busy,
-            onClick: () => unawaited(_pubGet(directory)),
-          ),
-        ),
-    ]);
+    final directory = parentWorkspacePath(component.activeFile);
+    return EditorFloatingAction(
+      className: 'pubspec-editor-actions',
+      busy: _busy,
+      child: Button(
+        label: 'Pub get',
+        tooltip: 'Run pub get in ${directory.isEmpty ? 'project root' : directory}',
+        disabled: _busy,
+        onClick: () => unawaited(_pubGet(directory)),
+      ),
+    );
   }
 }

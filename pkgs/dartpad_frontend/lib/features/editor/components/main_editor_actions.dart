@@ -4,7 +4,6 @@
 
 import 'dart:async';
 
-import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
 import '../../shared/components/button.dart';
@@ -158,23 +157,19 @@ final class _MainEditorActionsState extends State<MainEditorActions> {
 
   @override
   Component build(BuildContext context) {
-    final isDisabled = _busy || !component.runAvailability.canRun;
+    if (!_hasMain) {
+      return const .empty();
+    }
 
-    // Keep the stateful component's root render object stable while switching
-    // between editor tabs. Jaspr cannot safely replace an empty fragment root
-    // with an element when this component is nested in the editor overlay.
-    return div([
-      if (_hasMain)
-        EditorFloatingAction(
-          className: 'main-editor-actions',
-          busy: _busy,
-          child: Button(
-            label: 'Run',
-            tooltip: 'Run Dart or build Flutter preview',
-            disabled: isDisabled,
-            onClick: () => unawaited(_handleRun()),
-          ),
-        ),
-    ]);
+    return EditorFloatingAction(
+      className: 'main-editor-actions',
+      busy: _busy,
+      child: Button(
+        label: 'Run',
+        tooltip: 'Run Dart or build Flutter preview',
+        disabled: _busy || !component.runAvailability.canRun,
+        onClick: () => unawaited(_handleRun()),
+      ),
+    );
   }
 }

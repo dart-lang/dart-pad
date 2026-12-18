@@ -16,11 +16,13 @@ import 'package:dartpad_frontend/features/editor/codemirror/code_mirror_tab.dart
 import 'package:dartpad_frontend/features/editor/codemirror/codemirror_styles.dart';
 import 'package:dartpad_frontend/features/editor/components/editor_shell.dart';
 import 'package:dartpad_frontend/features/editor/components/editor_stack.dart';
+import 'package:dartpad_frontend/features/editor/components/error_toast.dart';
 import 'package:dartpad_frontend/features/editor/components/small_screen_tab_bar.dart';
 import 'package:dartpad_frontend/features/preview/models/preview_state.dart';
 import 'package:dartpad_frontend/features/preview/models/run_mode.dart';
 import 'package:dartpad_frontend/features/preview/view/preview_container.dart';
 import 'package:dartpad_frontend/features/shared/components/split_panel.dart';
+import 'package:dartpad_frontend/features/shared/events/error_toast_event.dart';
 import 'package:dartpad_frontend/features/shared/events/log_event.dart';
 import 'package:dartpad_frontend/features/shared/panel_presentation_state.dart';
 import 'package:dartpad_frontend/features/shared/project_exceptions.dart';
@@ -835,6 +837,30 @@ void main() {
         }
       }
     }
+
+    testClient('editor overlay switches actions and shows errors across tab changes', (tester) async {
+      final project = contents({'lib/main.dart': 'void main() {}', 'pubspec.yaml': 'name: demo'});
+      await mountApp(
+        tester,
+        width: 1200,
+        files: ['lib/main.dart', 'pubspec.yaml'],
+        download: Completer<Project>()..complete(project),
+      );
+      expect(web.document.querySelector('.editor-stack > .main-editor-actions'), isNotNull);
+      expect(web.document.querySelector('.pubspec-editor-actions'), isNull);
+
+      (web.document.querySelector('.editor-tab[title="pubspec.yaml"]')! as web.HTMLElement).click();
+      await pumpEventQueue();
+      expect(web.document.querySelector('.main-editor-actions'), isNull);
+      expect(web.document.querySelector('.editor-stack > .pubspec-editor-actions'), isNotNull);
+
+      final toast = find.byType(ErrorToast).evaluate().single.component as ErrorToast;
+      toast.events.dispatch(const ErrorToastEvent('Save failed'));
+      await click('button[aria-label="Close pubspec.yaml"]');
+      expect(web.document.querySelector('.editor-stack > .editor-error-toast')?.textContent, contains('Save failed'));
+      expect(web.document.querySelector('.editor-stack > .main-editor-actions'), isNotNull);
+      expect(web.document.querySelector('.pubspec-editor-actions'), isNull);
+    });
 
     for (final width in [600, 1200]) {
       testClient('Run reveals a preview hidden by embed hints: width=$width', (tester) async {
