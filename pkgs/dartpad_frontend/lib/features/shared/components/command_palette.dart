@@ -32,17 +32,12 @@ final class CommandPalette extends StatefulComponent {
   factory CommandPalette.fromSession({
     required WorkspaceSession session,
     String projectDir = '',
-    Future<void> Function()? exportProject,
     List<CommandPaletteAction> actions = allCommandActions,
     required VoidCallback onClose,
     Key? key,
   }) => CommandPalette(
     key: key,
-    context: CommandContext(
-      session: session,
-      projectDir: projectDir,
-      exportProject: exportProject,
-    ),
+    context: CommandContext(session: session, projectDir: projectDir),
     actions: actions,
     onClose: onClose,
   );

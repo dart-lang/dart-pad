@@ -15,11 +15,7 @@ import 'shortcut_definitions.dart';
 ///
 /// Encapsulates the active [session] and the current [projectDir].
 final class CommandContext {
-  const CommandContext({
-    this.session,
-    this.projectDir = '',
-    this.exportProject,
-  });
+  const CommandContext({this.session, this.projectDir = ''});
 
   /// The active [WorkspaceSession], or `null` in headless/test environments where
   /// actions do not interact with a workspace.
@@ -27,9 +23,6 @@ final class CommandContext {
 
   /// The relative directory of the active project within the workspace.
   final String projectDir;
-
-  /// Exports the active project using the app's export flow.
-  final Future<void> Function()? exportProject;
 }
 
 /// An executable command shown in the command palette.
@@ -131,11 +124,18 @@ const saveFileAction = CommandPaletteAction(
   onExecute: _executeSaveFile,
 );
 
-const exportProjectAction = CommandPaletteAction(
+CommandPaletteAction createExportProjectAction(
+  Future<void> Function(WorkspaceSession session) exportArchive,
+) => CommandPaletteAction(
   label: 'Export Project',
   description: 'Download the current project as a .tar.gz archive',
-  aliases: ['export', 'download'],
-  onExecute: _executeExportProject,
+  aliases: const ['export', 'download'],
+  onExecute: (context) async {
+    final session = context.session;
+    if (session != null) {
+      await exportArchive(session);
+    }
+  },
 );
 
 /// The complete default list of registered [CommandPaletteAction]s.
@@ -148,12 +148,7 @@ const allCommandActions = <CommandPaletteAction>[
   formatDocumentAction,
   runOrHotReloadAction,
   saveFileAction,
-  exportProjectAction,
 ];
-
-Future<void> _executeExportProject(CommandContext context) async {
-  await context.exportProject?.call();
-}
 
 Future<void> _executePubGet(CommandContext context) async {
   final session = context.session;

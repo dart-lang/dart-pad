@@ -733,9 +733,8 @@ final class _AppState extends State<App> {
     return session;
   }
 
-  Future<void> _exportArchive() async {
-    final session = _exportableSession;
-    if (session == null) {
+  Future<void> _exportArchive(WorkspaceSession session) async {
+    if (!identical(_exportableSession, session) || !_isCurrent(session)) {
       return;
     }
     setState(() => _exportingSession = session);
@@ -922,7 +921,10 @@ final class _AppState extends State<App> {
             key: const ValueKey('active-command-palette'),
             session: session,
             projectDir: _projectDir,
-            exportProject: _exportArchive,
+            actions: [
+              ...allCommandActions,
+              createExportProjectAction(_exportArchive),
+            ],
             onClose: () {
               setState(() {
                 _isCommandPaletteOpen = false;
@@ -947,7 +949,10 @@ final class _AppState extends State<App> {
         onSelectExample: _isInitializingWorkspace
             ? null
             : (example) => _resetWorkspace(ProjectRequest.example(example.id)),
-        onExportArchive: _exportableSession != null ? () => unawaited(_exportArchive()) : null,
+        onExportArchive: switch (_exportableSession) {
+          final session? => () => unawaited(_exportArchive(session)),
+          null => null,
+        },
       ),
     ),
     // Navigation must remain reachable even when the app bar is hidden.
