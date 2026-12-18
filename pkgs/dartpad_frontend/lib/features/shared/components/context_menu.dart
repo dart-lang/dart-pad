@@ -9,6 +9,7 @@ import 'package:jaspr/jaspr.dart';
 import 'package:web/web.dart' as web;
 
 import '../../../app_styles.dart';
+import '../z_layers.dart';
 import 'shortcut_definitions.dart';
 
 /// Base entry for items inside a [ContextMenu].
@@ -393,7 +394,7 @@ class _ContextMenuState extends State<ContextMenu> {
     css('.context-menu').styles(
       display: .flex,
       position: const .fixed(),
-      zIndex: const ZIndex(9999),
+      zIndex: ZLayers.contextMenu,
       minWidth: 200.px,
       maxWidth: 340.px,
       maxHeight: const Unit.expression('min(480px, calc(100vh - 24px))'),

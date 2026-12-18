@@ -11,6 +11,7 @@ import 'package:web/web.dart' as web;
 import '../../../app_styles.dart';
 import '../icons.dart';
 import '../task_status.dart';
+import '../z_layers.dart';
 
 /// Compact footer status with a detailed recent-task popover.
 final class TaskStatusIndicator extends StatefulComponent {
@@ -290,7 +291,7 @@ class _TaskStatusIndicatorState extends State<TaskStatusIndicator> {
     css('.task-status-icon.failed').styles(color: colorError),
     css('.task-status-popover').styles(
       position: .absolute(bottom: 100.percent, right: 0.px),
-      zIndex: const ZIndex(100),
+      zIndex: ZLayers.popover,
       minWidth: 320.px,
       maxWidth: 480.px,
       maxHeight: 320.px,
@@ -506,7 +507,7 @@ class _PreviewTaskStatusState extends State<PreviewTaskStatus> {
     css('.preview-task-status').styles(
       display: .flex,
       position: .absolute(top: 0.px, left: 0.px, right: 0.px, bottom: 0.px),
-      zIndex: const ZIndex(5),
+      zIndex: ZLayers.previewTaskStatus,
       padding: .all(24.px),
       flexDirection: .column,
       justifyContent: .center,

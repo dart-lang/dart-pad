@@ -10,6 +10,7 @@ import 'package:web/web.dart' as web;
 
 import '../../../app_styles.dart';
 import '../icons.dart';
+import '../z_layers.dart';
 import 'icon_button.dart';
 import 'shortcut_definitions.dart';
 
@@ -206,7 +207,7 @@ class _ShortcutsDialogState extends State<ShortcutsDialog> {
     css('.shortcuts-dialog-backdrop').styles(
       display: .flex,
       position: .fixed(top: 0.px, left: 0.px, right: 0.px, bottom: 0.px),
-      zIndex: const ZIndex(9999),
+      zIndex: ZLayers.modal,
       justifyContent: .center,
       alignItems: .center,
       backgroundColor: colorBackdrop,

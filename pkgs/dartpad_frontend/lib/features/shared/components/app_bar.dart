@@ -11,6 +11,7 @@ import '../../startup/examples.g.dart';
 import '../icons.dart';
 import '../links.dart';
 import '../panel_defaults.dart';
+import '../z_layers.dart';
 import 'dropdown_menu.dart';
 import 'icon_button.dart' as dp;
 import 'theme_toggle.dart';
@@ -157,14 +158,13 @@ final class AppBar extends StatelessComponent {
     css('.app-bar-container').styles(
       display: .flex,
       position: const .relative(),
-      zIndex: const ZIndex(200),
+      zIndex: ZLayers.appBar,
       flexDirection: .column,
       flex: const .shrink(0),
     ),
     css('.app-bar').styles(
       display: .flex,
       position: const .relative(),
-      zIndex: const ZIndex(200),
       height: 52.px,
       minHeight: 52.px,
       padding: .symmetric(horizontal: _horizontalPadding.px),
@@ -184,7 +184,7 @@ final class AppBar extends StatelessComponent {
     ),
     css('.app-bar-preview-ribbon-wrapper').styles(
       position: const .absolute(top: Unit.zero, left: Unit.zero),
-      zIndex: const ZIndex(250),
+      zIndex: ZLayers.appBarRibbon,
       width: 80.px,
       height: 100.percent,
       overflow: .hidden,
@@ -233,7 +233,7 @@ final class AppBar extends StatelessComponent {
     css('.app-bar-left').styles(
       display: .flex,
       position: const .relative(),
-      zIndex: const ZIndex(99),
+      zIndex: ZLayers.appBarSection,
       alignItems: .center,
       gap: Gap.all(_sectionGap.px),
     ),
@@ -251,7 +251,7 @@ final class AppBar extends StatelessComponent {
     css('.app-bar-right').styles(
       display: .flex,
       position: const .relative(),
-      zIndex: const ZIndex(99),
+      zIndex: ZLayers.appBarSection,
       alignItems: .center,
       gap: Gap.all(_sectionGap.px),
     ),

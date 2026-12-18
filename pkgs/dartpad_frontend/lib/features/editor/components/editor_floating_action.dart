@@ -5,6 +5,8 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
+import '../../shared/z_layers.dart';
+
 /// Shared positioning and presentation for an action floating over the editor.
 final class EditorFloatingAction extends StatelessComponent {
   /// Creates a consistently positioned action over the editor.
@@ -37,7 +39,7 @@ final class EditorFloatingAction extends StatelessComponent {
       css('&').styles(
         display: .flex,
         position: .absolute(right: 32.px, top: 16.px),
-        zIndex: const ZIndex(20),
+        zIndex: ZLayers.editorFloatingAction,
         alignItems: .center,
       ),
       css('.dp-button').styles(

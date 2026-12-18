@@ -8,6 +8,7 @@ import 'package:web/web.dart' as web;
 
 import '../../../app_styles.dart';
 import '../icons.dart';
+import '../z_layers.dart';
 
 /// A non-dismissible modal overlay that displays a descriptive error message
 /// when a critical failure occurs during project loading or workspace
@@ -82,7 +83,7 @@ class ErrorDialog extends StatelessComponent {
     css('.error-dialog-backdrop').styles(
       display: .flex,
       position: .fixed(top: 0.px, left: 0.px, right: 0.px, bottom: 0.px),
-      zIndex: const ZIndex(9999),
+      zIndex: ZLayers.modal,
       justifyContent: .center,
       alignItems: .center,
       backgroundColor: const Color('rgba(0, 0, 0, 0.55)'),

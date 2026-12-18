@@ -5,6 +5,8 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr_content/theme.dart';
 
+import 'features/shared/z_layers.dart';
+
 final colorPrimary = const ColorToken('primary', Color('#1B86F5'), dark: Color('#208FFD'));
 final colorOnPrimary = const ColorToken('on-primary', Color('#FFFFFF'), dark: Color('#0C141D'));
 final colorSurface = const ColorToken('surface', Color('#F5F5F7'), dark: Color('#1D2834'));
@@ -97,7 +99,7 @@ List<StyleRule> get appStyles => [
     },
   ),
   css('.glue-cookie-notification-bar').styles(
-    raw: {'z-index': '99999'},
+    zIndex: ZLayers.cookieNotification,
   ),
   css('.material-symbols-outlined').styles(
     display: .inlineBlock,

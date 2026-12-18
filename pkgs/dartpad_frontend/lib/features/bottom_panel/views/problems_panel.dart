@@ -10,6 +10,7 @@ import 'package:jaspr/jaspr.dart';
 import 'package:web/web.dart' as web;
 
 import '../../../app_styles.dart';
+import '../../shared/z_layers.dart';
 import 'bottom_panel_indicator.dart';
 
 final class ProblemsPanel extends StatelessComponent {
@@ -68,7 +69,7 @@ final class ProblemsPanel extends StatelessComponent {
       ),
       css('& .diagnostics-limit-notice').styles(
         position: .absolute(top: 8.px, right: 20.px),
-        zIndex: const ZIndex(1),
+        zIndex: ZLayers.problemsLimitNotice,
         padding: .symmetric(horizontal: 10.px, vertical: 5.px),
         radius: .circular(999.px),
         color: colorOnSurface,
