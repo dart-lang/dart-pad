@@ -332,8 +332,10 @@ void main() {
     expect(tabs!.errorMessage, isNull);
   });
 
-  testClient('Markdown preview cancels clicks before opening HTTP and HTTPS links in new browser tabs', (tester) async {
-    const urls = ['http://example.com/', 'https://example.com/'];
+  testClient('Markdown preview cancels clicks before opening HTTP, HTTPS, and mailto links in new browser tabs', (
+    tester,
+  ) async {
+    const urls = ['http://example.com/', 'https://example.com/', 'mailto:hello@example.com'];
     final open = 'open'.toJS;
     final originalOpen = web.window.getProperty<JSFunction>(open);
     late web.Event click;
@@ -366,18 +368,20 @@ void main() {
     expect(tabs!.errorMessage, isNull);
   });
 
-  testClient('Markdown preview lets the browser handle mailto links', (tester) async {
+  testClient('Markdown preview cancels clicks on links that are neither external nor project files', (tester) async {
     const readme = 'README.md';
-    const url = 'mailto:hello@example.com';
-    workspace.files[readme] = '[Email]($url)';
+    const urls = ['#setup', '?raw=true', '//example.com/page', 'https:foo.md'];
+    workspace.files[readme] = urls.map((url) => '[Link]($url)').join('\n\n');
     await tabs!.openWorkspaceFile(readme);
     mountEditors(tester);
     await pumpEventQueue();
 
-    // A generic event exercises the handler without launching a mail app.
-    final click = web.Event('click', web.EventInit(bubbles: true, cancelable: true));
-    web.document.querySelector('.markdown-preview a[href="$url"]')!.dispatchEvent(click);
-    expect(click.defaultPrevented, isFalse);
+    for (final url in urls) {
+      // A generic event exercises the handler without triggering native navigation.
+      final click = web.Event('click', web.EventInit(bubbles: true, cancelable: true));
+      web.document.querySelector('.markdown-preview a[href="$url"]')!.dispatchEvent(click);
+      expect(click.defaultPrevented, isTrue, reason: 'href: $url');
+    }
     await pumpEventQueue();
     expect(tabs!.activeFile, readme);
     expect(tabs!.errorMessage, isNull);

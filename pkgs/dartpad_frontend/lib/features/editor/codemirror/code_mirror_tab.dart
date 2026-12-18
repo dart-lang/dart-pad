@@ -18,6 +18,11 @@ import '../components/code_action_panel.dart';
 import '../editor_presentation_html.dart';
 import 'editor_context_menu.dart';
 
+/// Handles a link clicked in the editor file at `sourcePath`.
+///
+/// The handler calls `preventDefault` to cancel the browser's own navigation.
+typedef OpenLinkCallback = void Function(String sourcePath, String href, void Function() preventDefault);
+
 /// Shared editor display, navigation, and lifecycle for CodeMirror tabs.
 sealed class CodeMirrorTab extends EditorTab<Component> {
   CodeMirrorTab._(super.path, EditorTabOrigin origin)
@@ -122,7 +127,7 @@ final class WorkspaceCodeMirrorTab extends CodeMirrorTab with _WorkspaceMarkdown
     required String path,
     required String content,
     required this.onSaveAll,
-    required void Function(String sourcePath, String href, void Function() preventDefault) onOpenLink,
+    required OpenLinkCallback onOpenLink,
     required this.workspaceResourceApi,
     required this.projectRoot,
     void Function()? onRun,
@@ -172,7 +177,7 @@ final class WorkspaceCodeMirrorTab extends CodeMirrorTab with _WorkspaceMarkdown
   final void Function() onSaveAll;
 
   @override
-  final void Function(String sourcePath, String href, void Function() preventDefault) _openLink;
+  final OpenLinkCallback _openLink;
 
   /// Provides access to the editable project files.
   @override
@@ -401,7 +406,7 @@ mixin _WorkspaceMarkdownPreview on CodeMirrorTab {
   int _presentationGeneration = 0;
   late PresentationMode _preferredMode;
 
-  void Function(String sourcePath, String href, void Function() preventDefault) get _openLink;
+  OpenLinkCallback get _openLink;
 
   WorkspaceResourceApi get workspaceResourceApi;
 
