@@ -37,10 +37,7 @@ final class CommandPalette extends StatefulComponent {
     Key? key,
   }) => CommandPalette(
     key: key,
-    context: CommandContext(
-      session: session,
-      projectDir: projectDir,
-    ),
+    context: CommandContext(session: session, projectDir: projectDir),
     actions: actions,
     onClose: onClose,
   );

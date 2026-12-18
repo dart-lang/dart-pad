@@ -10,3 +10,6 @@ import 'gzip_stub.dart' if (dart.library.io) 'gzip_io.dart' if (dart.library.js_
 
 /// A [Converter] that decompresses gzip-compressed data.
 Converter<List<int>, List<int>> get gzipDecoder => impl.gzipDecoder;
+
+/// A [Converter] that compresses data using gzip.
+Converter<List<int>, List<int>> get gzipEncoder => impl.gzipEncoder;

@@ -15,10 +15,7 @@ import 'shortcut_definitions.dart';
 ///
 /// Encapsulates the active [session] and the current [projectDir].
 final class CommandContext {
-  const CommandContext({
-    this.session,
-    this.projectDir = '',
-  });
+  const CommandContext({this.session, this.projectDir = ''});
 
   /// The active [WorkspaceSession], or `null` in headless/test environments where
   /// actions do not interact with a workspace.
@@ -125,6 +122,20 @@ const saveFileAction = CommandPaletteAction(
   aliases: ['save', 'save file', 'write'],
   shortcut: ShortcutDefinition.save,
   onExecute: _executeSaveFile,
+);
+
+CommandPaletteAction createExportProjectAction(
+  Future<void> Function(WorkspaceSession session) exportArchive,
+) => CommandPaletteAction(
+  label: 'Export Project',
+  description: 'Download the current project as a .tar.gz archive',
+  aliases: const ['export', 'download'],
+  onExecute: (context) async {
+    final session = context.session;
+    if (session != null) {
+      await exportArchive(session);
+    }
+  },
 );
 
 /// The complete default list of registered [CommandPaletteAction]s.

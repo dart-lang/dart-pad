@@ -19,18 +19,46 @@ import 'package:jaspr_test/client_test.dart';
 import 'package:web/web.dart' as web;
 
 void main() {
-  testClient('disables example menu while workspace initialization is pending', (
-    tester,
-  ) {
+  testClient('disables example menu and export item while workspace initialization is pending', (tester) async {
     tester.pumpComponent(const AppBar());
 
-    final newButton =
-        web.document.querySelector(
-              '[aria-label="New"]',
-            )!
-            as web.HTMLButtonElement;
+    final newButton = web.document.querySelector('[aria-label="New"]')! as web.HTMLButtonElement;
     expect(newButton.disabled, isTrue);
+
+    final moreButton = web.document.querySelector('[aria-label="More options"]')! as web.HTMLButtonElement;
+    moreButton.click();
+    await pumpEventQueue();
+    final items = web.document.querySelectorAll('nav.dropdown-menu .dropdown-menu-item');
+    final exportItem = items.item(items.length - 1)! as web.HTMLButtonElement;
+    expect(exportItem.textContent, 'Export Project');
+    expect(exportItem.disabled, isTrue);
+    exportItem.click();
+    await pumpEventQueue();
+    expect(web.document.querySelector('nav.dropdown-menu'), isNotNull);
   });
+
+  for (final isSmallScreen in [false, true]) {
+    testClient('exports from the last overflow menu item (small screen: $isSmallScreen)', (tester) async {
+      var exportClicks = 0;
+      tester.pumpComponent(
+        AppBar(isSmallScreen: isSmallScreen, onExportArchive: () => exportClicks++),
+      );
+
+      expect(web.document.querySelector('[aria-label="Export"]'), isNull);
+      final moreButton = web.document.querySelector('[aria-label="More options"]')! as web.HTMLButtonElement;
+      moreButton.click();
+      await pumpEventQueue();
+
+      final items = web.document.querySelectorAll('nav.dropdown-menu .dropdown-menu-item');
+      final exportItem = items.item(items.length - 1)! as web.HTMLButtonElement;
+      expect(exportItem.textContent, 'Export Project');
+      expect(exportItem.disabled, isFalse);
+      exportItem.click();
+      await pumpEventQueue();
+      expect(exportClicks, 1);
+      expect(web.document.querySelector('nav.dropdown-menu'), isNull);
+    });
+  }
 
   testClient('renders beta ribbon, logo and DartPad title', (tester) {
     tester.pumpComponent(const AppBar());
@@ -192,7 +220,7 @@ void main() {
     expect(menu, isNotNull);
 
     final items = menu!.querySelectorAll('button.dropdown-menu-item');
-    expect(items.length, 2);
+    expect(items.length, 3);
 
     final firstItem = items.item(0)! as web.HTMLButtonElement;
     expect(firstItem.textContent, contains('Install SDK'));
@@ -201,6 +229,7 @@ void main() {
     final secondItem = items.item(1)! as web.HTMLButtonElement;
     expect(secondItem.textContent, contains('Sharing guide'));
     expect(secondItem.textContent, contains('launch'));
+    expect((items.item(2)! as web.HTMLButtonElement).textContent, 'Export Project');
 
     // Clicking trigger closes menu
     moreButton.click();
@@ -224,20 +253,23 @@ void main() {
     expect(menu, isNotNull);
 
     final items = menu!.querySelectorAll('button.dropdown-menu-item');
-    expect(items.length, 4);
+    expect(items.length, 5);
 
     expect((items.item(0)! as web.HTMLButtonElement).textContent, contains('Install SDK'));
     expect((items.item(1)! as web.HTMLButtonElement).textContent, contains('Sharing guide'));
     expect((items.item(2)! as web.HTMLButtonElement).textContent, contains('Privacy notice'));
     expect((items.item(3)! as web.HTMLButtonElement).textContent, contains('Feedback'));
+    expect((items.item(4)! as web.HTMLButtonElement).textContent, 'Export Project');
   });
 
-  testClient('renders AppBar with button label and without SmallScreenTabBar on large screens', (tester) {
+  testClient('renders AppBar with button labels and without SmallScreenTabBar on large screens', (tester) {
     tester.pumpComponent(const AppBar());
 
     final labels = web.document.querySelectorAll('.app-bar-button-label');
-    expect(labels.length, 1);
-    expect((labels.item(0)! as web.HTMLElement).textContent, 'New');
+    expect(
+      [for (var i = 0; i < labels.length; i++) (labels.item(i)! as web.HTMLElement).textContent],
+      ['New'],
+    );
 
     final smallScreenTabBar = web.document.querySelector('.small-screen-tab-bar');
     expect(smallScreenTabBar, isNull);
@@ -248,5 +280,7 @@ void main() {
     expect(web.document.querySelector('.app-bar'), isNotNull);
     expect(web.document.querySelector('.app-bar-button-label'), isNull);
     expect(web.document.querySelector('.small-screen-tab-bar'), isNull);
+
+    expect(web.document.querySelector('[aria-label="Export"]'), isNull);
   });
 }

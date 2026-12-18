@@ -33,6 +33,7 @@ import 'features/preview/view/preview_container.dart';
 import 'features/shared/analyzer_configuration.dart';
 import 'features/shared/app_event_bus.dart';
 import 'features/shared/browser_device.dart';
+import 'features/shared/browser_download.dart';
 import 'features/shared/components/app_bar.dart';
 import 'features/shared/components/command_palette.dart';
 import 'features/shared/components/context_menu.dart';
@@ -60,6 +61,7 @@ import 'features/startup/remembered_sample.dart';
 import 'features/workspace/data/workspace_repository.dart';
 import 'features/workspace/embed_message_controller.dart';
 import 'features/workspace/embed_runtime_controller.dart';
+import 'features/workspace/project_archive.dart';
 import 'features/workspace/workspace_layout.dart';
 import 'features/workspace/workspace_lifecycle.dart';
 import 'features/workspace/workspace_session.dart';
@@ -75,6 +77,7 @@ final class App extends StatefulComponent {
   const App({
     this.initialUri,
     this.projectStore,
+    this.downloadFile = downloadBytes,
     this.loadSource = _loadProjectSource,
     this.createRepository = WorkspaceRepository.create,
     super.key,
@@ -82,6 +85,9 @@ final class App extends StatefulComponent {
 
   final Uri? initialUri;
   final ProjectStore? projectStore;
+
+  /// Delivers exported files to the user; replaceable so tests can capture downloads.
+  final DownloadBytes downloadFile;
   final Future<Project> Function(ProjectSource source) loadSource;
   final WorkspaceRepository Function({
     required AppEventBus events,
@@ -108,6 +114,10 @@ final class _AppState extends State<App> {
   late final EmbedMessageController _embedMessages;
 
   late final ProjectPersistenceController _persistence;
+
+  /// Session whose archive export is running; scoped per session so a stale
+  /// export cannot block exporting a replacement project.
+  WorkspaceSession? _exportingSession;
 
   bool _isLargeScreen = true;
 
@@ -715,6 +725,28 @@ final class _AppState extends State<App> {
     _resetWorkspace(ProjectRequest.fromUri(uri));
   }
 
+  WorkspaceSession? get _exportableSession {
+    final session = _activeSession;
+    if (_isInitializingWorkspace || session == null || identical(_exportingSession, session)) {
+      return null;
+    }
+    return session;
+  }
+
+  Future<void> _exportArchive(WorkspaceSession session) async {
+    if (!identical(_exportableSession, session) || !_isCurrent(session)) {
+      return;
+    }
+    setState(() => _exportingSession = session);
+    try {
+      await exportSessionArchive(session, isStillCurrent: () => _isCurrent(session), download: component.downloadFile);
+    } finally {
+      if (mounted && identical(_exportingSession, session)) {
+        setState(() => _exportingSession = null);
+      }
+    }
+  }
+
   /// Rebuilds worker resources from a copy of the current workspace, keeping the snapshot.
   Future<void> _switchSdk(SdkInfo newSdk) async {
     final oldSession = _activeSession;
@@ -889,6 +921,10 @@ final class _AppState extends State<App> {
             key: const ValueKey('active-command-palette'),
             session: session,
             projectDir: _projectDir,
+            actions: [
+              ...allCommandActions,
+              createExportProjectAction(_exportArchive),
+            ],
             onClose: () {
               setState(() {
                 _isCommandPaletteOpen = false;
@@ -913,6 +949,10 @@ final class _AppState extends State<App> {
         onSelectExample: _isInitializingWorkspace
             ? null
             : (example) => _resetWorkspace(ProjectRequest.example(example.id)),
+        onExportArchive: switch (_exportableSession) {
+          final session? => () => unawaited(_exportArchive(session)),
+          null => null,
+        },
       ),
     ),
     // Navigation must remain reachable even when the app bar is hidden.

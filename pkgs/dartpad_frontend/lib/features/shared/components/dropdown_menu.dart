@@ -49,8 +49,8 @@ class DropdownMenuItem extends DropdownMenuEntry {
   /// The text label displayed for this menu item.
   final String label;
 
-  /// Called when the item is tapped.
-  final VoidCallback onPressed;
+  /// Called when the item is tapped, or null when the item is disabled.
+  final VoidCallback? onPressed;
 
   /// Optional leading image URL (e.g. a logo).
   final String? leadingImage;
@@ -218,10 +218,11 @@ class _DropdownMenuState extends State<DropdownMenu> {
                               'dropdown-menu-item',
                               if (entry.isSelected) 'active',
                             ].join(' '),
+                            disabled: entry.onPressed == null,
                             attributes: const {'role': 'menuitem'},
                             onClick: () {
                               _closeMenu();
-                              entry.onPressed();
+                              entry.onPressed?.call();
                             },
                             [
                               if (entry.leadingImage case final leadingImage?)
@@ -369,6 +370,11 @@ class _DropdownMenuState extends State<DropdownMenu> {
     ),
     css('html[data-theme="dark"] .dropdown-menu-item:hover').styles(
       backgroundColor: const Color.rgba(255, 255, 255, 0.05),
+    ),
+    css('.dropdown-menu-item:disabled').styles(
+      opacity: 0.5,
+      cursor: .defaultCursor,
+      raw: {'pointer-events': 'none'},
     ),
     // Active / Selected state
     css('.dropdown-menu-item.active').styles(
