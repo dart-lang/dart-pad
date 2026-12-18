@@ -75,9 +75,11 @@ class BrowserGZipDecoder extends Converter<List<int>, List<int>> {
 /// Feeds [input] into the [writable] side of a browser transform stream and
 /// emits the chunks read from its [readable] side.
 ///
-/// Only the first error is forwarded; errors matching [isIgnorableError] are
-/// dropped. Any write-side failure aborts the transform so the readable side
-/// always settles and the returned stream always closes.
+/// Errors matching [isIgnorableError] are ignored. Only the first other error
+/// is forwarded: the browser can report the same failure on both sides, and
+/// aborting after an input error can also cause a secondary read error.
+/// Write-side failures abort the transform so the readable side settles and the
+/// returned stream closes.
 Stream<List<int>> _pipeThrough(
   Stream<List<int>> input,
   web.WritableStream writable,
