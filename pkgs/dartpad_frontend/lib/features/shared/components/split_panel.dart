@@ -10,6 +10,7 @@ import 'package:jaspr/jaspr.dart';
 import 'package:web/web.dart' as web;
 
 import '../../../app_styles.dart';
+import '../z_layers.dart';
 
 /// The collapse, hidden, and split state of a split panel.
 @immutable
@@ -594,7 +595,7 @@ class SplitPanelState extends State<SplitPanel> {
   static List<StyleRule> get styles => [
     css('.drag-handle').styles(
       position: const .relative(),
-      zIndex: const ZIndex(10),
+      zIndex: ZLayers.splitPanelHandle,
       userSelect: .none,
       flex: const .shrink(0),
       backgroundColor: Colors.transparent,
