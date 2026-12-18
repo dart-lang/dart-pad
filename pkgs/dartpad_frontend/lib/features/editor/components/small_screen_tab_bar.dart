@@ -6,6 +6,7 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
 import '../../../app_styles.dart';
+import '../../shared/components/tooltip.dart';
 import '../../shared/icons.dart';
 
 /// A tab displayed in [SmallScreenTabBar].
@@ -40,17 +41,19 @@ final class SmallScreenTabBar extends StatelessComponent {
   Component build(BuildContext context) {
     return div(classes: 'small-screen-navigation', [
       if (onToggleFileTree != null) ...[
-        button(
-          classes: 'small-screen-file-tree-button',
-          attributes: {
-            'type': 'button',
-            'title': isFileTreeExpanded ? 'Hide file tree' : 'Show file tree',
-            'aria-label': isFileTreeExpanded ? 'Hide file tree' : 'Show file tree',
-            'aria-expanded': '$isFileTreeExpanded',
-            'aria-controls': 'editor-file-tree',
-          },
-          onClick: onToggleFileTree,
-          const [Icon('folder_open', size: 22)],
+        Tooltip(
+          message: isFileTreeExpanded ? 'Hide file tree' : 'Show file tree',
+          child: button(
+            classes: 'small-screen-file-tree-button',
+            attributes: {
+              'type': 'button',
+              'aria-label': isFileTreeExpanded ? 'Hide file tree' : 'Show file tree',
+              'aria-expanded': '$isFileTreeExpanded',
+              'aria-controls': 'editor-file-tree',
+            },
+            onClick: onToggleFileTree,
+            const [Icon('folder_open', size: 22)],
+          ),
         ),
         const div(classes: 'small-screen-tab-bar-divider', []),
       ],

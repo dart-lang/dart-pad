@@ -8,6 +8,7 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
 import '../../../app_styles.dart';
+import '../../shared/components/tooltip.dart';
 import '../../shared/icons.dart';
 import '../view_models/preview_view_model.dart';
 
@@ -92,7 +93,7 @@ final class RuntimeButton extends StatelessComponent {
   /// Callback executed when the button is clicked.
   final Future<void> Function() onClick;
 
-  /// The `title` tooltip. Defaults to [title] when null.
+  /// The tooltip to display on hover. Defaults to [title] when null.
   final String? tooltip;
 
   /// Optional CSS class applied to the icon for semantic coloring.
@@ -100,22 +101,24 @@ final class RuntimeButton extends StatelessComponent {
 
   @override
   Component build(BuildContext context) {
-    return button(
-      classes: 'runtime-button',
-      disabled: !isEnabled,
-      attributes: {
-        'title': tooltip ?? title,
-        'aria-label': title,
-      },
-      onClick: isEnabled ? () => unawaited(onClick()) : null,
-      [
-        Icon(
-          icon,
-          size: 18.0,
-          classes: ['runtime-button-icon', ?iconClass].join(' '),
-        ),
-        span(classes: 'runtime-button-label', [.text(title)]),
-      ],
+    return Tooltip(
+      message: tooltip ?? title,
+      child: button(
+        classes: 'runtime-button',
+        disabled: !isEnabled,
+        attributes: {
+          'aria-label': title,
+        },
+        onClick: isEnabled ? () => unawaited(onClick()) : null,
+        [
+          Icon(
+            icon,
+            size: 18.0,
+            classes: ['runtime-button-icon', ?iconClass].join(' '),
+          ),
+          span(classes: 'runtime-button-label', [.text(title)]),
+        ],
+      ),
     );
   }
 
