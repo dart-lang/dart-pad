@@ -11,6 +11,7 @@ import 'package:logging/logging.dart';
 import '../bottom_panel/view_models/console_view_model.dart';
 import '../bottom_panel/view_models/diagnostics_view_model.dart';
 import '../editor/codemirror/code_mirror_tab_adapter.dart';
+import '../editor/editor_link_handler.dart';
 import '../editor/image/image_tab.dart';
 import '../editor/models/tab_descriptor.dart';
 import '../editor/view_models/tabs_view_model.dart';
@@ -60,6 +61,13 @@ final class WorkspaceSession {
     final contextMenu = ContextMenuController();
     late final WorkspaceSession session;
     final codemirrorAdapter = CodeMirrorTabAdapter(
+      onOpenLink: (sourcePath, href, preventDefault) => openEditorLink(
+        sourcePath,
+        href,
+        projectRoot: initialProject.root,
+        tabs: session.tabs,
+        preventDefault: preventDefault,
+      ),
       contextMenu: contextMenu,
       analyzerEnabled: analyzerEnabled,
       events: repository.events,

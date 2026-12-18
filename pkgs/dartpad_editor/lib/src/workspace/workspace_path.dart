@@ -87,3 +87,36 @@ String rebaseWorkspacePath(
     workspacePath.relative(normalizedPath, from: normalizedSource),
   );
 }
+
+/// Whether [uri] is an external `http` or `https` URL with a host.
+bool isExternalHttpUri(Uri uri) => uri.host.isNotEmpty && (uri.isScheme('http') || uri.isScheme('https'));
+
+/// Resolves a relative or project-root-relative URI [reference] against
+/// [sourcePath] within [projectRoot].
+///
+/// Returns `null` when [reference] is not a workspace path (for example, it has
+/// a scheme or authority or an empty path), has invalid percent-encoding, or
+/// resolves outside [projectRoot].
+String? resolveWorkspaceUriPath(
+  Uri reference, {
+  required String sourcePath,
+  required String projectRoot,
+}) {
+  if (reference.hasScheme || reference.hasAuthority || reference.path.isEmpty) {
+    return null;
+  }
+  final isRootRelative = reference.path.startsWith('/');
+  final String decodedPath;
+  try {
+    decodedPath = Uri.decodeComponent(isRootRelative ? reference.path.substring(1) : reference.path);
+  } on FormatException {
+    return null;
+  }
+  final path = isRootRelative
+      ? joinWorkspacePath(projectRoot, decodedPath)
+      : joinWorkspacePath(parentWorkspacePath(sourcePath), decodedPath);
+  if (path.isEmpty || !isWithinWorkspaceFolder(path, projectRoot)) {
+    return null;
+  }
+  return path;
+}
