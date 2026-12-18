@@ -17,6 +17,9 @@ import 'package:jaspr/dom.dart';
 /// persistent content and chrome below transient popovers, tooltips, and menus,
 /// and everything below modals. Each group below owns a range of values with
 /// gaps.
+///
+/// The `avoid_raw_z_index` lint from `pkgs/dartpad_lints` catches direct
+/// `ZIndex` constructions and plain numeric raw values defined elsewhere.
 abstract final class ZLayers {
   // ===========================================================================
   // App context: descendants of the app shell, compared document-wide.

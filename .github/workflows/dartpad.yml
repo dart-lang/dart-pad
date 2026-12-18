@@ -101,6 +101,31 @@ jobs:
         working-directory: pkgs/dartpad_editor
         run: dart test
 
+  lints:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      # Pinned to 3.13 until jaspr_builder/analyzer support Dart 3.14.
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b
+        with:
+          sdk: '3.13'
+
+      - name: Install dependencies
+        run: dart pub get
+
+      - name: Check Dart sources
+        working-directory: pkgs/dartpad_lints
+        run: |
+          dart format --output=none --set-exit-if-changed lib test
+          dart analyze --fatal-infos
+
+      - name: Run tests
+        working-directory: pkgs/dartpad_lints
+        run: dart test
+
   frontend:
     runs-on: ubuntu-latest
     # Isolate the compilers in separate browsers while keeping suites serial

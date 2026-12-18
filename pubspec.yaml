@@ -10,6 +10,7 @@ workspace:
   - pkgs/codemirror-dart
   - pkgs/dartpad_editor
   - pkgs/dartpad_frontend
+  - pkgs/dartpad_lints
   - pkgs/examples
 
 environment:
