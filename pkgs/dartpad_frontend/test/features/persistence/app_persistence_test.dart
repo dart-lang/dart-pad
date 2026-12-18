@@ -59,6 +59,12 @@ void main() {
     },
   );
 
+  /// Detaches the app and waits until it closes the store.
+  Future<void> detachAndAwaitStoreClose(ClientTester tester) async {
+    tester.binding.detachRootComponent();
+    await store.closed.future.timeout(const Duration(seconds: 3));
+  }
+
   testClient('session id restores its saved entry without loading source', (tester) async {
     final latest = await store.create(savedProject(query: '', text: 'most recent', sessionId: 1));
     tester.pumpComponent(app('?s=1'));
@@ -160,8 +166,7 @@ void main() {
     await pumpEventQueue();
     final failure = StateError('close failed');
     store.closeError = failure;
-    tester.binding.detachRootComponent();
-    await store.closed.future.timeout(const Duration(seconds: 3));
+    await detachAndAwaitStoreClose(tester);
     await pumpEventQueue();
     expect(store.closes, 1);
     expect(records.where((record) => identical(record.error, failure)).single.message, 'App cleanup failed.');
@@ -214,8 +219,7 @@ void main() {
         startsWith('Console'),
       );
       await repositories.single.workspaceResourceApi.writeFileFromText('lib/main.dart', 'edited project');
-      tester.binding.detachRootComponent();
-      await store.closed.future.timeout(const Duration(seconds: 3));
+      await detachAndAwaitStoreClose(tester);
       await pumpEventQueue();
 
       tester.pumpComponent(app(sessionQuery));
@@ -237,8 +241,7 @@ void main() {
     await pumpEventQueue();
     expect(Uri.parse(web.window.location.href).queryParameters['s'], '1');
 
-    tester.binding.detachRootComponent();
-    await store.closed.future.timeout(const Duration(seconds: 3));
+    await detachAndAwaitStoreClose(tester);
 
     // Re-opening the same sourced URL without its `s` session id (e.g. a second
     // tab, modeled here as a fresh App instance over the same store) must
@@ -273,8 +276,7 @@ void main() {
       'bare edit',
     );
     await Future<void>.delayed(const Duration(milliseconds: 350));
-    tester.binding.detachRootComponent();
-    await pumpEventQueue();
+    await detachAndAwaitStoreClose(tester);
 
     tester.pumpComponent(app('?s=1'));
     await pumpEventQueue();
@@ -337,8 +339,7 @@ void main() {
         contains('fresh'),
       );
 
-      tester.binding.detachRootComponent();
-      await pumpEventQueue();
+      await detachAndAwaitStoreClose(tester);
       tester.pumpComponent(app('?sample=counter&s=1', workers: workers));
       await pumpEventQueue();
       expect(sourceLoads, 2);
