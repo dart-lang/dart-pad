@@ -23,6 +23,11 @@ plugins:
       sort_children_last: true
       styles_ordering: true
       unsafe_imports: false # TODO: Enable once version 0.8.0 is released.
+  # Workspace-specific rules from pkgs/dartpad_lints.
+  dartpad_lints:
+    path: pkgs/dartpad_lints
+    diagnostics:
+      avoid_raw_z_index: true
 
 formatter:
   page_width: 120
