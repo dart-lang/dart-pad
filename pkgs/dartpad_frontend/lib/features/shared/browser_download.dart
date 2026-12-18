@@ -12,8 +12,8 @@ import 'package:web/web.dart' as web;
 typedef DownloadBytes = void Function(String fileName, Uint8List bytes);
 
 /// Triggers a browser download of [bytes] as [fileName].
-void downloadBytes(String fileName, Uint8List bytes, {String mimeType = 'application/octet-stream'}) {
-  final blob = web.Blob(<JSAny>[bytes.toJS].toJS, web.BlobPropertyBag(type: mimeType));
+void downloadBytes(String fileName, Uint8List bytes) {
+  final blob = web.Blob(<JSAny>[bytes.toJS].toJS, web.BlobPropertyBag(type: 'application/octet-stream'));
   final url = web.URL.createObjectURL(blob);
   final anchor = web.HTMLAnchorElement()
     ..href = url
