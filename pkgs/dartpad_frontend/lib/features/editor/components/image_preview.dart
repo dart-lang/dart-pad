@@ -2,13 +2,11 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
-import 'dart:convert';
-
 import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
-import '../../shared/supported_file_types.dart';
+import '../editor_presentation_html.dart';
 
 /// Renders an image file from the current workspace inside an editor tab.
 final class ImagePreview extends StatefulComponent {
@@ -35,6 +33,7 @@ final class ImagePreview extends StatefulComponent {
 final class _ImagePreviewState extends State<ImagePreview> {
   String? _dataUrl;
   String? _error;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
@@ -51,25 +50,23 @@ final class _ImagePreviewState extends State<ImagePreview> {
   }
 
   Future<void> _loadImage() async {
+    final generation = ++_loadGeneration;
     setState(() {
       _dataUrl = null;
       _error = null;
     });
 
-    try {
-      final bytes = await component.workspaceResourceApi.readFileAsBytes(component.path);
-      final mimeType = imageMimeTypeForPath(component.path);
-      if (mimeType == null) {
-        throw UnsupportedError('Unsupported image format.');
-      }
-      setState(() {
-        _dataUrl = 'data:$mimeType;base64,${base64Encode(bytes)}';
-      });
-    } catch (_) {
-      setState(() {
-        _error = 'Could not load image.';
-      });
+    final dataUrl = await readWorkspaceImageDataUrl(component.workspaceResourceApi, component.path);
+    if (!mounted || generation != _loadGeneration) {
+      return;
     }
+    setState(() {
+      if (dataUrl == null) {
+        _error = 'Could not load image.';
+      } else {
+        _dataUrl = dataUrl;
+      }
+    });
   }
 
   @override

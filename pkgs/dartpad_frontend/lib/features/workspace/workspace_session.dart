@@ -61,6 +61,7 @@ final class WorkspaceSession {
     final contextMenu = ContextMenuController();
     late final WorkspaceSession session;
     final codemirrorAdapter = CodeMirrorTabAdapter(
+      projectRoot: initialProject.root,
       onOpenLink: (sourcePath, href, preventDefault) => openEditorLink(
         sourcePath,
         href,

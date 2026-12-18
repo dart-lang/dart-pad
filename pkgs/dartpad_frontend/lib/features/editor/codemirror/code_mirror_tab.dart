@@ -15,6 +15,7 @@ import '../../shared/app_event_bus.dart';
 import '../../shared/components/context_menu.dart';
 import '../../shared/node_container.dart';
 import '../components/code_action_panel.dart';
+import '../editor_presentation_html.dart';
 import 'editor_context_menu.dart';
 
 /// Handles a link clicked in the editor file at `sourcePath`.
@@ -128,6 +129,7 @@ final class WorkspaceCodeMirrorTab extends CodeMirrorTab with _WorkspaceMarkdown
     required this.onSaveAll,
     required OpenLinkCallback onOpenLink,
     required this.workspaceResourceApi,
+    required this.projectRoot,
     void Function()? onRun,
     this.contextMenu,
     this.analyzerEnabled = true,
@@ -178,7 +180,12 @@ final class WorkspaceCodeMirrorTab extends CodeMirrorTab with _WorkspaceMarkdown
   final OpenLinkCallback _openLink;
 
   /// Provides access to the editable project files.
+  @override
   final WorkspaceResourceApi workspaceResourceApi;
+
+  /// The workspace-relative project root used to resolve root-relative project resources.
+  @override
+  final String projectRoot;
 
   /// The context menu controller used to show right-click menus.
   final ContextMenuController? contextMenu;
@@ -305,6 +312,7 @@ final class WorkspaceCodeMirrorTab extends CodeMirrorTab with _WorkspaceMarkdown
         super.rename(newPath);
         codeActionsController.file = newPath;
         editor.applyRename(newPath);
+        _onPresentationPathChanged();
       },
     );
   }
@@ -394,9 +402,15 @@ final class SystemCodeMirrorTab extends CodeMirrorTab {
 mixin _WorkspaceMarkdownPreview on CodeMirrorTab {
   web.HTMLDivElement? _previewContainer;
   String? _renderedContent;
+  String? _renderedPath;
+  int _presentationGeneration = 0;
   late PresentationMode _preferredMode;
 
   OpenLinkCallback get _openLink;
+
+  WorkspaceResourceApi get workspaceResourceApi;
+
+  String get projectRoot;
 
   PresentationMode get presentationMode;
 
@@ -442,6 +456,14 @@ mixin _WorkspaceMarkdownPreview on CodeMirrorTab {
     }
   }
 
+  void _onPresentationPathChanged() {
+    if (!isMarkdown) {
+      _presentationGeneration++;
+      _renderedContent = null;
+      _renderedPath = null;
+    }
+  }
+
   Component _buildPresentationView(Component source) {
     // Keep stable wrappers so Jaspr does not reuse CodeMirror's externally
     // managed DOM container as one of its own elements.
@@ -453,9 +475,20 @@ mixin _WorkspaceMarkdownPreview on CodeMirrorTab {
             ..tabIndex = 0)
         : null;
     final showPreview = presentationMode == PresentationMode.presentation;
-    if (showPreview && _renderedContent != content) {
-      previewContainer!.innerHTML = renderMarkdown(content).toJS;
+    if (showPreview && (_renderedContent != content || _renderedPath != path)) {
+      final generation = ++_presentationGeneration;
       _renderedContent = content;
+      _renderedPath = path;
+      unawaited(
+        renderPresentationHtml(
+          previewContainer!,
+          renderMarkdown(content),
+          sourcePath: path,
+          projectRoot: projectRoot,
+          workspaceResourceApi: workspaceResourceApi,
+          isCancelled: () => _disposed || generation != _presentationGeneration,
+        ),
+      );
     }
     return div(classes: 'workspace-text-tab', [
       div(
