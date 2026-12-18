@@ -10,6 +10,7 @@ import 'package:web/web.dart' as web;
 
 import '../../../app_styles.dart';
 import '../icons.dart';
+import '../z_layers.dart';
 
 const _dropdownFontFamily = FontFamily.list([
   FontFamily('Google Sans Flex'),
@@ -256,7 +257,7 @@ class _DropdownMenuState extends State<DropdownMenu> {
     // Dropdown container (nav.dropdown-menu)
     css('.dropdown-menu').styles(
       position: .absolute(top: 100.percent),
-      zIndex: const ZIndex(200),
+      zIndex: ZLayers.popover,
       minWidth: 120.px,
       padding: .all(3.px),
       border: .all(color: colorBorder, width: 1.px),

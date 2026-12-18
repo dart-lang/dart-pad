@@ -10,6 +10,7 @@ import 'package:web/web.dart' as web;
 
 import '../../../app_styles.dart';
 import '../icons.dart';
+import '../z_layers.dart';
 
 /// A button component displaying an icon,
 /// with support for tooltips, labels, and disabled states.
@@ -212,7 +213,7 @@ class _IconButtonState extends State<IconButton> {
       ),
       css('.custom-tooltip').styles(
         position: .fixed(left: (-9999).px, top: (-9999).px),
-        zIndex: const ZIndex(2000),
+        zIndex: ZLayers.tooltip,
         padding: .symmetric(vertical: 4.px, horizontal: 8.px),
         border: .all(color: colorBorder, width: 1.px),
         radius: .circular(4.px),

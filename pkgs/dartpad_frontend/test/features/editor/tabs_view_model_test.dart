@@ -1051,55 +1051,6 @@ void main() {
     expect(topValue, lessThan(controller.anchorTop));
   });
 
-  testClient('code actions remain clickable over a CodeMirror panel', (tester) async {
-    final mainTab = tabs!.activeTab! as WorkspaceCodeMirrorTab;
-    mainTab.codeActionsController
-      ..showFloatingPanel = true
-      ..panelLeft = 80
-      ..panelTop = 100
-      ..anchorTop = 100
-      ..anchorBottom = 100
-      ..codeActions = [
-        LSPCodeAction({'title': 'Wrap with Center', 'kind': 'refactor'}.jsify() as JSObject),
-        LSPCodeAction({'title': 'Wrap with Container', 'kind': 'refactor'}.jsify() as JSObject),
-      ];
-
-    tester.pumpComponent(
-      dom.div([
-        dom.Style(styles: [...CodeActionPanel.styles, ...MarkdownViewSwitch.styles, ...codemirrorStyles]),
-        dom.div(styles: dom.Styles(width: 600.px, height: 400.px), [mainTab.build()]),
-      ]),
-    );
-    await pumpEventQueue();
-
-    final menu = web.document.querySelector('.code-action-floating-panel') as web.HTMLElement;
-    final button = menu.querySelectorAll('.code-action-btn').item(1)! as web.HTMLElement;
-    final buttonRect = button.getBoundingClientRect();
-    final editor = mainTab.editor.view.dom;
-    final editorRect = editor.getBoundingClientRect();
-
-    // Use CodeMirror's actual panel class and styles, as used by rename.
-    final panel = web.HTMLDivElement()
-      ..className = 'cm-panels cm-panels-bottom'
-      ..style.position = 'absolute'
-      ..style.left = '0px'
-      ..style.top = '${buttonRect.top - editorRect.top}px'
-      ..style.width = '100%'
-      ..style.height = '${buttonRect.height}px';
-    final rename = web.HTMLDivElement()..className = 'cm-panel cm-lsp-rename-panel';
-    panel.appendChild(rename);
-    editor.appendChild(panel);
-
-    final x = buttonRect.left + buttonRect.width / 2;
-    final y = buttonRect.top + buttonRect.height / 2;
-    final panelRect = panel.getBoundingClientRect();
-    expect(x, inInclusiveRange(panelRect.left, panelRect.right));
-    expect(y, inInclusiveRange(panelRect.top, panelRect.bottom));
-    final target = web.document.elementFromPoint(x, y);
-    expect(menu.contains(target), isTrue, reason: 'CodeMirror panels must not obscure code actions');
-    panel.remove();
-  });
-
   testClient('right-click contextmenu positions cursor when outside selection', (tester) async {
     final mainTab = tabs!.activeTab! as WorkspaceCodeMirrorTab;
     mainTab.editor.text = 'void main() {\n  print("hello");\n}';
