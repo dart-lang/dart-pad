@@ -118,14 +118,16 @@ void main() {
       });
 
       expect(tab.editor.languageServerClient, isNull);
-      tab.container.dispatchEvent(web.MouseEvent('contextmenu', web.MouseEventInit(bubbles: true, cancelable: true)));
+      final event = web.MouseEvent('contextmenu', web.MouseEventInit(bubbles: true, cancelable: true));
+      tab.container.dispatchEvent(event);
 
-      expect(session.contextMenu.isOpen, isTrue);
+      expect(event.defaultPrevented, analyzerEnabled);
+      expect(session.contextMenu.isOpen, analyzerEnabled);
       expect(
         session.contextMenu.items.whereType<ContextMenuItem>().map((item) => item.label),
         analyzerEnabled
             ? ['Go to definition', 'Find references', 'Rename symbol', 'Format document', 'Cut', 'Copy', 'Paste']
-            : ['Cut', 'Copy', 'Paste'],
+            : isEmpty,
       );
     });
   }

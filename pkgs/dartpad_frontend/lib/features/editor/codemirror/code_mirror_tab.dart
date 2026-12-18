@@ -156,6 +156,9 @@ final class WorkspaceCodeMirrorTab extends CodeMirrorTab with _WorkspaceMarkdown
       onStateChanged: _notifyUpdate,
     );
     _contextMenuHandler = (web.MouseEvent event) {
+      if (contextMenu == null || !analyzerEnabled) {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       _showContextMenu(event.clientX.toDouble(), event.clientY.toDouble());
