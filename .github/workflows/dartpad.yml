@@ -33,10 +33,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # Pinned to 3.13 until jaspr_builder/analyzer support Dart 3.14.
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b
         with:
-          sdk: '3.13'
+          sdk: '3.14'
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
@@ -83,10 +82,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # Pinned to 3.13 until jaspr_builder/analyzer support Dart 3.14.
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b
         with:
-          sdk: '3.13'
+          sdk: '3.14'
 
       - name: Install dependencies
         run: dart pub get
@@ -112,10 +110,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      # Pinned to 3.13 until jaspr_builder/analyzer support Dart 3.14.
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b
         with:
-          sdk: '3.13'
+          sdk: '3.14'
 
       - name: Install dependencies
         run: dart pub get
@@ -144,10 +141,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      # Pinned to 3.13 until jaspr_builder/analyzer support Dart 3.14.
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b
         with:
-          sdk: '3.13'
+          sdk: '3.14'
 
       - name: Install dependencies
         run: dart pub get
