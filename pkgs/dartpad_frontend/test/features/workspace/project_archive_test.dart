@@ -23,7 +23,7 @@ Map<String, Uint8List> _decodeTarGz(Uint8List bytes) {
 }
 
 void main() {
-  group('isExportedProjectPath', () {
+  group('isExportableProjectPath', () {
     for (final (path, projectRoot, expected) in [
       ('lib/main.dart', '', true),
       ('pubspec.yaml', '', true),
@@ -39,7 +39,7 @@ void main() {
       ('', '', false),
     ]) {
       test('returns $expected for "$path" (projectRoot: "$projectRoot")', () {
-        expect(isExportedProjectPath(path, projectRoot: projectRoot), expected);
+        expect(isExportableProjectPath(path, projectRoot: projectRoot), expected);
       });
     }
   });

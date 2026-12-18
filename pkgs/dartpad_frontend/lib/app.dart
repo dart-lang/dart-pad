@@ -725,12 +725,17 @@ final class _AppState extends State<App> {
     _resetWorkspace(ProjectRequest.fromUri(uri));
   }
 
-  bool get _canExportArchive =>
-      !_isInitializingWorkspace && _activeSession != null && !identical(_exportingSession, _activeSession);
+  WorkspaceSession? get _exportableSession {
+    final session = _activeSession;
+    if (_isInitializingWorkspace || session == null || identical(_exportingSession, session)) {
+      return null;
+    }
+    return session;
+  }
 
   Future<void> _exportArchive() async {
-    final session = _activeSession;
-    if (session == null || !_canExportArchive) {
+    final session = _exportableSession;
+    if (session == null) {
       return;
     }
     setState(() => _exportingSession = session);
@@ -942,7 +947,7 @@ final class _AppState extends State<App> {
         onSelectExample: _isInitializingWorkspace
             ? null
             : (example) => _resetWorkspace(ProjectRequest.example(example.id)),
-        onExportArchive: _canExportArchive ? () => unawaited(_exportArchive()) : null,
+        onExportArchive: _exportableSession != null ? () => unawaited(_exportArchive()) : null,
       ),
     ),
     // Navigation must remain reachable even when the app bar is hidden.

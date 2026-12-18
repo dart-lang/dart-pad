@@ -19,6 +19,7 @@ import 'workspace_session.dart';
 const _defaultArchiveBaseName = 'dartpad_project';
 const _archiveExtension = '.tar.gz';
 const _regularFileMode = 420; // 0644
+const _excludedDirectoryNames = {'.dart_tool', '.git'};
 
 /// Saves open tabs, packs [session]'s workspace into a `.tar.gz` archive, and
 /// hands it to [download].
@@ -58,13 +59,13 @@ Future<void> exportSessionArchive(
 /// Excludes `.dart_tool/` and `.git/` anywhere in the workspace, and `build/`
 /// at the workspace or [projectRoot] level (nested source directories such as
 /// `lib/build/` are preserved).
-bool isExportedProjectPath(String path, {String projectRoot = ''}) {
+bool isExportableProjectPath(String path, {String projectRoot = ''}) {
   final normalized = normalizeWorkspacePath(path);
   if (normalized.isEmpty) {
     return false;
   }
   final segments = normalized.split('/');
-  if (segments.contains('.dart_tool') || segments.contains('.git')) {
+  if (_excludedDirectoryNames.any(segments.contains)) {
     return false;
   }
   final root = normalizeWorkspacePath(projectRoot);
@@ -80,7 +81,7 @@ Future<Uint8List> exportWorkspaceArchive(
   final resources = await api.listDirectory(path: '', recursive: true);
   final filePaths = <String>[
     for (final resource in resources)
-      if (resource.type != 'folder' && isExportedProjectPath(resource.path, projectRoot: projectRoot))
+      if (resource.type != 'folder' && isExportableProjectPath(resource.path, projectRoot: projectRoot))
         normalizeWorkspacePath(resource.path),
   ]..sort();
 
