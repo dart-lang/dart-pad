@@ -12,6 +12,7 @@ import '../../shared/components/panel_visibility.dart';
 import '../../shared/components/split_panel.dart';
 import '../../shared/panel_layout_controller.dart';
 import '../../shared/panel_presentation_state.dart';
+import '../../shared/z_layers.dart';
 import '../codemirror/code_mirror_tab.dart';
 import 'editor_breadcrumbs.dart';
 import 'editor_stack.dart';
@@ -157,7 +158,7 @@ class EditorShell extends StatelessComponent {
     ),
     css('#editor-navigation-panel .editor-breadcrumbs').styles(
       position: .absolute(top: 100.percent, left: 0.px, right: 16.px),
-      zIndex: const ZIndex(1),
+      zIndex: ZLayers.editorBreadcrumbs,
     ),
     css('#editor-navigation-panel:has(.editor-breadcrumbs) + .editor-stack .image-preview-container').styles(
       padding: .only(top: 44.px, right: 20.px, bottom: 20.px, left: 20.px),

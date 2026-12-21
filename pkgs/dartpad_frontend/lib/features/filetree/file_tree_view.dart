@@ -18,6 +18,7 @@ import '../shared/components/dropdown_menu.dart';
 import '../shared/components/icon_button.dart';
 import '../shared/components/split_panel.dart';
 import '../shared/icons.dart';
+import '../shared/z_layers.dart';
 import 'components/file_tree_file_item.dart';
 import 'components/file_tree_folder_item.dart';
 import 'components/file_tree_input_item.dart';
@@ -467,7 +468,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
       css('.file-tree-header').styles(
         display: .flex,
         position: const .relative(),
-        zIndex: const ZIndex(105),
+        zIndex: ZLayers.fileTreeHeader,
         height: paneHeaderHeight,
         minHeight: paneHeaderHeight,
         padding: .symmetric(horizontal: 10.px),
@@ -572,7 +573,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
           position: const .sticky(
             top: .expression('calc(var(--tree-depth) * 25px)'),
           ),
-          raw: {'z-index': 'calc(100 - var(--tree-depth))'},
+          raw: {'z-index': 'calc(${ZLayers.fileTreeStickyFolderBase} - var(--tree-depth))'},
         ),
 
         css('&.dragging').styles(opacity: 0.45),
@@ -616,7 +617,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
       ),
       css('.file-tree-input-wrapper').styles(
         position: const .relative(),
-        raw: const {'z-index': '150'},
+        zIndex: ZLayers.fileTreeInput,
       ),
       css('.file-tree-input-container').styles(
         display: .flex,
@@ -653,7 +654,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
           left: .zero,
           right: .zero,
         ),
-        zIndex: const ZIndex(20),
+        zIndex: ZLayers.fileTreeInputValidation,
         padding: .symmetric(horizontal: 6.px, vertical: 4.px),
         margin: .zero,
         boxSizing: .borderBox,

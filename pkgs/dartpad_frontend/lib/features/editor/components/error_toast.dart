@@ -11,6 +11,7 @@ import '../../../app_styles.dart';
 import '../../shared/app_event_bus.dart';
 import '../../shared/events/error_toast_event.dart';
 import '../../shared/icons.dart';
+import '../../shared/z_layers.dart';
 
 /// Displays transient error notifications over the top-right of the editor.
 final class ErrorToast extends StatefulComponent {
@@ -129,7 +130,7 @@ final class _ErrorToastState extends State<ErrorToast> {
     css('.editor-error-toast').styles(
       display: .flex,
       position: .absolute(top: 64.px, right: 16.px),
-      zIndex: const ZIndex(30),
+      zIndex: ZLayers.editorToast,
       maxWidth: 360.px,
       padding: .symmetric(vertical: 10.px, horizontal: 14.px),
       border: .all(color: colorError, width: 1.px),

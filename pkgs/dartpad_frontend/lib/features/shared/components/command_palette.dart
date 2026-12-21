@@ -10,6 +10,7 @@ import 'package:web/web.dart' as web;
 
 import '../../../app_styles.dart';
 import '../../workspace/workspace_session.dart';
+import '../z_layers.dart';
 import 'command_palette_actions.dart';
 
 export 'command_palette_actions.dart';
@@ -287,7 +288,7 @@ class _CommandPaletteState extends State<CommandPalette> {
     css('.command-palette-backdrop').styles(
       display: .flex,
       position: .fixed(top: 0.px, left: 0.px, right: 0.px, bottom: 0.px),
-      zIndex: const ZIndex(10000),
+      zIndex: ZLayers.commandPalette,
       justifyContent: .center,
       alignItems: .start,
       backgroundColor: colorBackdrop,

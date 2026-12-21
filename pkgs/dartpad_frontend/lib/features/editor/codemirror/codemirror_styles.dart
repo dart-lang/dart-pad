@@ -5,6 +5,7 @@
 import 'package:jaspr/dom.dart';
 
 import '../../../app_styles.dart';
+import '../../shared/z_layers.dart';
 
 /// Styles for CodeMirror integration components within the editor container.
 ///
@@ -343,7 +344,7 @@ List<StyleRule> get codemirrorStyles => [
   css('.editor-container .cm-dialog-close').styles(
     display: .flex,
     position: .absolute(top: 6.px, right: 8.px),
-    zIndex: const ZIndex(2),
+    zIndex: ZLayers.codeMirrorDialogClose,
     width: 22.px,
     height: 22.px,
     padding: .zero,

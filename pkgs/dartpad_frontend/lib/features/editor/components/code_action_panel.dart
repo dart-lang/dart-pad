@@ -12,6 +12,7 @@ import 'package:jaspr/jaspr.dart';
 import 'package:web/web.dart' as web;
 
 import '../../../app_styles.dart';
+import '../../shared/z_layers.dart';
 
 /// Displays the quick fixes returned for the current diagnostic or selection.
 final class CodeActionPanel extends StatefulComponent {
@@ -259,8 +260,7 @@ final class _CodeActionPanelState extends State<CodeActionPanel> {
     css('.code-action-floating-panel').styles(
       display: .flex,
       position: const .fixed(),
-      // CodeMirror panels use z-index 300 and can overlap this menu.
-      zIndex: const ZIndex(301),
+      zIndex: ZLayers.codeActions,
       minWidth: 180.px,
       maxWidth: 320.px,
       maxHeight: const Unit.expression('min(360px, calc(100vh - 32px))'),

@@ -10,6 +10,7 @@ import '../../app_styles.dart';
 import '../shared/components/split_panel.dart';
 import '../shared/panel_layout_controller.dart';
 import '../shared/workspace_mode.dart';
+import '../shared/z_layers.dart';
 
 /// Keeps the editor and preview mounted across tab and screen-size changes.
 final class WorkspaceLayout extends StatelessComponent {
@@ -120,6 +121,9 @@ final class WorkspaceLayout extends StatelessComponent {
     ),
     css('.file-tree-panel').styles(
       display: .flex,
+      // As a flex item, the panel takes this z-index without being positioned,
+      // which keeps the file tree's internal layers inside its own context.
+      zIndex: ZLayers.fileTree,
       minWidth: .zero,
       minHeight: .zero,
       flexDirection: .column,
@@ -130,13 +134,13 @@ final class WorkspaceLayout extends StatelessComponent {
     css('.editor-shell-content').styles(
       display: .flex,
       position: const .relative(),
-      zIndex: const ZIndex(0),
+      zIndex: ZLayers.editorShell,
       minWidth: .zero,
       minHeight: .zero,
     ),
     css('.workspace-layout-small > .file-tree-panel').styles(
       position: const .absolute(top: .zero, bottom: .zero, left: .zero),
-      zIndex: const ZIndex(20),
+      zIndex: ZLayers.fileTreeDrawer,
       width: (200 / 3).percent,
       outline: const Outline(style: .none),
       overflow: .hidden,
@@ -146,7 +150,7 @@ final class WorkspaceLayout extends StatelessComponent {
     css('.workspace-layout-small > .drag-handle').styles(display: .none),
     css('.file-tree-drawer-backdrop').styles(
       position: const .absolute(top: .zero, right: .zero, bottom: .zero, left: .zero),
-      zIndex: const ZIndex(10),
+      zIndex: ZLayers.fileTreeDrawerBackdrop,
       padding: .zero,
       border: .none,
       cursor: .pointer,
