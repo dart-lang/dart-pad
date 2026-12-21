@@ -14,15 +14,15 @@ import 'package:jaspr/dom.dart';
 /// at [editorShell]. Note that `container-type` does not create a context.
 ///
 /// Each context has its own small scale, ordered by how an element appears:
-/// persistent content and chrome below transient popovers and menus, those
-/// below tooltips, and everything below modals. Each group below owns a range
-/// of values with gaps.
+/// persistent content and chrome below transient popovers, tooltips, and menus,
+/// and everything below modals. Each group below owns a range of values with
+/// gaps.
 abstract final class ZLayers {
   // ===========================================================================
   // App context: descendants of the app shell, compared document-wide.
   // ===========================================================================
 
-  // --- Workspace (0–99): the file tree, editor shell, and their split. ------
+  // --- Workspace: the file tree, editor shell, and their split. -------------
 
   /// The editor shell, which contains every layer of the editor shell context.
   static const editorShell = ZIndex(0);
@@ -40,7 +40,7 @@ abstract final class ZLayers {
   /// The file tree drawer in the small layout, above its backdrop.
   static const fileTreeDrawer = ZIndex(40);
 
-  // --- Chrome and transient UI (100–499). -----------------------------------
+  // --- Chrome and transient UI. ---------------------------------------------
 
   /// The app bar, above the workspace so its menus open over it.
   static const appBar = ZIndex(100);
@@ -51,24 +51,24 @@ abstract final class ZLayers {
   /// such as the app bar, so this value only orders them within that context.
   static const popover = ZIndex(200);
 
-  /// The app-wide context menu, above popovers.
-  static const contextMenu = ZIndex(300);
-
-  /// Tooltips of icon buttons, above the menus and popovers they describe.
+  /// Tooltips of icon buttons, above popovers and below context menus.
   ///
-  /// Tooltips paint inside the context of their button, and so stay below a
-  /// modal that covers the button.
-  static const tooltip = ZIndex(400);
+  /// Tooltips paint inside the context of their enclosing component, and so
+  /// stay below a modal that covers it.
+  static const tooltip = ZIndex(300);
 
-  // --- Modal UI (500–999). --------------------------------------------------
+  /// The app-wide context menu, above popovers and tooltips.
+  static const contextMenu = ZIndex(400);
 
-  /// Modal dialogs and their backdrops, above all non-modal content.
-  static const modal = ZIndex(500);
+  // --- Modal UI. ------------------------------------------------------------
 
-  /// The command palette, above modals it may be opened from.
-  static const commandPalette = ZIndex(600);
+  /// The command palette, above non-modal content and below modal dialogs.
+  static const commandPalette = ZIndex(500);
 
-  // --- Third party (1000+). -------------------------------------------------
+  /// Modal dialogs and their backdrops, above all other app content.
+  static const modal = ZIndex(600);
+
+  // --- Third party. ---------------------------------------------------------
 
   /// The third-party cookie notification bar, above all app content.
   static const cookieNotification = ZIndex(1000);
@@ -77,12 +77,12 @@ abstract final class ZLayers {
   // Editor shell context: descendants of the editor shell, which holds the
   // editor, the bottom panel, and the preview.
   //
-  // CodeMirror's base theme sets panels such as rename to 300 and tooltips
-  // such as hover, lint, and autocomplete to 500 in this context. Its gutters
-  // (200) stay inside the scroller's own context.
+  // CodeMirror's base theme defines its own panel and tooltip layers in this
+  // context (see `_codeMirrorTooltips` below). Its gutters stay inside the
+  // scroller's own context.
   // ===========================================================================
 
-  // --- Editor chrome (10–49): below CodeMirror, so autocomplete opens over it.
+  // --- Editor chrome: below CodeMirror, so autocomplete opens over it. ------
 
   /// Breadcrumbs that overlay the top of the editor.
   static const editorBreadcrumbs = ZIndex(10);
@@ -93,7 +93,7 @@ abstract final class ZLayers {
   /// Error toasts shown over the editor.
   static const editorToast = ZIndex(30);
 
-  // --- Bottom panel and preview (50–99): below CodeMirror tooltips. ---------
+  // --- Bottom panel and preview: below CodeMirror tooltips. -----------------
 
   /// The notice when the problems panel limits its diagnostics, above the list.
   static const problemsLimitNotice = ZIndex(50);
@@ -101,7 +101,7 @@ abstract final class ZLayers {
   /// The task status overlay that covers the preview while it starts or fails.
   static const previewTaskStatus = ZIndex(60);
 
-  // --- Above CodeMirror (600+). ---------------------------------------------
+  // --- Above CodeMirror. ----------------------------------------------------
 
   /// The z-index of CodeMirror tooltips, the highest CodeMirror layer.
   static const _codeMirrorTooltips = 500;
