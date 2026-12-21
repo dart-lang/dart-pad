@@ -66,8 +66,8 @@ void main() {
 
     test('orders file tree internal layers above sticky folders', () {
       expect(ZLayers.fileTreeStickyFolderBase, greaterThan(0));
+      expect(ZLayers.fileTreeStickyFolderBase, lessThan(_indexOf(ZLayers.fileTreeHeader)));
       _expectStrictlyIncreasing(const [
-        ('fileTreeStickyFolderBase', ZIndex(ZLayers.fileTreeStickyFolderBase)),
         ('fileTreeHeader', ZLayers.fileTreeHeader),
         ('fileTreeInput', ZLayers.fileTreeInput),
       ]);
