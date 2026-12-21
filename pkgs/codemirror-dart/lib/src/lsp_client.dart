@@ -6,6 +6,34 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'package:web/web.dart' as web;
 
+import 'lsp_types.dart';
+
+extension type _LSPProgressParams(JSObject _) implements JSObject {
+  external JSAny? get token;
+  external JSAny? get value;
+}
+
+extension type _LSPProgressValue(JSObject _) implements JSObject {
+  external JSAny? get kind;
+}
+
+String? _analyzingProgressKind(JSAny? params) {
+  if (!params.isA<JSObject>()) {
+    return null;
+  }
+  final progress = _LSPProgressParams(params as JSObject);
+  final token = progress.token;
+  if (!token.isA<JSString>() || (token as JSString).toDart != 'ANALYZING') {
+    return null;
+  }
+  final value = progress.value;
+  if (!value.isA<JSObject>()) {
+    return null;
+  }
+  final kind = _LSPProgressValue(value as JSObject).kind;
+  return kind.isA<JSString>() ? (kind as JSString).toDart : null;
+}
+
 extension type _LspClientHandle(JSObject _) implements JSObject {
   external JSObject createExtension(JSString uri);
   external void receiveFromServer(JSString msg);
@@ -84,7 +112,8 @@ class CodeMirrorLspClient {
           if (instance._disposed) {
             return true.toJS;
           }
-          if (params.dartify() case {'token': 'ANALYZING', 'value': {'kind': final String kind}}) {
+          final kind = _analyzingProgressKind(params);
+          if (kind != null) {
             final bool isAnalyzing;
             switch (kind) {
               case 'begin':
@@ -146,9 +175,8 @@ class CodeMirrorLspClient {
       ((JSString uri) {
         return onDisplayFile(uri.toDart).toJS;
       }).toJS,
-      ((JSObject edit) {
-        final dartEdit = (edit.dartify() as Map).cast<String, Object?>();
-        return onWorkspaceEdit(dartEdit).toJS;
+      ((LSPWorkspaceEdit edit) {
+        return onWorkspaceEdit(edit.toDartMap()).toJS;
       }).toJS,
       notificationHandlers,
       language,

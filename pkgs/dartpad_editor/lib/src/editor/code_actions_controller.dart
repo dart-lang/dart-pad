@@ -230,18 +230,14 @@ class CodeActionsController {
     }
     final edit = action.edit;
     if (edit != null) {
-      final editMap = (edit.dartify() as Map).cast<String, Object?>();
-      await codeEditor.languageServerClient?.applyWorkspaceEdit(editMap);
+      await codeEditor.languageServerClient?.applyWorkspaceEdit(edit.toDartMap());
     }
 
     final command = action.command;
     if (command != null) {
-      final commandMap = (command.dartify() as Map).cast<String, Object?>();
-      final commandStr = commandMap['command'] as String;
-      final arguments = commandMap['arguments'] as List<Object?>?;
       await codeEditor.languageServerClient?.executeCommand(
-        commandStr,
-        arguments,
+        command.command.toDart,
+        command.argumentsToDart(),
       );
     }
 
