@@ -310,4 +310,54 @@ void main() {
     final context = requestedParams['context'] as Map;
     expect(context.containsKey('only'), isFalse);
   });
+
+  test('applyCodeAction applies typed workspace edit and executes command with int values', () async {
+    responseActions = [
+      {
+        'title': 'Use const',
+        'kind': 'quickfix',
+        'edit': {
+          'changes': {
+            'file:///workspace/lib/main.dart': [
+              {
+                'range': {
+                  'start': {'line': 0, 'character': 14},
+                  'end': {'line': 0, 'character': 14},
+                },
+                'newText': 'const ',
+              },
+            ],
+          },
+        },
+        'command': {
+          'command': 'dart.logAction',
+          'arguments': [
+            'useConst',
+            {'line': 0, 'character': 14},
+          ],
+        },
+      },
+    ];
+
+    await controller.triggerQuickFixes(from: 14, to: 22);
+    await controller.applyCodeAction(controller.codeActions!.single);
+
+    expect(controller.showFloatingPanel, isFalse);
+    expect(languageServerClient.appliedEdits, hasLength(1));
+    final changes = languageServerClient.appliedEdits.single['changes']! as Map<String, Object?>;
+    final edit = (changes['file:///workspace/lib/main.dart']! as List<Object?>).single! as Map<String, Object?>;
+    final start = (edit['range']! as Map<String, Object?>)['start']! as Map<String, Object?>;
+    expect(start['line'], allOf(isA<int>(), equals(0)));
+    expect(start['character'], allOf(isA<int>(), equals(14)));
+    expect(edit['newText'], 'const ');
+
+    expect(languageServerClient.executedCommands, hasLength(1));
+    final (commandName, arguments) = languageServerClient.executedCommands.single;
+    expect(commandName, 'dart.logAction');
+    expect(arguments, hasLength(2));
+    expect(arguments![0], 'useConst');
+    final commandPos = arguments[1]! as Map<String, Object?>;
+    expect(commandPos['line'], allOf(isA<int>(), equals(0)));
+    expect(commandPos['character'], allOf(isA<int>(), equals(14)));
+  });
 }

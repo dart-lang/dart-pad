@@ -161,10 +161,20 @@ void main() {
             )!
             as JSPromise;
     expect(appliedWorkspaceEdits, hasLength(1));
-    expect(
-      appliedWorkspaceEdits.single['documentChanges'],
-      isA<List<Object?>>(),
-    );
+    final documentChanges = appliedWorkspaceEdits.single['documentChanges']! as List<Object?>;
+    final firstChange = documentChanges.single! as Map<String, Object?>;
+    final textDocument = firstChange['textDocument']! as Map<String, Object?>;
+    final firstEdit = (firstChange['edits']! as List<Object?>).single! as Map<String, Object?>;
+    final range = firstEdit['range']! as Map<String, Object?>;
+    final start = range['start']! as Map<String, Object?>;
+    final end = range['end']! as Map<String, Object?>;
+    expect(textDocument['uri'], 'file:///main.dart');
+    expect(textDocument['version'], allOf(isA<int>(), equals(1)));
+    expect(start['line'], allOf(isA<int>(), equals(0)));
+    expect(start['character'], allOf(isA<int>(), equals(0)));
+    expect(end['line'], allOf(isA<int>(), equals(0)));
+    expect(end['character'], allOf(isA<int>(), equals(4)));
+    expect(firstEdit['newText'], 'entrypoint');
     var workspaceEditCompleted = false;
     final workspaceEditFuture = workspaceEditPromise.toDart;
     unawaited(workspaceEditFuture.then((_) => workspaceEditCompleted = true));
@@ -313,5 +323,31 @@ void main() {
     });
 
     await expectLater(analysisFinished.toDart, completes);
+  });
+
+  test('LSPWorkspaceEdit.toDartMap rejects non-object JSON payloads', () {
+    final arrayAsEdit = LSPWorkspaceEdit(JSArray<JSAny?>());
+    expect(arrayAsEdit.toDartMap, throwsFormatException);
+  });
+
+  test('LSPCommand.argumentsToDart preserves int JSON values and handles null arguments', () {
+    final withArgs = LSPCommand(
+      {
+            'command': 'dart.refactor',
+            'arguments': [
+              'arg0',
+              {'offset': 42, 'ratio': 1.5},
+            ],
+          }.jsify()
+          as JSObject,
+    );
+    final args = withArgs.argumentsToDart()!;
+    expect(args[0], 'arg0');
+    final options = args[1]! as Map<String, Object?>;
+    expect(options['offset'], allOf(isA<int>(), equals(42)));
+    expect(options['ratio'], 1.5);
+
+    final withoutArgs = LSPCommand({'command': 'dart.noop'}.jsify() as JSObject);
+    expect(withoutArgs.argumentsToDart(), isNull);
   });
 }
