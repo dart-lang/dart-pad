@@ -71,6 +71,12 @@ final class _PreviewContainerState extends State<PreviewContainer> {
   DeviceMode? _selectedMode;
   DeviceMode get mode => _selectedMode ?? component.initialDeviceMode;
   bool isRotated = false;
+  double _deviceScale = 1;
+
+  (int, int)? get _deviceSize => switch (mode.size) {
+    (final width, final height) when isRotated => (height, width),
+    final size => size,
+  };
 
   @override
   void initState() {
@@ -95,25 +101,16 @@ final class _PreviewContainerState extends State<PreviewContainer> {
   }
 
   void _updateScale() {
+    if (!mounted) {
+      return;
+    }
     final element = _contentKey.currentNode;
-    if (element == null) {
+    final size = _deviceSize;
+    if (element == null || size == null) {
       return;
     }
 
-    final size = mode.size;
-
-    if (size == null) {
-      element.style.removeProperty('--device-width');
-      element.style.removeProperty('--device-height');
-      element.style.removeProperty('--device-scale');
-      return;
-    }
-
-    final baseW = size.$1;
-    final baseH = size.$2;
-    final deviceW = isRotated ? baseH : baseW;
-    final deviceH = isRotated ? baseW : baseH;
-
+    final (deviceW, deviceH) = size;
     final parentRect = element.getBoundingClientRect();
     final availableW = parentRect.width - 32;
     final availableH = parentRect.height - 32;
@@ -126,9 +123,9 @@ final class _PreviewContainerState extends State<PreviewContainer> {
     final scaleH = availableH / deviceH;
     final newScale = min(1.0, scaleW < scaleH ? scaleW : scaleH);
 
-    element.style.setProperty('--device-width', '${deviceW}px');
-    element.style.setProperty('--device-height', '${deviceH}px');
-    element.style.setProperty('--device-scale', newScale.toStringAsFixed(4));
+    if (newScale != _deviceScale) {
+      setState(() => _deviceScale = newScale);
+    }
   }
 
   @override
@@ -143,6 +140,8 @@ final class _PreviewContainerState extends State<PreviewContainer> {
 
     final panel = SplitPanel.of(context);
     final isCollapsed = panel?.isPanelCollapsed ?? false;
+
+    final deviceSize = _deviceSize;
 
     final viewModel = component.preview;
     final state = viewModel.state;
@@ -245,6 +244,15 @@ final class _PreviewContainerState extends State<PreviewContainer> {
           if (viewModel.previewMode == RunMode.console) 'is-dart',
           if (isCollapsed) 'collapsed',
         ].join(' '),
+        styles: deviceSize == null
+            ? null
+            : Styles(
+                raw: {
+                  '--device-width': '${deviceSize.$1}px',
+                  '--device-height': '${deviceSize.$2}px',
+                  '--device-scale': _deviceScale.toStringAsFixed(4),
+                },
+              ),
         [
           NodeContainer(viewModel.containerElement),
           if (state is PreviewPaused)
