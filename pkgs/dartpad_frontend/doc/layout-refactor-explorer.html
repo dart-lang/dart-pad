@@ -223,7 +223,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 <header class="top">
   <h1>Layout Refactor Explorer · dartpad_frontend</h1>
   <p class="sub">How layout decisions would work <b>after</b> the proposed refactor. Nothing here is implemented yet, and names marked “new” are suggestions. For today’s behavior, open the Panels explorer. E1 to E6 refer to the decisions in the refactoring proposal.</p>
-  <p class="sub" style="margin-top:6px;font-size:12.5px">Explorers: <b>After the refactor</b> · <a href="panel-explorer.html" style="color:var(--accent)">Panels (today)</a> · <a href="split-panel-explorer.html" style="color:var(--accent)">SplitPanel</a> · <a href="file-tree-explorer.html" style="color:var(--accent)">File tree</a></p>
+  <p class="sub" style="margin-top:6px;font-size:12.5px">Explorers: <b>After the refactor</b> · <a href="panel-explorer.html" style="color:var(--accent)">Panels (today)</a> · <a href="file-tree-explorer.html" style="color:var(--accent)">File tree</a></p>
 </header>
 <main>
   <section class="card controls" id="controls"></section>
@@ -233,9 +233,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   <section class="card" id="chart"></section>
   <section class="card" id="dataflow"></section>
   <section class="card"><h2>What changes for users</h2><div class="rules">
-    <span class="caption" style="color:var(--text)">Embeds with several files in the URL: the Tab Bar and Breadcrumbs disappear once only one file is open. Today they stay.</span>
     <span class="caption" style="color:var(--text)">First load in compact: the Switch Bar is there right away. Today it appears together with the project.</span>
-    <span class="caption" style="color:var(--text)">Run with an open drawer in compact: the drawer always closes. Today it stays open if Output is already selected.</span>
     <span class="caption" style="color:var(--text)">Separate fix, not part of the refactor: compact embeds show 📁 only with <code>+filetree</code>. Turn on the “📁 fix” option to see it.</span>
   </div></section>
 </main>
@@ -328,8 +326,8 @@ const rules = {
   showAppBar: (c) => !c.embed,
   showStatusBar: (c) => !c.embed,
   showSwitchBar: (c) => c.compact,
-  showBreadcrumbs: (c) => !c.embed || c.openFiles > 1,
-  showTabBar: (c) => !c.compact && rules.showBreadcrumbs(c),
+  showEditorNavigation: (c) => !c.embed || c.openFiles > 1,
+  showTabBar: (c) => !c.compact && rules.showEditorNavigation(c),
   showFileTreeToggle: (c, h) => c.compact && (!c.treeFix || !c.embed || h.fileTree === true),
 };
 /* Initial panel states. Unchanged from PanelHints.resolve. */
@@ -356,7 +354,7 @@ function resolve(c, h) {
   return {
     tree, preview, bottom,
     appBar: rules.showAppBar(c), statusBar: rules.showStatusBar(c), switchBar: rules.showSwitchBar(c),
-    breadcrumbs: rules.showBreadcrumbs(c), tabBar: rules.showTabBar(c), toggle: rules.showFileTreeToggle(c, h),
+    breadcrumbs: rules.showEditorNavigation(c), tabBar: rules.showTabBar(c), toggle: rules.showFileTreeToggle(c, h),
     status: !c.compact ? 'full' : c.narrow ? 'short labels' : 'no links',
   };
 }
@@ -367,40 +365,40 @@ const S = (stage, q, tag, sym, branches, note) => ({ stage, q, tag, sym, branche
 const B = (label, on) => ({ label, on: !!on });
 const sEmbed = (c) => S(0, 'isEmbed: embed=true in the URL?', 'changed', 'App → PanelLayoutController(isEmbed:)', [B('yes', c.embed), B('no', !c.embed)], 'Fixed for the lifetime of the page. For layout, the controller is the only source. App still reads the flag itself for persistence and the runtime.');
 const sCompact = (c) => S(0, 'isCompact: window narrower than 866 px?', 'changed', 'App (resize) → PanelLayoutController.updateScreenSize', [B('yes → compact', c.compact), B('no → wide', !c.compact)], 'Independent of isEmbed, so “embed and compact” is no longer lost in an enum.');
-const sFiles = (c) => S(0, 'How many files?', 'changed', 'fileCount · files in the URL while loading, then open tabs', [B('1', c.openFiles < 2), B('2 or more', c.openFiles > 1)], 'While the initial files are still opening, the count comes from the URL. Otherwise the Tab Bar would appear only with the second file and push the editor down.');
+const sFiles = (c) => S(0, 'Several files in the URL or several open tabs?', 'kept', 'hasMultipleInitialFiles || openTabs > 1', [B('no', c.openFiles < 2), B('yes', c.openFiles > 1)], 'Same rule as today. The controller receives hasMultipleInitialFiles on project load, so the Tab Bar is there from the start and stays when tabs are closed.');
 const sHint = (key, v) => S(1, `Hint for “${key}” in panels=…?`, 'kept', 'PresentationParameters → PanelHints', [B(`+${key}`, v === true), B(`-${key}`, v === false), B('not set', v === null)]);
 const sRender = (on, sym, yes, no) => S(3, 'Render', 'new', sym, [B(yes, on), B(no, !on)]);
-const sView = (c) => S(2, 'Compact: Code or Output?', 'changed', 'PanelLayoutController · showCode() / showOutput()', [B('wide → both sides visible', !c.compact), B('Code', c.compact && c.side === 'code'), B('Output', c.compact && c.side === 'output')], 'Moves out of App. File open, console and tab clicks call showCode(), a run calls showOutput(). Both also close the drawer.');
+const sView = (c) => S(2, 'Compact: Code or Output?', 'changed', 'PanelLayoutController · showCode() / showOutput()', [B('wide → both sides visible', !c.compact), B('Code', c.compact && c.side === 'code'), B('Output', c.compact && c.side === 'output')], 'Moves out of App. File open, console and tab clicks call showCode(), a run calls showOutput(). Tapping Code or Output, opening a file and a run also close the drawer, as today. The selection survives a project switch.');
 
 const PANELS_AFTER = [
   { key: 'appBar', label: 'App Bar', graph: 'bars', f: (c, h, r) => ({
     stages: [sEmbed(c), S(2, 'showAppBar', 'new', 'PanelLayoutController.showAppBar  =>  !isEmbed', [B('true', r.appBar), B('false', !r.appBar)]), sRender(r.appBar, 'AppContainer', 'AppBar', 'not in the DOM')],
     result: r.appBar ? 'visible' : 'not built' }) },
   { key: 'statusBar', label: 'Status Bar', graph: 'bars', f: (c, h, r) => ({
-    stages: [sEmbed(c), S(2, 'showStatusBar', 'new', 'PanelLayoutController.showStatusBar  =>  !isEmbed', [B('true', r.statusBar), B('false', !r.statusBar)]),
-      S(3, 'Own width?', 'changed', 'StatusBar · @container query', [B('≥ 866 px → full', r.statusBar && r.status === 'full'), B('500–865 px → no links', r.statusBar && r.status === 'no links'), B('< 500 px → short labels', r.statusBar && r.status === 'short labels'), B('not in the DOM', !r.statusBar)], 'Needs neither isCompact nor a resize listener. The 866 px threshold is shared with the App Bar menu, which takes over the links.')],
+    stages: [sEmbed(c), sCompact(c), S(2, 'showStatusBar', 'new', 'PanelLayoutController.showStatusBar  =>  !isEmbed', [B('true', r.statusBar), B('false', !r.statusBar)]),
+      S(3, 'Which variant?', 'changed', 'StatusBar · isCompact for the links, @container query for the labels', [B('wide → full', r.statusBar && r.status === 'full'), B('compact → no links', r.statusBar && r.status === 'no links'), B('compact and own width < 500 px → short labels', r.statusBar && r.status === 'short labels'), B('not in the DOM', !r.statusBar)], 'In compact, the App Bar menu takes over the links. Both read isCompact, so the links never go missing or appear twice.')],
     result: r.statusBar ? `visible · ${r.status}` : 'not built' }) },
   { key: 'switchBar', label: 'Switch Bar', graph: 'bars', f: (c, h, r) => ({
-    stages: [sCompact(c), S(2, 'showSwitchBar', 'new', 'PanelLayoutController.showSwitchBar  =>  isCompact', [B('true', r.switchBar), B('false', !r.switchBar)], 'Shown from the first frame, not only once the project has loaded.'),
+    stages: [sCompact(c), S(2, 'showSwitchBar', 'new', 'PanelLayoutController.showSwitchBar  =>  isCompact', [B('true', r.switchBar), B('false', !r.switchBar)], 'Shown from the first frame, not only once the project has loaded. After a failed load the error view replaces the whole workspace, including the Switch Bar.'),
       S(3, 'Which buttons?', 'changed', 'WorkspaceContainer → SwitchBar', [B('📁 + Code / Output', r.switchBar && r.toggle), B('Code / Output only', r.switchBar && !r.toggle), B('no Switch Bar', !r.switchBar)], c.treeFix ? 'With the 📁 fix, embeds need +filetree for the button.' : 'The refactor alone keeps showing 📁 in embeds. A separate PR fixes that; turn on “📁 fix” above to see it.')],
     result: !r.switchBar ? 'not built' : r.toggle ? '📁 + Code / Output' : 'Code / Output' }) },
   { key: 'tabBar', label: 'Tab Bar', graph: 'nav', f: (c, h, r) => ({
-    stages: [sEmbed(c), sCompact(c), sFiles(c), S(2, 'showTabBar', 'new', 'PanelLayoutController.showTabBar(fileCount:)  =>  !isCompact && showBreadcrumbs(fileCount:)', [B('true', r.tabBar), B('false', !r.tabBar)], 'Replaces the default computed in app.dart (load and SDK switch) and panel_defaults.dart, and the checks in EditorShell.'), sRender(r.tabBar, 'EditorContainer', 'EditorTabBar', 'not in the DOM')],
+    stages: [sEmbed(c), sCompact(c), sFiles(c), S(2, 'showTabBar', 'new', 'PanelLayoutController.showTabBar(openTabs:)  =>  !isCompact && showEditorNavigation(openTabs:)', [B('true', r.tabBar), B('false', !r.tabBar)], 'Replaces the default computed in app.dart (load and SDK switch) and panel_defaults.dart, and the checks in EditorShell.'), sRender(r.tabBar, 'EditorContainer', 'EditorTabBar', 'not in the DOM')],
     result: r.tabBar ? 'visible' : 'not built' }) },
   { key: 'breadcrumbs', label: 'Breadcrumbs', graph: 'nav', f: (c, h, r) => ({
-    stages: [sEmbed(c), sFiles(c), S(2, 'showBreadcrumbs', 'new', 'PanelLayoutController.showBreadcrumbs(fileCount:)  =>  !isEmbed || fileCount > 1', [B('true', r.breadcrumbs), B('false', !r.breadcrumbs)], 'Changed for embeds: closing all but one file now hides them, even if the URL listed several files.'), sRender(r.breadcrumbs, 'EditorContainer', 'EditorBreadcrumbs', 'not in the DOM')],
+    stages: [sEmbed(c), sFiles(c), S(2, 'showEditorNavigation', 'new', 'PanelLayoutController.showEditorNavigation(openTabs:)  =>  !isEmbed || hasMultipleInitialFiles || openTabs > 1', [B('true', r.breadcrumbs), B('false', !r.breadcrumbs)], 'Same result as today, now decided in one place. Breadcrumbs also need an active file.'), sRender(r.breadcrumbs, 'EditorContainer', 'EditorBreadcrumbs', 'not in the DOM')],
     result: r.breadcrumbs ? 'visible' : 'not built' }) },
   { key: 'fileTree', label: 'File Tree', graph: 'fileTree', f: (c, h, r) => ({
     stages: [sEmbed(c), sCompact(c), sHint('filetree', h.fileTree),
       S(1, 'Initial state', 'kept', 'PanelHints.resolve', [B('Split', initialTree(c, h) === 'split'), B('LeftCollapsed', initialTree(c, h) === 'collapsed'), B('LeftHidden', initialTree(c, h) === 'hidden')]),
       S(2, 'Current state', 'kept', 'PanelLayoutController.fileTree', [B('open', r.tree === 'split'), B('rail', r.tree === 'collapsed'), B('closed', r.tree === 'hidden')], 'In compact this is also the open state of the drawer (E4).'),
-      S(3, 'Wide or compact?', 'new', 'Drawer · always wraps the file tree', [B('wide → plain left pane', !c.compact), B('compact → overlay with backdrop, focus and Escape', c.compact)], 'Same place in the tree in both cases, and still mounted while closed. Expanded folders and a started rename survive (E2).')],
+      S(3, 'Wide or compact?', 'new', 'Drawer · always wraps the file tree', [B('wide → plain left pane', !c.compact), B('compact → overlay with focus handling and Escape', c.compact)], 'Same element and same place in the tree in both cases, and still mounted while closed, so expanded folders survive (E2). WorkspaceContainer renders the backdrop. Collapsing to the rail in wide still resets the folders, as today.')],
     result: c.compact ? (r.tree === 'split' ? 'Drawer open' : 'Drawer closed') : { split: 'panel', collapsed: 'rail', hidden: 'hidden' }[r.tree] }) },
   { key: 'preview', label: 'Preview', graph: 'preview', f: (c, h, r) => ({
     stages: [sEmbed(c), sCompact(c), sHint('preview', h.preview),
       S(1, 'Initial state', 'kept', 'PanelHints.resolve', [B('Split', initialPreview(c, h) === 'split'), B('RightCollapsed', initialPreview(c, h) === 'collapsed'), B('RightHidden', initialPreview(c, h) === 'hidden')]),
       sView(c),
-      S(2, 'initialDeviceMode', 'new', 'PanelLayoutController.initialDeviceMode  =>  isEmbed || isCompact ? current : mobile', [B('current (Full size)', c.embed || c.compact), B('mobile', !c.embed && !c.compact)], 'Decided in app.dart today. Applies until the user picks a device.'),
+      S(2, 'defaultDeviceMode', 'new', 'PanelLayoutController.defaultDeviceMode  =>  isEmbed || isCompact ? current : mobile', [B('current (Full size)', c.embed || c.compact), B('mobile', !c.embed && !c.compact)], 'Decided in app.dart today. Follows the window width until the user picks a device.'),
       S(3, 'What does the core show?', 'changed', 'WorkspaceContainer · stable core', [B('split', !c.compact && r.preview === 'split'), B('rail', !c.compact && r.preview === 'collapsed'), B('hidden', !c.compact && r.preview === 'hidden'), B('fills the core', c.compact && c.side === 'output'), B('hidden, stays mounted', c.compact && c.side === 'code')], 'The iframe keeps its place in the tree in every case, so the running app survives (E2).')],
     result: c.compact ? (c.side === 'output' ? 'fills the core' : 'mounted, hidden') : { split: 'split', collapsed: 'rail', hidden: 'hidden' }[r.preview] }) },
   { key: 'bottom', label: 'Bottom Panel', graph: 'bottom', f: (c, h, r) => {
@@ -420,8 +418,8 @@ const GRAPH_TABS = [{ key: 'nav', label: 'Tab Bar + Breadcrumbs' }, { key: 'bars
 const GRAPHS = {
   nav: () => ({
     nodes: [
-      N('s', 'start', 480, 10, 'fileCount, isEmbed,\nisCompact'),
-      N('d1', 'dec', 480, 110, 'not an embed, or\nmore than 1 file?', { w: 230, loc: 'showBreadcrumbs' }),
+      N('s', 'start', 480, 10, 'files, open tabs,\nisEmbed, isCompact'),
+      N('d1', 'dec', 480, 110, 'not an embed, or\nseveral files or tabs?', { w: 230, loc: 'showEditorNavigation' }),
       N('b', 'proc', 300, 260, 'EditorBreadcrumbs'),
       N('n', 'res', 760, 260, 'neither is built'),
       N('d2', 'dec', 300, 360, 'isCompact?', { loc: 'showTabBar' }),
@@ -437,11 +435,11 @@ const GRAPHS = {
       N('dc', 'dec', 1000, 100, 'isCompact?', { loc: 'showSwitchBar' }),
       N('on', 'proc', 270, 230, 'AppBar + StatusBar'), N('off', 'res', 560, 230, 'neither is built'),
       N('sw', 'res', 890, 230, 'SwitchBar'), N('nsw', 'res', 1110, 230, 'no SwitchBar'),
-      N('dw', 'dec', 270, 330, 'StatusBar: own width?', { w: 210, loc: '@container query' }),
-      N('f3', 'res', 90, 460, 'full\n(≥ 866 px)', { w: 160 }), N('f2', 'res', 270, 460, 'no links\n(500–865 px)', { w: 160 }), N('f1', 'res', 450, 460, 'short labels\n(< 500 px)', { w: 160 }),
+      N('dw', 'dec', 270, 330, 'isCompact?', { w: 210, loc: 'StatusBar: links' }), N('dn', 'dec', 420, 450, 'own width < 500 px?', { w: 210, loc: '@container query' }),
+      N('f3', 'res', 130, 450, 'full', { w: 160 }), N('f2', 'res', 320, 580, 'no links', { w: 160 }), N('f1', 'res', 520, 580, 'no links,\nshort labels', { w: 160 }),
     ],
     edges: [E('s', 'de'), E('s', 'dc'), E('de', 'on', 'no', (c) => !c.ctx.embed), E('de', 'off', 'yes', (c) => c.ctx.embed), E('dc', 'sw', 'yes', (c) => c.ctx.compact), E('dc', 'nsw', 'no', (c) => !c.ctx.compact), E('on', 'dw'),
-      E('dw', 'f3', '', (c) => c.r.status === 'full'), E('dw', 'f2', '', (c) => c.r.status === 'no links'), E('dw', 'f1', '', (c) => c.r.status === 'short labels')],
+      E('dw', 'f3', 'no', (c) => c.r.status === 'full'), E('dw', 'dn', 'yes', (c) => c.r.status !== 'full'), E('dn', 'f2', 'no', (c) => c.r.status === 'no links'), E('dn', 'f1', 'yes', (c) => c.r.status === 'short labels')],
   }),
   fileTree: () => ({
     nodes: [
@@ -502,14 +500,14 @@ function evalGraph(key, ctx, h, r) {
 /* ---------- decision map ---------- */
 const MAP = [
   ['Embed or standalone', ['app.dart · _isEmbedMode', 'PanelLayoutController.mode'], 'PanelLayoutController.isEmbed', 'App keeps the flag for persistence and the runtime, not for layout.'],
-  ['Wide or compact', ['app.dart · _isLargeScreen', 'PanelLayoutController.layout', 'Footer · own window listener (< 500 px)'], 'PanelLayoutController.isCompact', 'The Status Bar uses a container query for its own width.'],
+  ['Wide or compact', ['app.dart · _isLargeScreen', 'PanelLayoutController.layout', 'Footer · own window listener (< 500 px)'], 'PanelLayoutController.isCompact', 'The Status Bar uses a container query only for its short labels below 500 px.'],
   ['Code or Output', ['app.dart · _selectedSmallScreenTab, set in 4 places', 'WorkspaceLayout · _PreviewSplitListenable'], 'PanelLayoutController · showCode() / showOutput()'],
-  ['Tab Bar and Breadcrumbs', ['app.dart · on project load', 'app.dart · on SDK switch', 'panel_defaults.dart · fallback', 'EditorShell · open tabs, screen size'], 'PanelLayoutController · showTabBar / showBreadcrumbs'],
+  ['Tab Bar and Breadcrumbs', ['app.dart · on project load', 'app.dart · on SDK switch', 'panel_defaults.dart · fallback', 'EditorShell · open tabs, screen size'], 'PanelLayoutController · showTabBar / showEditorNavigation'],
   ['App Bar and Status Bar', ['app.dart · visible: !_isEmbedMode (twice)'], 'PanelLayoutController · showAppBar / showStatusBar'],
   ['Switch Bar', ['app.dart · showNavigation && !_isLargeScreen'], 'PanelLayoutController.showSwitchBar'],
   ['Which layout is built', ['WorkspaceLayout · checks spread through build', 'EditorShell · screen-size checks', 'app.dart · _buildAppBar'], 'WorkspaceContainer'],
-  ['Initial preview device', ['app.dart · _buildPreviewPanel'], 'PanelLayoutController.initialDeviceMode'],
-  ['Initial panel states', ['PanelHints + panel_defaults.dart'], 'PanelHints + panel_defaults.dart', 'Unchanged, except that the Tab Bar and Breadcrumbs default is dropped.'],
+  ['Initial preview device', ['app.dart · _buildPreviewPanel'], 'PanelLayoutController.defaultDeviceMode'],
+  ['Initial panel states', ['PanelHints + panel_defaults.dart'], 'PanelHints + panel_defaults.dart', 'Unchanged, except that hasMultipleInitialFiles replaces the Tab Bar and Breadcrumbs default.'],
 ];
 
 /* ---------- data flow ---------- */
@@ -519,14 +517,14 @@ const DF_LANES = [
 ];
 const DN = (id, lane, cx, title, sub, loc, w = 200) => ({ id, lane, cx, title, sub, loc, w });
 const DF_NODES = [
-  DN('in_embed', 0, 150, 'embed=true', 'URL', 'kept'), DN('in_hints', 0, 410, 'panels= · split=', 'URL', 'kept'), DN('in_width', 0, 670, 'window width', 'resize listener', 'kept'), DN('in_files', 0, 930, 'fileCount', 'URL while loading, then tabs', 'changed'), DN('in_ua', 0, 1260, 'userAgent', 'mobile browser?', 'kept'),
+  DN('in_embed', 0, 150, 'embed=true', 'URL', 'kept'), DN('in_hints', 0, 410, 'panels= · split=', 'URL', 'kept'), DN('in_width', 0, 670, 'window width', 'resize listener', 'kept'), DN('in_files', 0, 930, 'file=', 'URL · more than one?', 'kept'), DN('in_ua', 0, 1260, 'userAgent', 'mobile browser?', 'kept'),
   DN('app', 1, 410, 'App', 'project, session, runtime', 'changed', 420), DN('an', 1, 1260, 'AnalyzerConfiguration', 'InheritedComponent', 'kept', 210),
   DN('ctrl', 2, 540, 'PanelLayoutController', 'isEmbed · isCompact · Code/Output · preview · fileTree · bottom · layout rules', 'changed', 640),
   DN('appc', 3, 540, 'AppContainer', 'controller, session, project status, callbacks', 'new', 420),
-  DN('w_app', 4, 150, 'AppBar', 'showAppBar', 'changed'), DN('w_ws', 4, 640, 'WorkspaceContainer', 'arranges wide or compact', 'changed', 300), DN('w_st', 4, 1130, 'StatusBar', 'showStatusBar · own width', 'changed'),
+  DN('w_app', 4, 150, 'AppBar', 'showAppBar', 'changed'), DN('w_ws', 4, 640, 'WorkspaceContainer', 'arranges wide or compact', 'changed', 300), DN('w_st', 4, 1130, 'StatusBar', 'showStatusBar · isCompact', 'changed'),
   DN('sw', 5, 150, 'SwitchBar', 'compact only, above the core', 'changed'), DN('fs', 5, 560, 'SplitPanel · outer', 'file tree | editor and preview', 'kept', 230), DN('core', 5, 980, 'SplitPanel · inner', 'editor side | preview', 'kept', 230),
   DN('dr', 6, 330, 'Drawer', 'active in compact only', 'new'), DN('ed', 6, 720, 'EditorContainer', 'without the bottom panel', 'changed'), DN('bp', 6, 980, 'BottomPanel', 'below the editor', 'changed'), DN('pv', 6, 1250, 'PreviewContainer', 'iframe stays mounted', 'kept'),
-  DN('ft', 7, 230, 'FileTreeView', 'stays mounted', 'kept'), DN('tb', 7, 500, 'EditorTabBar', 'showTabBar', 'changed'), DN('bc', 7, 730, 'EditorBreadcrumbs', 'showBreadcrumbs', 'changed'), DN('cm', 7, 960, 'EditorStack', 'CodeMirror', 'kept'),
+  DN('ft', 7, 230, 'FileTreeView', 'stays mounted', 'kept'), DN('tb', 7, 500, 'EditorTabBar', 'showTabBar', 'changed'), DN('bc', 7, 730, 'EditorBreadcrumbs', 'showEditorNavigation', 'changed'), DN('cm', 7, 960, 'EditorStack', 'CodeMirror', 'kept'),
 ];
 const DE = (a, b, kind, what, tr) => ({ a, b, kind, what, tr });
 const DF_EDGES = [
@@ -534,38 +532,38 @@ const DF_EDGES = [
   DE('in_hints', 'app', 'prop', 'ProjectRequest.panels and initialSplitRatio', ['hints']),
   DE('in_width', 'app', 'prop', 'One resize listener for the whole app', ['compact']),
   DE('in_ua', 'an', 'prop', 'analyzerEnabledByDefault()', ['analyzer']),
-  DE('in_files', 'ed', 'prop', 'fileCount for showTabBar and showBreadcrumbs', ['nav']),
-  DE('app', 'ctrl', 'prop', 'isEmbed once, updateScreenSize() on resize, applyInitialDefaults(hints) on project load', ['embed', 'compact', 'hints', 'controller']),
+  DE('in_files', 'app', 'prop', 'ProjectRequest.files, each file counted once', ['nav']),
+  DE('app', 'ctrl', 'prop', 'isEmbed once, updateScreenSize() on resize, applyInitialDefaults(hints, hasMultipleInitialFiles) on project load and SDK switch', ['embed', 'compact', 'hints', 'controller', 'nav']),
   DE('ctrl', 'appc', 'prop', 'Passed on as a constructor parameter', ['embed', 'compact', 'controller', 'nav', 'view']),
   DE('appc', 'w_app', 'prop', 'showAppBar decides whether it is built, isCompact shortens it', ['embed', 'compact', 'controller']),
   DE('appc', 'w_ws', 'prop', 'controller', ['compact', 'controller', 'view', 'nav', 'embed']),
-  DE('appc', 'w_st', 'prop', 'showStatusBar. The variant depends only on the container width.', ['embed', 'controller']),
+  DE('appc', 'w_st', 'prop', 'showStatusBar, and isCompact for the links. Short labels depend on its own width.', ['embed', 'compact', 'controller']),
   DE('w_ws', 'sw', 'listen', 'showSwitchBar, Code/Output selection, fileTree', ['compact', 'view', 'controller']),
   DE('w_ws', 'fs', 'listen', 'fileTreeListenable', ['controller']),
   DE('fs', 'core', 'slot', 'Same position in wide and compact, so nothing below is remounted', ['compact', 'view', 'controller']),
   DE('fs', 'dr', 'slot', 'Left pane in wide and compact', ['compact', 'controller']),
-  DE('w_ws', 'dr', 'prop', 'isCompact switches overlay, backdrop and focus handling on. Open state from controller.fileTree', ['compact', 'controller']),
+  DE('w_ws', 'dr', 'prop', 'isCompact switches the overlay and focus handling on. Open state from controller.fileTree. WorkspaceContainer itself renders the backdrop and makes the rest inert.', ['compact', 'controller']),
   DE('dr', 'ft', 'slot', 'Always mounted, so expanded folders survive', ['compact']),
   DE('core', 'ed', 'slot', 'Editor side, visible in wide and under Code', ['view']),
   DE('core', 'bp', 'slot', 'Editor side, in a vertical SplitPanel below the editor', ['view']),
   DE('core', 'pv', 'slot', 'Preview side, visible in wide and under Output', ['view']),
-  DE('w_ws', 'ed', 'prop', 'controller: showTabBar(fileCount:), showBreadcrumbs(fileCount:)', ['nav', 'controller', 'embed', 'compact']),
+  DE('w_ws', 'ed', 'prop', 'controller and open tabs: showTabBar(openTabs:), showEditorNavigation(openTabs:)', ['nav', 'controller', 'embed', 'compact']),
   DE('w_ws', 'bp', 'prop', 'controller: bottomListenable for state and selected tab', ['controller']),
-  DE('w_ws', 'pv', 'prop', 'initialDeviceMode', ['embed', 'compact', 'controller']),
+  DE('w_ws', 'pv', 'prop', 'defaultDeviceMode', ['embed', 'compact', 'controller']),
   DE('an', 'bp', 'inherited', 'Without the analyzer there is no Problems tab', ['analyzer']),
-  DE('ed', 'tb', 'slot', 'if showTabBar', ['nav']), DE('ed', 'bc', 'slot', 'if showBreadcrumbs', ['nav']), DE('ed', 'cm', 'slot', 'always', []),
-  DE('sw', 'ctrl', 'cb', 'showCode() · showOutput() · toggleFileTree()', ['view', 'controller']),
-  DE('dr', 'ctrl', 'cb', 'Escape or backdrop click closes the file tree', ['controller']),
+  DE('ed', 'tb', 'slot', 'if showTabBar', ['nav']), DE('ed', 'bc', 'slot', 'if showEditorNavigation and a file is active', ['nav']), DE('ed', 'cm', 'slot', 'always', []),
+  DE('sw', 'ctrl', 'cb', 'showCode() · showOutput() · toggleFileTree() · a tab click also closes the drawer', ['view', 'controller']),
+  DE('dr', 'ctrl', 'cb', 'Escape closes the file tree', ['controller']),
   DE('fs', 'ctrl', 'cb', 'updateFileTree', ['controller']), DE('core', 'ctrl', 'cb', 'updatePreview', ['controller']),
-  DE('ft', 'ctrl', 'cb', 'File opened → showCode()', ['view', 'controller']),
-  DE('pv', 'ctrl', 'cb', 'Run → expandPreview() + showOutput() · Open console → showCode() + openBottomPanel(console)', ['view', 'controller']),
+  DE('ft', 'ctrl', 'cb', 'Via App: file opened → showCode() and close the drawer', ['view', 'controller']),
+  DE('pv', 'ctrl', 'cb', 'Via App: run → expandPreview() + showOutput() and close the drawer · open console → showCode() + openBottomPanel(console)', ['view', 'controller']),
   DE('bp', 'ctrl', 'cb', 'openBottomPanel, collapseBottomPanel, updateBottomSplit', ['controller']),
 ];
 const DF_TRACES = [{ k: 'all', l: 'Everything' }, { k: 'controller', l: 'PanelLayoutController' }, { k: 'embed', l: 'isEmbed' }, { k: 'compact', l: 'isCompact' }, { k: 'view', l: 'Code / Output' }, { k: 'nav', l: 'Tab Bar + Breadcrumbs' }, { k: 'hints', l: 'URL hints' }, { k: 'analyzer', l: 'Analyzer' }];
 const DF_NOTES = [
   'Every layout decision passes through one node. Today, App and the controller both feed the widgets.',
   'All orange edges end at the controller. No component writes layout state into App any more.',
-  'The Status Bar gets only its visibility from the controller. Its variant comes from CSS.',
+  'The Status Bar and the App Bar menu both read isCompact for the Privacy and Feedback links. Only the short labels come from CSS.',
   'The analyzer path stays separate. It is not a layout decision and is not part of this refactoring.',
 ];
 
@@ -646,7 +644,7 @@ function controlsHTML(h) {
   const matrix = PANELS.map((p) => { const v = h[p.key]; return `<div class="mrow"><code>${p.q}</code><span class="seg" data-panel="${p.key}">
     <button data-set="-" class="${v === false ? 'on-minus' : ''}" title="-${p.q}" aria-label="-${p.q}">−</button><button data-set="" class="${v === null ? 'on-none' : ''}" title="not set" aria-label="${p.q} not set">·</button><button data-set="+" class="${v === true ? 'on-plus' : ''}" title="+${p.q}" aria-label="+${p.q}">+</button></span></div>`; }).join('');
   const tog = (k, t, s) => `<label class="toggle"><input type="checkbox" data-env="${k}" ${ui.env[k] ? 'checked' : ''}> ${t} <small>${s}</small></label>`;
-  return `<div class="row"><span class="label">Environment</span>${tog('multi', '2+ files', '')}${tog('narrow', 'Compact below 500 px', '(Status Bar)')}${tog('mobile', 'Mobile browser', '(analyzer off)')}</div>
+  return `<div class="row"><span class="label">Environment</span>${tog('multi', '2+ files', '(in the URL or as open tabs)')}${tog('narrow', 'Status Bar below 500 px', '(compact views)')}${tog('mobile', 'Mobile browser', '(analyzer off)')}</div>
     <div class="row"><span class="label">Panel hints</span><div class="matrix">${matrix}</div></div>
     <div class="row"><span class="label">Try actions</span>
       <button class="chip-btn" data-act="file">Open a file</button><button class="chip-btn" data-act="run">Run</button><button class="chip-btn" data-act="console">Open console</button><button class="chip-btn" data-act="reset">Reset</button>
@@ -748,10 +746,11 @@ function show(id, side) { ui.act.show[id] = side; ui.act.drawer[id] = false; }
 function act(name) {
   if (name === 'reset') { ui.act = fresh(); return; }
   const compact = VIEWS.filter((v) => v.compact).map((v) => v.id);
-  compact.forEach((id) => show(id, name === 'run' ? 'output' : 'code'));
+  if (name === 'console') compact.forEach((id) => { ui.act.show[id] = 'code'; }); // leaves the drawer as it is
+  else compact.forEach((id) => show(id, name === 'run' ? 'output' : 'code'));
   if (name === 'run') ui.act.previewOpen = true;
   if (name === 'console') ui.act.consoleOpen = true;
-  ui.act.log = { file: '<code>showCode()</code>: compact switches to Code and closes the drawer, wide stays as it is.', run: '<code>expandPreview()</code> + <code>showOutput()</code>: compact switches to Output and closes the drawer, wide opens the preview if it was collapsed.', console: '<code>showCode()</code> + <code>openBottomPanel(console)</code>: the console opens in every view.' }[name];
+  ui.act.log = { file: '<code>showCode()</code>: compact switches to Code, wide stays as it is. App also closes the drawer.', run: '<code>expandPreview()</code> + <code>showOutput()</code>: compact switches to Output, wide opens the preview if it was collapsed. App also closes the drawer.', console: '<code>showCode()</code> + <code>openBottomPanel(console)</code>: the console opens in every view. The drawer stays as it is.' }[name];
 }
 
 document.addEventListener('click', (e) => {
