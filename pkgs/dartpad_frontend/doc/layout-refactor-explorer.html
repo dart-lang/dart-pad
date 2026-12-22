@@ -223,7 +223,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 <header class="top">
   <h1>Layout Refactor Explorer · dartpad_frontend</h1>
   <p class="sub">How layout decisions would work <b>after</b> the proposed refactor. Nothing here is implemented yet, and names marked “new” are suggestions. For today’s behavior, open the Panels explorer. E1 to E6 refer to the decisions in the refactoring proposal.</p>
-  <p class="sub" style="margin-top:6px;font-size:12.5px">Explorers: <b>After the refactor</b> · <a href="panel-explorer.html" style="color:var(--accent)">Panels (today)</a> · <a href="file-tree-explorer.html" style="color:var(--accent)">File tree</a></p>
+  <p class="sub" style="margin-top:6px;font-size:12.5px">Explorers: <b>After the refactor</b> · <a href="panel-explorer.html" style="color:var(--accent)">Panels (today)</a></p>
 </header>
 <main>
   <section class="card controls" id="controls"></section>
@@ -392,7 +392,7 @@ const PANELS_AFTER = [
     stages: [sEmbed(c), sCompact(c), sHint('filetree', h.fileTree),
       S(1, 'Initial state', 'kept', 'PanelHints.resolve', [B('Split', initialTree(c, h) === 'split'), B('LeftCollapsed', initialTree(c, h) === 'collapsed'), B('LeftHidden', initialTree(c, h) === 'hidden')]),
       S(2, 'Current state', 'kept', 'PanelLayoutController.fileTree', [B('open', r.tree === 'split'), B('rail', r.tree === 'collapsed'), B('closed', r.tree === 'hidden')], 'In compact this is also the open state of the drawer (E4).'),
-      S(3, 'Wide or compact?', 'new', 'Drawer · always wraps the file tree', [B('wide → plain left pane', !c.compact), B('compact → overlay with focus handling and Escape', c.compact)], 'Same element and same place in the tree in both cases, and still mounted while closed, so expanded folders survive (E2). WorkspaceContainer renders the backdrop. Collapsing to the rail in wide still resets the folders, as today.')],
+      S(3, 'Wide or compact?', 'new', 'Drawer · always wraps the file tree', [B('wide → plain left pane', !c.compact), B('compact → overlay with backdrop, focus handling and Escape', c.compact)], 'Same element and same place in the tree in both cases, and still mounted while closed, so expanded folders survive (E2). Collapsing to the rail in wide still resets the folders, as today.')],
     result: c.compact ? (r.tree === 'split' ? 'Drawer open' : 'Drawer closed') : { split: 'panel', collapsed: 'rail', hidden: 'hidden' }[r.tree] }) },
   { key: 'preview', label: 'Preview', graph: 'preview', f: (c, h, r) => ({
     stages: [sEmbed(c), sCompact(c), sHint('preview', h.preview),
@@ -542,7 +542,7 @@ const DF_EDGES = [
   DE('w_ws', 'fs', 'listen', 'fileTreeListenable', ['controller']),
   DE('fs', 'core', 'slot', 'Same position in wide and compact, so nothing below is remounted', ['compact', 'view', 'controller']),
   DE('fs', 'dr', 'slot', 'Left pane in wide and compact', ['compact', 'controller']),
-  DE('w_ws', 'dr', 'prop', 'isCompact switches the overlay and focus handling on. Open state from controller.fileTree. WorkspaceContainer itself renders the backdrop and makes the rest inert.', ['compact', 'controller']),
+  DE('w_ws', 'dr', 'prop', 'isCompact switches the overlay, backdrop and focus handling on. Open state from controller.fileTree. WorkspaceContainer itself only makes the editor and preview inert.', ['compact', 'controller']),
   DE('dr', 'ft', 'slot', 'Always mounted, so expanded folders survive', ['compact']),
   DE('core', 'ed', 'slot', 'Editor side, visible in wide and under Code', ['view']),
   DE('core', 'bp', 'slot', 'Editor side, in a vertical SplitPanel below the editor', ['view']),
@@ -553,7 +553,7 @@ const DF_EDGES = [
   DE('an', 'bp', 'inherited', 'Without the analyzer there is no Problems tab', ['analyzer']),
   DE('ed', 'tb', 'slot', 'if showTabBar', ['nav']), DE('ed', 'bc', 'slot', 'if showEditorNavigation and a file is active', ['nav']), DE('ed', 'cm', 'slot', 'always', []),
   DE('sw', 'ctrl', 'cb', 'showCode() · showOutput() · toggleFileTree() · a tab click also closes the drawer', ['view', 'controller']),
-  DE('dr', 'ctrl', 'cb', 'Escape closes the file tree', ['controller']),
+  DE('dr', 'ctrl', 'cb', 'Escape or a backdrop click closes the file tree', ['controller']),
   DE('fs', 'ctrl', 'cb', 'updateFileTree', ['controller']), DE('core', 'ctrl', 'cb', 'updatePreview', ['controller']),
   DE('ft', 'ctrl', 'cb', 'Via App: file opened → showCode() and close the drawer', ['view', 'controller']),
   DE('pv', 'ctrl', 'cb', 'Via App: run → expandPreview() + showOutput() and close the drawer · open console → showCode() + openBottomPanel(console)', ['view', 'controller']),
