@@ -7,8 +7,10 @@ library;
 
 import 'dart:async';
 
+import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:dartpad_frontend/features/editor/components/pubspec_editor_actions.dart';
 import 'package:dartpad_frontend/features/shared/app_event_bus.dart';
+import 'package:dartpad_frontend/features/shared/components/command_palette_actions.dart';
 import 'package:dartpad_frontend/features/shared/events/log_event.dart';
 import 'package:dartpad_frontend/features/shared/events/open_console_event.dart';
 import 'package:jaspr_test/client_test.dart';
@@ -26,30 +28,75 @@ void main() {
     await events.dispose();
   });
 
+  CommandPaletteAction createPubGetAction({
+    Future<void> Function()? saveAllFiles,
+    required Future<void> Function(String path, String projectRoot) onPubGet,
+  }) => CommandPaletteAction(
+    label: pubGetAction.label,
+    description: pubGetAction.description,
+    aliases: pubGetAction.aliases,
+    icon: pubGetAction.icon,
+    shortcut: pubGetAction.shortcut,
+    isEnabled: pubGetAction.isEnabled,
+    onExecute: (context) => executePubGetCommand(
+      context: context,
+      events: events,
+      saveAllTabs: saveAllFiles ?? () async {},
+      onPubGet: onPubGet,
+    ),
+  );
+
+  PubspecEditorActions createPubspec({
+    required String activeFile,
+    Future<void> Function()? saveAllFiles,
+    required Future<void> Function(String path, String projectRoot) onPubGet,
+    String projectRoot = '',
+  }) {
+    return PubspecEditorActions(
+      activeFile: activeFile,
+      context: CommandContext(
+        projectDir: parentWorkspacePath(activeFile),
+        projectRoot: projectRoot,
+      ),
+      action: createPubGetAction(saveAllFiles: saveAllFiles, onPubGet: onPubGet),
+    );
+  }
+
   testClient('runs root pubspec action in the workspace root', (tester) async {
     String? pubGetPath;
+    String? pubGetRoot;
     tester.pumpComponent(
-      PubspecEditorActions(
+      createPubspec(
         activeFile: 'pubspec.yaml',
-        saveAllFiles: () async {},
-        events: events,
-        onPubGet: (path) async => pubGetPath = path,
+        onPubGet: (path, projectRoot) async {
+          pubGetPath = path;
+          pubGetRoot = projectRoot;
+        },
       ),
     );
 
+    expect(
+      web.document.querySelector('[aria-label="Pub get"]')!.getAttribute('title'),
+      contains('Run pub get in project root'),
+    );
     (web.document.querySelector('[aria-label="Pub get"]')! as web.HTMLButtonElement).click();
     await pumpEventQueue();
+
     expect(pubGetPath, '');
+    expect(pubGetRoot, '');
   });
 
-  testClient('uses the directory of a nested pubspec lock', (tester) async {
+  testClient('uses the directory of a nested pubspec lock and keeps the project root', (tester) async {
     String? pubGetPath;
+    String? pubGetRoot;
     tester.pumpComponent(
-      PubspecEditorActions(
+      createPubspec(
         activeFile: 'packages/example/pubspec.lock',
-        saveAllFiles: () async {},
-        events: events,
-        onPubGet: (path) async => pubGetPath = path,
+        projectRoot: 'workspace',
+        onPubGet: (path, projectRoot) async {
+          pubGetPath = path;
+          pubGetRoot = projectRoot;
+        },
       ),
     );
 
@@ -57,15 +104,14 @@ void main() {
     await pumpEventQueue();
 
     expect(pubGetPath, 'packages/example');
+    expect(pubGetRoot, 'workspace');
   });
 
   testClient('does not render actions for other active files', (tester) {
     tester.pumpComponent(
-      PubspecEditorActions(
+      createPubspec(
         activeFile: 'packages/example/analysis_options.yaml',
-        saveAllFiles: () async {},
-        events: events,
-        onPubGet: (_) async {},
+        onPubGet: (_, _) async {},
       ),
     );
 
@@ -73,26 +119,12 @@ void main() {
   });
 
   testClient('renders actions after switching from another active file', (tester) async {
-    tester.pumpComponent(
-      PubspecEditorActions(
-        activeFile: 'main.dart',
-        saveAllFiles: () async {},
-        events: events,
-        onPubGet: (_) async {},
-      ),
-    );
+    tester.pumpComponent(createPubspec(activeFile: 'main.dart', onPubGet: (_, _) async {}));
     await pumpEventQueue();
     expect(web.document.querySelector('.pubspec-editor-actions'), isNull);
 
     tester.binding.detachRootComponent();
-    tester.pumpComponent(
-      PubspecEditorActions(
-        activeFile: 'pubspec.yaml',
-        saveAllFiles: () async {},
-        events: events,
-        onPubGet: (_) async {},
-      ),
-    );
+    tester.pumpComponent(createPubspec(activeFile: 'pubspec.yaml', onPubGet: (_, _) async {}));
     await pumpEventQueue();
 
     expect(web.document.querySelector('[aria-label="Pub get"]'), isNotNull);
@@ -101,11 +133,10 @@ void main() {
   testClient('saves all files before running Pub Get', (tester) async {
     final operations = <String>[];
     tester.pumpComponent(
-      PubspecEditorActions(
+      createPubspec(
         activeFile: 'pubspec.yaml',
         saveAllFiles: () async => operations.add('save-all'),
-        events: events,
-        onPubGet: (path) async => operations.add('pub-get:$path'),
+        onPubGet: (path, _) async => operations.add('pub-get:$path'),
       ),
     );
 
@@ -122,18 +153,15 @@ void main() {
 
     final completer = Completer<void>();
     tester.pumpComponent(
-      PubspecEditorActions(
+      createPubspec(
         activeFile: 'pubspec.yaml',
-        saveAllFiles: () async {},
-        events: events,
-        onPubGet: (_) => completer.future,
+        onPubGet: (_, _) => completer.future,
       ),
     );
 
     (web.document.querySelector('[aria-label="Pub get"]')! as web.HTMLButtonElement).click();
     await pumpEventQueue();
 
-    // The console is revealed while Pub Get is still running.
     expect(opened, hasLength(1));
 
     completer.complete();
@@ -146,11 +174,10 @@ void main() {
     addTearDown(consoleSubscription.cancel);
 
     tester.pumpComponent(
-      PubspecEditorActions(
+      createPubspec(
         activeFile: 'pubspec.yaml',
         saveAllFiles: () async => throw StateError('save failed'),
-        events: events,
-        onPubGet: (_) async {},
+        onPubGet: (_, _) async {},
       ),
     );
 
@@ -169,11 +196,9 @@ void main() {
     addTearDown(consoleSubscription.cancel);
 
     tester.pumpComponent(
-      PubspecEditorActions(
+      createPubspec(
         activeFile: 'pubspec.yaml',
-        saveAllFiles: () async {},
-        events: events,
-        onPubGet: (_) async => throw StateError('pub failed'),
+        onPubGet: (_, _) async => throw StateError('pub failed'),
       ),
     );
 
@@ -196,14 +221,13 @@ void main() {
 
     final operations = <String>[];
     tester.pumpComponent(
-      PubspecEditorActions(
+      createPubspec(
         activeFile: 'pubspec.yaml',
         saveAllFiles: () async {
           operations.add('save-all');
           throw StateError('save failed');
         },
-        events: events,
-        onPubGet: (path) async => operations.add('pub-get:$path'),
+        onPubGet: (path, _) async => operations.add('pub-get:$path'),
       ),
     );
 
@@ -220,11 +244,9 @@ void main() {
   testClient('disables action while busy', (tester) async {
     final completer = Completer<void>();
     tester.pumpComponent(
-      PubspecEditorActions(
+      createPubspec(
         activeFile: 'pubspec.yaml',
-        saveAllFiles: () async {},
-        events: events,
-        onPubGet: (_) => completer.future,
+        onPubGet: (_, _) => completer.future,
       ),
     );
 
@@ -244,11 +266,10 @@ void main() {
     final completer = Completer<void>();
     final operations = <String>[];
     tester.pumpComponent(
-      PubspecEditorActions(
+      createPubspec(
         activeFile: 'pubspec.yaml',
         saveAllFiles: () async => operations.add('save-all'),
-        events: events,
-        onPubGet: (path) async {
+        onPubGet: (path, _) async {
           operations.add('pub-get:$path');
           await completer.future;
         },
