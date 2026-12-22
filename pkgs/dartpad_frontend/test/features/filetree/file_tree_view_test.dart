@@ -14,6 +14,7 @@ import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:dartpad_frontend/app_styles.dart';
 import 'package:dartpad_frontend/features/editor/components/editor_shell.dart';
 import 'package:dartpad_frontend/features/filetree/file_tree_models.dart';
+import 'package:dartpad_frontend/features/filetree/file_tree_test_ids.dart';
 import 'package:dartpad_frontend/features/filetree/file_tree_view.dart';
 import 'package:dartpad_frontend/features/shared/components/context_menu.dart';
 import 'package:dartpad_frontend/features/shared/components/icon_button.dart';
@@ -27,6 +28,7 @@ import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:web/web.dart' as web;
 
+import '../../dom_query_fixture.dart';
 import '../../split_panel_fixture.dart';
 
 final class _Workspace implements WorkspaceResourceApi {
@@ -50,10 +52,10 @@ void main() {
       ),
     );
 
-    final title = web.document.querySelector('.file-tree-title')!;
+    final title = byTestId(FileTreeTestIds.title);
     expect(title.textContent, 'Explorer');
 
-    final file = web.document.querySelector('.file-tree-item.file')!;
+    final file = byTestId(FileTreeTestIds.fileRow('example.txt'));
     expect(file.getAttribute('aria-disabled'), 'true');
     expect(file.classList.contains('binary'), isTrue);
 
@@ -78,7 +80,7 @@ void main() {
       ),
     );
 
-    final file = web.document.querySelector('.file-tree-item.file')!;
+    final file = byTestId(FileTreeTestIds.fileRow('example.txt'));
     file.dispatchEvent(web.MouseEvent('click', web.MouseEventInit(bubbles: true)));
     await pumpEventQueue();
     file.dispatchEvent(
@@ -97,18 +99,22 @@ void main() {
       ),
     );
 
-    final addButton = web.document.querySelector('.file-tree-header .file-tree-add-button') as web.HTMLButtonElement?;
+    final addButton = byRoleOrNull<web.HTMLButtonElement>(
+      'button',
+      name: 'New file or folder',
+      within: byTestId(FileTreeTestIds.header),
+    );
     expect(addButton, isNotNull);
     expect(addButton!.getAttribute('aria-label'), 'New file or folder');
-    expect(web.document.querySelector('.dropdown-menu-panel'), isNull);
+    expect(byRoleOrNull('menu'), isNull);
 
     addButton.click();
     await pumpEventQueue();
 
-    final panel = web.document.querySelector('.dropdown-menu-panel');
+    final panel = byRoleOrNull('menu');
     expect(panel, isNotNull);
 
-    final menuItems = web.document.querySelectorAll('.dropdown-menu-item');
+    final menuItems = panel!.querySelectorAll('[role="menuitem"]');
     expect(menuItems.length, 3);
     expect(menuItems.item(0)!.textContent, 'New File');
     expect(menuItems.item(1)!.textContent, 'New Folder');
@@ -123,7 +129,7 @@ void main() {
       ),
     );
 
-    final input = web.document.querySelector('.file-tree-file-input') as web.HTMLInputElement?;
+    final input = byTestIdOrNull<web.HTMLInputElement>(FileTreeTestIds.deviceFileInput);
     expect(input, isNotNull);
     expect(input!.type, 'file');
     expect(input.hasAttribute('hidden'), isTrue);
@@ -139,7 +145,7 @@ void main() {
     );
 
     var pickerOpened = 0;
-    final input = web.document.querySelector('.file-tree-file-input') as web.HTMLInputElement;
+    final input = byTestId<web.HTMLInputElement>(FileTreeTestIds.deviceFileInput);
     input.addEventListener(
       'click',
       ((web.Event event) {
@@ -148,9 +154,9 @@ void main() {
       }).toJS,
     );
 
-    (web.document.querySelector('.file-tree-add-button') as web.HTMLButtonElement).click();
+    byRole<web.HTMLButtonElement>('button', name: 'New file or folder').click();
     await pumpEventQueue();
-    final addFileButton = web.document.querySelectorAll('.dropdown-menu-item').item(2) as web.HTMLButtonElement;
+    final addFileButton = byRole<web.HTMLButtonElement>('menuitem', name: 'Add from Device…');
     expect(addFileButton.textContent, 'Add from Device…');
     addFileButton.click();
     await pumpEventQueue();
@@ -271,7 +277,7 @@ void main() {
 
       await _pickFile('notes.txt', [1]);
 
-      final newRow = web.document.querySelector('.file-tree-item.file[title="lib/notes.txt"]')!;
+      final newRow = byTestId(FileTreeTestIds.fileRow('lib/notes.txt'));
       expect(newRow.classList.contains('selected'), isTrue);
       expect(_libRow().classList.contains('selected'), isFalse);
 
@@ -291,7 +297,7 @@ void main() {
         ),
       );
 
-      await _createViaHeaderMenu(itemIndex: 0, name: 'logo.ttf');
+      await _createViaHeaderMenu(menuItem: 'New File', name: 'logo.ttf');
 
       expect(opened, result == FileActionResult.opened ? 1 : 0);
     });
@@ -305,21 +311,21 @@ void main() {
       ),
     );
 
-    final addButton = web.document.querySelector('.file-tree-header .file-tree-add-button') as web.HTMLButtonElement?;
+    final addButton = byRoleOrNull<web.HTMLButtonElement>('button', name: 'New file or folder');
     addButton!.click();
     await pumpEventQueue();
 
-    final newFileButton = web.document.querySelectorAll('.dropdown-menu-item').item(0) as web.HTMLButtonElement;
+    final newFileButton = byRole<web.HTMLButtonElement>('menuitem', name: 'New File');
     expect(newFileButton.textContent, 'New File');
 
     newFileButton.click();
     final focusedInput = web.document.activeElement;
     expect(focusedInput?.tagName, 'INPUT');
-    expect(focusedInput?.closest('.file-tree-folder-children'), isNull);
+    expect(focusedInput?.closest(testIdSelector(FileTreeTestIds.folderChildren)), isNull);
     await pumpEventQueue();
 
-    expect(web.document.querySelector('.dropdown-menu-panel'), isNull);
-    final input = web.document.querySelector('.file-tree-input') as web.HTMLInputElement?;
+    expect(byRoleOrNull('menu'), isNull);
+    final input = byTestIdOrNull<web.HTMLInputElement>(FileTreeTestIds.nameInput);
     expect(input, isNotNull);
     expect(web.document.activeElement, focusedInput);
     expect(input, focusedInput);
@@ -334,21 +340,21 @@ void main() {
       ),
     );
 
-    final addButton = web.document.querySelector('.file-tree-header .file-tree-add-button') as web.HTMLButtonElement?;
+    final addButton = byRoleOrNull<web.HTMLButtonElement>('button', name: 'New file or folder');
     addButton!.click();
     await pumpEventQueue();
 
-    final newFolderButton = web.document.querySelectorAll('.dropdown-menu-item').item(1) as web.HTMLButtonElement;
+    final newFolderButton = byRole<web.HTMLButtonElement>('menuitem', name: 'New Folder');
     expect(newFolderButton.textContent, 'New Folder');
 
     newFolderButton.click();
     final focusedInput = web.document.activeElement;
     expect(focusedInput?.tagName, 'INPUT');
-    expect(focusedInput?.closest('.file-tree-folder-children'), isNull);
+    expect(focusedInput?.closest(testIdSelector(FileTreeTestIds.folderChildren)), isNull);
     await pumpEventQueue();
 
-    expect(web.document.querySelector('.dropdown-menu-panel'), isNull);
-    final input = web.document.querySelector('.file-tree-input') as web.HTMLInputElement?;
+    expect(byRoleOrNull('menu'), isNull);
+    final input = byTestIdOrNull<web.HTMLInputElement>(FileTreeTestIds.nameInput);
     expect(input, isNotNull);
     expect(web.document.activeElement, focusedInput);
     expect(input, focusedInput);
@@ -364,12 +370,12 @@ void main() {
       ]),
     );
 
-    (web.document.querySelector('.file-tree-add-button') as web.HTMLButtonElement).click();
+    byRole<web.HTMLButtonElement>('button', name: 'New file or folder').click();
     await pumpEventQueue();
-    (web.document.querySelectorAll('.dropdown-menu-item').item(0) as web.HTMLButtonElement).click();
+    byRole<web.HTMLButtonElement>('menuitem', name: 'New File').click();
     await pumpEventQueue();
 
-    final input = web.document.querySelector('.file-tree-input') as web.HTMLInputElement;
+    final input = byTestId<web.HTMLInputElement>(FileTreeTestIds.nameInput);
     expect(web.window.getComputedStyle(input).borderTopColor, isNot(errorColor));
 
     input.dispatchEvent(
@@ -388,7 +394,7 @@ void main() {
       ),
     );
 
-    await _createViaHeaderMenu(itemIndex: 0, name: 'main.dart');
+    await _createViaHeaderMenu(menuItem: 'New File', name: 'main.dart');
 
     expect(created, [('', 'main.dart')]);
   });
@@ -396,44 +402,49 @@ void main() {
   testClient('reopening creation starts with an empty input', (tester) async {
     tester.pumpComponent(FileTreeView(state: _state(workspace), actions: _actions()));
 
-    await _createViaHeaderMenu(itemIndex: 0, name: 'first.dart');
-    (web.document.querySelector('.file-tree-add-button') as web.HTMLButtonElement).click();
+    await _createViaHeaderMenu(menuItem: 'New File', name: 'first.dart');
+    byRole<web.HTMLButtonElement>('button', name: 'New file or folder').click();
     await pumpEventQueue();
-    (web.document.querySelectorAll('.dropdown-menu-item').item(0) as web.HTMLButtonElement).click();
+    byRole<web.HTMLButtonElement>('menuitem', name: 'New File').click();
     await pumpEventQueue();
 
-    final input = web.document.querySelector('.file-tree-input') as web.HTMLInputElement;
+    final input = byTestId<web.HTMLInputElement>(FileTreeTestIds.nameInput);
     expect(input.value, isEmpty);
     expect(web.document.activeElement, input);
   });
 
-  for (final (index, kind) in [(0, 'file'), (1, 'folder')]) {
+  for (final (menuItem, kind, icon) in [
+    ('New File', 'file', FileTreeTestIds.fileIcon),
+    ('New Folder', 'folder', FileTreeTestIds.folderIcon),
+  ]) {
     testClient('focuses a new $kind in a collapsed selected folder during the menu click', (tester) async {
       tester.pumpComponent(
         FileTreeView(state: _stateWithFolder(workspace), actions: _actions()),
       );
 
-      final folder = web.document.querySelector('.file-tree-item.folder') as web.HTMLElement;
+      final folder = byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('src'));
       folder.click();
       await pumpEventQueue();
       folder.click();
       await pumpEventQueue();
       expect(folder.getAttribute('aria-expanded'), 'false');
 
-      (web.document.querySelector('.file-tree-add-button') as web.HTMLButtonElement).click();
+      byRole<web.HTMLButtonElement>('button', name: 'New file or folder').click();
       await pumpEventQueue();
-      (web.document.querySelectorAll('.dropdown-menu-item').item(index) as web.HTMLButtonElement).click();
+      byRole<web.HTMLButtonElement>('menuitem', name: menuItem).click();
 
       final focusedInput = web.document.activeElement;
       expect(focusedInput?.tagName, 'INPUT');
       expect(
-        focusedInput?.closest('.file-tree-folder-children'),
-        folder.closest('.file-tree-folder')?.querySelector('.file-tree-folder-children'),
+        focusedInput?.closest(testIdSelector(FileTreeTestIds.folderChildren)),
+        byTestId(FileTreeTestIds.folderChildren, within: byTestId(FileTreeTestIds.folder)),
       );
       await pumpEventQueue();
-      expect(web.document.querySelector('.file-tree-folder-children .file-tree-input'), focusedInput);
+      expect(byTestIdOrNull(FileTreeTestIds.nameInput, within: byTestId(FileTreeTestIds.folderChildren)), focusedInput);
       expect(web.document.activeElement, focusedInput);
-      expect(focusedInput?.closest('.file-tree-item')?.querySelector('.$kind-icon'), isNotNull);
+      final inputRow = focusedInput?.closest('[data-create-target]');
+      expect(inputRow, isNotNull);
+      expect(byTestIdOrNull(icon, within: inputRow), isNotNull);
     });
   }
 
@@ -443,16 +454,16 @@ void main() {
       FileTreeView(state: _stateWithFolder(workspace), actions: _actions(), contextMenu: contextMenu),
     );
 
-    (web.document.querySelector('.file-tree-item.folder') as web.HTMLElement).dispatchEvent(
+    byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('src')).dispatchEvent(
       web.MouseEvent('contextmenu', web.MouseEventInit(bubbles: true, cancelable: true)),
     );
     await pumpEventQueue();
     contextMenu.items.whereType<ContextMenuItem>().firstWhere((item) => item.label == 'New file').onPressed();
     final focusedInput = web.document.activeElement;
     expect(focusedInput?.tagName, 'INPUT');
-    expect(focusedInput?.closest('.file-tree-folder-children'), isNotNull);
+    expect(focusedInput?.closest(testIdSelector(FileTreeTestIds.folderChildren)), isNotNull);
     await pumpEventQueue();
-    expect(web.document.querySelector('.file-tree-folder-children .file-tree-input'), focusedInput);
+    expect(byTestIdOrNull(FileTreeTestIds.nameInput, within: byTestId(FileTreeTestIds.folderChildren)), focusedInput);
     expect(web.document.activeElement, focusedInput);
   });
 
@@ -465,17 +476,17 @@ void main() {
       ),
     );
 
-    (web.document.querySelector('.file-tree-item.folder') as web.HTMLElement).click();
+    byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('src')).click();
     await pumpEventQueue();
 
-    final addButton = web.document.querySelector('.file-tree-header .file-tree-add-button') as web.HTMLButtonElement;
+    final addButton = byRole<web.HTMLButtonElement>('button', name: 'New file or folder');
     addButton.click();
     await pumpEventQueue();
-    (web.document.querySelectorAll('.dropdown-menu-item').item(0) as web.HTMLButtonElement).click();
+    byRole<web.HTMLButtonElement>('menuitem', name: 'New File').click();
     await pumpEventQueue();
 
     // The input is rendered inside the selected folder, not at the tree root.
-    expect(web.document.querySelector('.file-tree-folder-children .file-tree-input'), isNotNull);
+    expect(byTestIdOrNull(FileTreeTestIds.nameInput, within: byTestId(FileTreeTestIds.folderChildren)), isNotNull);
 
     await _confirmCreationInput('widget.dart');
 
@@ -492,12 +503,12 @@ void main() {
     );
 
     // Expand 'src' and select the file inside it.
-    (web.document.querySelector('.file-tree-item.folder') as web.HTMLElement).click();
+    byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('src')).click();
     await pumpEventQueue();
-    (web.document.querySelector('.file-tree-item.file') as web.HTMLElement).click();
+    byTestId<web.HTMLElement>(FileTreeTestIds.fileRow('src/utils.dart')).click();
     await pumpEventQueue();
 
-    await _createViaHeaderMenu(itemIndex: 1, name: 'models');
+    await _createViaHeaderMenu(menuItem: 'New Folder', name: 'models');
 
     expect(created, [('src', 'models')]);
   });
@@ -513,10 +524,10 @@ void main() {
       ),
     );
 
-    (web.document.querySelector('.file-tree-item.folder') as web.HTMLElement).click();
+    byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('src')).click();
     await pumpEventQueue();
 
-    (web.document.querySelector('.file-tree-list') as web.HTMLElement).dispatchEvent(
+    byRole<web.HTMLElement>('tree', name: 'Project files').dispatchEvent(
       web.MouseEvent(
         'contextmenu',
         web.MouseEventInit(clientX: 50, clientY: 50, bubbles: true, cancelable: true),
@@ -540,7 +551,7 @@ void main() {
       ),
     );
 
-    final addButton = web.document.querySelector('.file-tree-header .file-tree-add-button') as web.HTMLButtonElement?;
+    final addButton = byRoleOrNull<web.HTMLButtonElement>('button', name: 'New file or folder');
     expect(addButton, isNotNull);
     expect(addButton!.getAttribute('disabled'), isNotNull);
   });
@@ -553,7 +564,7 @@ void main() {
       ),
     );
 
-    expect(web.document.querySelector('.file-tree-collapse-button'), isNull);
+    expect(byRoleOrNull('button', name: 'Hide file tree'), isNull);
   });
 
   testClient('renders collapse button and collapses into rail when hosted in collapsible SplitPanel', (tester) async {
@@ -574,24 +585,31 @@ void main() {
       ),
     );
 
-    final collapseButton =
-        web.document.querySelector('.file-tree-header .file-tree-collapse-button') as web.HTMLButtonElement?;
+    final collapseButton = byRoleOrNull<web.HTMLButtonElement>(
+      'button',
+      name: 'Hide file tree',
+      within: byTestId(FileTreeTestIds.header),
+    );
     expect(collapseButton, isNotNull);
     expect(collapseButton!.getAttribute('aria-label'), 'Hide file tree');
 
     collapseButton.click();
     await pumpEventQueue();
 
-    expect(web.document.querySelector('.file-tree'), isNull);
-    final railButton = web.document.querySelector('.file-tree-rail button') as web.HTMLButtonElement?;
+    expect(byTestIdOrNull(FileTreeTestIds.root), isNull);
+    final railButton = byRoleOrNull<web.HTMLButtonElement>(
+      'button',
+      name: 'Show file tree',
+      within: byTestId(FileTreeTestIds.rail),
+    );
     expect(railButton, isNotNull);
     expect(railButton!.getAttribute('aria-label'), 'Show file tree');
 
     railButton.click();
     await pumpEventQueue();
 
-    expect(web.document.querySelector('.file-tree'), isNotNull);
-    expect(web.document.querySelector('.file-tree-rail'), isNull);
+    expect(byTestIdOrNull(FileTreeTestIds.root), isNotNull);
+    expect(byTestIdOrNull(FileTreeTestIds.rail), isNull);
   });
 
   testClient('collapsed desktop file tree rail fills the editor shell height', (tester) async {
@@ -627,19 +645,19 @@ void main() {
       ]),
     );
 
-    (web.document.querySelector('.file-tree-collapse-button')! as web.HTMLButtonElement).click();
+    byRole<web.HTMLButtonElement>('button', name: 'Hide file tree').click();
     await pumpEventQueue();
 
     final shell = web.document.querySelector('.editor-shell')!.getBoundingClientRect();
-    final rail = web.document.querySelector('.file-tree-rail')!.getBoundingClientRect();
+    final rail = byTestId(FileTreeTestIds.rail).getBoundingClientRect();
     expect(rail.top, shell.top);
     expect(rail.bottom, shell.bottom);
     expect(rail.height, 600);
 
-    (web.document.querySelector('.file-tree-rail button')! as web.HTMLButtonElement).click();
+    byRole<web.HTMLButtonElement>('button', name: 'Show file tree').click();
     await pumpEventQueue();
-    expect(web.document.querySelector('.file-tree-rail'), isNull);
-    expect(web.document.querySelector('.file-tree')!.getBoundingClientRect().height, 600);
+    expect(byTestIdOrNull(FileTreeTestIds.rail), isNull);
+    expect(byTestId(FileTreeTestIds.root).getBoundingClientRect().height, 600);
   });
 
   testClient('single click on a folder selects it and toggles collapsed state', (tester) async {
@@ -650,7 +668,7 @@ void main() {
       ),
     );
 
-    final folder = web.document.querySelector('.file-tree-item.folder')!;
+    final folder = byTestId(FileTreeTestIds.folderRow('src'));
 
     // The folder starts collapsed (aria-expanded="false") because it is not
     // 'lib' and not a parent of the active file.
@@ -684,8 +702,8 @@ void main() {
     tester.pumpComponent(
       FileTreeView(state: _stateWithFolder(workspace), actions: _actions(), contextMenu: contextMenu),
     );
-    final folder = web.document.querySelector('.file-tree-item.folder') as web.HTMLElement;
-    final disclosure = folder.querySelector('button') as web.HTMLElement;
+    final folder = byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('src'));
+    final disclosure = byRole<web.HTMLElement>('button', within: folder);
     disclosure.dispatchEvent(_touch('pointerdown'));
     await Future<void>.delayed(const Duration(milliseconds: 750));
     expect(contextMenu.isOpen, isTrue);
@@ -779,7 +797,7 @@ void main() {
         contextMenu: ContextMenuController(),
       ),
     );
-    final file = web.document.querySelector('.file-tree-item.file') as web.HTMLElement;
+    final file = byTestId<web.HTMLElement>(FileTreeTestIds.fileRow('example.txt'));
     final down = _touch('pointerdown');
     file.dispatchEvent(down);
     expect(down.defaultPrevented, isFalse);
@@ -811,7 +829,7 @@ void main() {
       ),
     );
 
-    final file = web.document.querySelector('.file-tree-item.file') as web.HTMLElement;
+    final file = byTestId<web.HTMLElement>(FileTreeTestIds.fileRow('example.txt'));
     file.dispatchEvent(
       web.MouseEvent(
         'contextmenu',
@@ -864,7 +882,7 @@ void main() {
           ),
         );
 
-        final file = web.document.querySelector('.file-tree-item.file') as web.HTMLElement;
+        final file = byTestId<web.HTMLElement>(FileTreeTestIds.fileRow('example.txt'));
         file.dispatchEvent(deleteKeyEvent(platform));
         await pumpEventQueue();
 
@@ -893,7 +911,7 @@ void main() {
           ),
         );
 
-        final file = web.document.querySelector('.file-tree-item.file') as web.HTMLElement;
+        final file = byTestId<web.HTMLElement>(FileTreeTestIds.fileRow('example.txt'));
         file.dispatchEvent(deleteKeyEvent(platform));
         await pumpEventQueue();
 
@@ -903,8 +921,8 @@ void main() {
   }
 
   final renameEntries = {
-    'file': (rowSelector: '.file-tree-item.file', buildState: _state),
-    'folder': (rowSelector: '.file-tree-item.folder', buildState: _stateWithFolder),
+    'file': (rowId: FileTreeTestIds.fileRow('example.txt'), buildState: _state),
+    'folder': (rowId: FileTreeTestIds.folderRow('src'), buildState: _stateWithFolder),
   };
   for (final entry in renameEntries.entries) {
     for (final platform in _Platform.values) {
@@ -935,7 +953,7 @@ void main() {
             ),
           );
 
-          final row = web.document.querySelector(entry.value.rowSelector) as web.HTMLElement;
+          final row = byTestId<web.HTMLElement>(entry.value.rowId);
           row.dispatchEvent(
             web.MouseEvent(
               'contextmenu',
@@ -946,7 +964,7 @@ void main() {
           contextMenu.items.whereType<ContextMenuItem>().firstWhere((item) => item.label == 'Rename').onPressed();
           await pumpEventQueue();
 
-          final input = web.document.querySelector('.file-tree-input') as web.HTMLElement?;
+          final input = byTestIdOrNull<web.HTMLElement>(FileTreeTestIds.nameInput);
           expect(input, isNotNull);
           input!.dispatchEvent(deleteKeyEvent(platform));
           await pumpEventQueue();
@@ -974,7 +992,7 @@ void main() {
       ),
     );
 
-    final folder = web.document.querySelector('.file-tree-item.folder') as web.HTMLElement;
+    final folder = byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('src'));
     folder.dispatchEvent(
       web.MouseEvent(
         'contextmenu',
@@ -1009,7 +1027,7 @@ void main() {
     );
     final input = _stubFilePicker();
 
-    (web.document.querySelector('.file-tree-item.folder') as web.HTMLElement).dispatchEvent(
+    byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('src')).dispatchEvent(
       web.MouseEvent(
         'contextmenu',
         web.MouseEventInit(clientX: 100, clientY: 100, bubbles: true, cancelable: true),
@@ -1059,7 +1077,7 @@ void main() {
     );
     final input = _stubFilePicker();
 
-    (web.document.querySelectorAll('.file-tree-item.folder').item(1) as web.HTMLElement).dispatchEvent(
+    byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('lib/assets')).dispatchEvent(
       web.MouseEvent(
         'contextmenu',
         web.MouseEventInit(clientX: 100, clientY: 100, bubbles: true, cancelable: true),
@@ -1082,8 +1100,11 @@ void main() {
       ),
     );
 
-    for (final selector in ['.file-tree-item.folder', '.file-tree-list']) {
-      (web.document.querySelector(selector) as web.HTMLElement).dispatchEvent(
+    for (final (target, element) in [
+      ('folder row', byTestId(FileTreeTestIds.folderRow('src'))),
+      ('tree background', byRole('tree', name: 'Project files')),
+    ]) {
+      element.dispatchEvent(
         web.MouseEvent(
           'contextmenu',
           web.MouseEventInit(clientX: 50, clientY: 50, bubbles: true, cancelable: true),
@@ -1093,7 +1114,7 @@ void main() {
       final item = contextMenu.items.whereType<ContextMenuItem>().firstWhere(
         (item) => item.label == 'Add from device…',
       );
-      expect(item.disabled, isTrue, reason: selector);
+      expect(item.disabled, isTrue, reason: target);
       contextMenu.hide();
       await pumpEventQueue();
     }
@@ -1118,9 +1139,9 @@ void main() {
     );
     final input = _stubFilePicker();
 
-    (web.document.querySelector('.file-tree-item.folder') as web.HTMLElement).click();
+    byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('src')).click();
     await pumpEventQueue();
-    (web.document.querySelector('.file-tree-list') as web.HTMLElement).dispatchEvent(
+    byRole<web.HTMLElement>('tree', name: 'Project files').dispatchEvent(
       web.MouseEvent(
         'contextmenu',
         web.MouseEventInit(clientX: 50, clientY: 50, bubbles: true, cancelable: true),
@@ -1145,7 +1166,7 @@ void main() {
         ),
       );
 
-      final treeList = web.document.querySelector('.file-tree-list') as web.HTMLElement;
+      final treeList = byRole<web.HTMLElement>('tree', name: 'Project files');
       treeList.dispatchEvent(
         web.MouseEvent(
           'contextmenu',
@@ -1170,15 +1191,15 @@ void main() {
       ),
     );
 
-    final addButton = web.document.querySelector('.file-tree-header .file-tree-add-button') as web.HTMLButtonElement?;
+    final addButton = byRoleOrNull<web.HTMLButtonElement>('button', name: 'New file or folder');
     addButton!.click();
     await pumpEventQueue();
 
-    final newFileButton = web.document.querySelectorAll('.dropdown-menu-item').item(0) as web.HTMLButtonElement;
+    final newFileButton = byRole<web.HTMLButtonElement>('menuitem', name: 'New File');
     newFileButton.click();
     await pumpEventQueue();
 
-    expect(web.document.querySelector('.file-tree-input'), isNotNull);
+    expect(byTestIdOrNull(FileTreeTestIds.nameInput), isNotNull);
     expect(web.document.querySelector('.file-tree-action.confirm'), isNull);
     expect(web.document.querySelector('.file-tree-action.delete'), isNull);
   });
@@ -1191,17 +1212,17 @@ void main() {
       ),
     );
 
-    final addButton = web.document.querySelector('.file-tree-header .file-tree-add-button') as web.HTMLButtonElement?;
+    final addButton = byRoleOrNull<web.HTMLButtonElement>('button', name: 'New file or folder');
     addButton!.click();
     await pumpEventQueue();
 
-    final newFileButton = web.document.querySelectorAll('.dropdown-menu-item').item(0) as web.HTMLButtonElement;
+    final newFileButton = byRole<web.HTMLButtonElement>('menuitem', name: 'New File');
     newFileButton.click();
     await pumpEventQueue();
 
-    final input = web.document.querySelector('.file-tree-input') as web.HTMLInputElement?;
+    final input = byTestIdOrNull<web.HTMLInputElement>(FileTreeTestIds.nameInput);
     expect(input, isNotNull);
-    expect(web.document.querySelector('.file-tree-validation'), isNull);
+    expect(byTestIdOrNull(FileTreeTestIds.validationMessage), isNull);
     expect(input!.classList.contains('invalid'), isFalse);
 
     input.dispatchEvent(
@@ -1209,7 +1230,7 @@ void main() {
     );
     await pumpEventQueue();
 
-    final validation = web.document.querySelector('.file-tree-validation');
+    final validation = byTestIdOrNull(FileTreeTestIds.validationMessage);
     expect(validation, isNotNull);
     expect(validation!.textContent, 'A name is required.');
     expect(input.classList.contains('invalid'), isTrue);
@@ -1228,15 +1249,15 @@ void main() {
       ),
     );
 
-    final addButton = web.document.querySelector('.file-tree-header .file-tree-add-button') as web.HTMLButtonElement?;
+    final addButton = byRoleOrNull<web.HTMLButtonElement>('button', name: 'New file or folder');
     addButton!.click();
     await pumpEventQueue();
 
-    final newFileButton = web.document.querySelectorAll('.dropdown-menu-item').item(0) as web.HTMLButtonElement;
+    final newFileButton = byRole<web.HTMLButtonElement>('menuitem', name: 'New File');
     newFileButton.click();
     await pumpEventQueue();
 
-    final input = web.document.querySelector('.file-tree-input') as web.HTMLInputElement?;
+    final input = byTestIdOrNull<web.HTMLInputElement>(FileTreeTestIds.nameInput);
     expect(input, isNotNull);
 
     input!.value = 'new_component.dart';
@@ -1249,7 +1270,7 @@ void main() {
     await pumpEventQueue();
 
     expect(createdName, 'new_component.dart');
-    expect(web.document.querySelector('.file-tree-input'), isNull);
+    expect(byTestIdOrNull(FileTreeTestIds.nameInput), isNull);
   });
 
   testClient('pressing Escape cancels creation regardless of input content', (tester) async {
@@ -1265,15 +1286,15 @@ void main() {
       ),
     );
 
-    final addButton = web.document.querySelector('.file-tree-header .file-tree-add-button') as web.HTMLButtonElement?;
+    final addButton = byRoleOrNull<web.HTMLButtonElement>('button', name: 'New file or folder');
     addButton!.click();
     await pumpEventQueue();
 
-    final newFileButton = web.document.querySelectorAll('.dropdown-menu-item').item(0) as web.HTMLButtonElement;
+    final newFileButton = byRole<web.HTMLButtonElement>('menuitem', name: 'New File');
     newFileButton.click();
     await pumpEventQueue();
 
-    final input = web.document.querySelector('.file-tree-input') as web.HTMLInputElement?;
+    final input = byTestIdOrNull<web.HTMLInputElement>(FileTreeTestIds.nameInput);
     expect(input, isNotNull);
 
     input!.value = 'abandoned_file.dart';
@@ -1286,7 +1307,7 @@ void main() {
     await pumpEventQueue();
 
     expect(createdName, isNull);
-    expect(web.document.querySelector('.file-tree-input'), isNull);
+    expect(byTestIdOrNull(FileTreeTestIds.nameInput), isNull);
   });
 
   testClient('losing focus (blur) with valid name creates file', (tester) async {
@@ -1302,15 +1323,15 @@ void main() {
       ),
     );
 
-    final addButton = web.document.querySelector('.file-tree-header .file-tree-add-button') as web.HTMLButtonElement?;
+    final addButton = byRoleOrNull<web.HTMLButtonElement>('button', name: 'New file or folder');
     addButton!.click();
     await pumpEventQueue();
 
-    final newFileButton = web.document.querySelectorAll('.dropdown-menu-item').item(0) as web.HTMLButtonElement;
+    final newFileButton = byRole<web.HTMLButtonElement>('menuitem', name: 'New File');
     newFileButton.click();
     await pumpEventQueue();
 
-    final input = web.document.querySelector('.file-tree-input') as web.HTMLInputElement?;
+    final input = byTestIdOrNull<web.HTMLInputElement>(FileTreeTestIds.nameInput);
     expect(input, isNotNull);
 
     input!.value = 'confirmed_by_blur.dart';
@@ -1322,7 +1343,7 @@ void main() {
     await pumpEventQueue();
 
     expect(createdName, 'confirmed_by_blur.dart');
-    expect(web.document.querySelector('.file-tree-input'), isNull);
+    expect(byTestIdOrNull(FileTreeTestIds.nameInput), isNull);
   });
 
   testClient('losing focus (blur) with empty input cancels creation', (tester) async {
@@ -1338,15 +1359,15 @@ void main() {
       ),
     );
 
-    final addButton = web.document.querySelector('.file-tree-header .file-tree-add-button') as web.HTMLButtonElement?;
+    final addButton = byRoleOrNull<web.HTMLButtonElement>('button', name: 'New file or folder');
     addButton!.click();
     await pumpEventQueue();
 
-    final newFileButton = web.document.querySelectorAll('.dropdown-menu-item').item(0) as web.HTMLButtonElement;
+    final newFileButton = byRole<web.HTMLButtonElement>('menuitem', name: 'New File');
     newFileButton.click();
     await pumpEventQueue();
 
-    final input = web.document.querySelector('.file-tree-input') as web.HTMLInputElement?;
+    final input = byTestIdOrNull<web.HTMLInputElement>(FileTreeTestIds.nameInput);
     expect(input, isNotNull);
 
     input!.dispatchEvent(web.FocusEvent('blur', web.FocusEventInit(bubbles: true)));
@@ -1354,7 +1375,7 @@ void main() {
     await pumpEventQueue();
 
     expect(createdName, isNull);
-    expect(web.document.querySelector('.file-tree-input'), isNull);
+    expect(byTestIdOrNull(FileTreeTestIds.nameInput), isNull);
   });
 
   testClient('expands a collapsed folder when an entry is dropped into it', (tester) async {
@@ -1368,21 +1389,19 @@ void main() {
       ),
     );
 
-    expect(web.document.querySelector('.file-tree-item.folder')!.getAttribute('aria-expanded'), 'false');
+    expect(byTestId(FileTreeTestIds.folderRow('src')).getAttribute('aria-expanded'), 'false');
 
     final dataTransfer = web.DataTransfer()..setData('text/plain', 'example.txt');
-    web.document
-        .querySelector('.file-tree-folder')!
-        .dispatchEvent(
-          web.DragEvent(
-            'drop',
-            web.DragEventInit(dataTransfer: dataTransfer, bubbles: true, cancelable: true),
-          ),
-        );
+    byTestId(FileTreeTestIds.folder).dispatchEvent(
+      web.DragEvent(
+        'drop',
+        web.DragEventInit(dataTransfer: dataTransfer, bubbles: true, cancelable: true),
+      ),
+    );
     await pumpEventQueue();
 
     expect(moves, [('example.txt', 'src')]);
-    expect(web.document.querySelector('.file-tree-item.folder')!.getAttribute('aria-expanded'), 'true');
+    expect(byTestId(FileTreeTestIds.folderRow('src')).getAttribute('aria-expanded'), 'true');
   });
 
   testClient('does not render ignored files and folders', (tester) {
@@ -1433,10 +1452,10 @@ void main() {
       ),
     );
 
-    expect(web.document.querySelector('.file-tree-item.folder[title=".dart_tool"]'), isNull);
-    expect(web.document.querySelector('.file-tree-item.file[title=".env"]'), isNull);
-    expect(web.document.querySelector('.file-tree-item.folder[title="lib"]'), isNotNull);
-    expect(web.document.querySelector('.file-tree-item.file[title="pubspec.yaml"]'), isNotNull);
+    expect(byTestIdOrNull(FileTreeTestIds.folderRow('.dart_tool')), isNull);
+    expect(byTestIdOrNull(FileTreeTestIds.fileRow('.env')), isNull);
+    expect(byTestIdOrNull(FileTreeTestIds.folderRow('lib')), isNotNull);
+    expect(byTestIdOrNull(FileTreeTestIds.fileRow('pubspec.yaml')), isNotNull);
   });
 
   testClient('uses monospace font and aligns sibling arrows and child icons across depths', (tester) async {
@@ -1485,24 +1504,23 @@ void main() {
 
     // Expand nested `lib/src` folder (root `lib` expands automatically for `activeFile`? No, expand both if needed).
     for (final path in ['lib', 'lib/src']) {
-      final folderRow = web.document.querySelector('.file-tree-item.folder[title="$path"]') as web.HTMLElement;
+      final folderRow = byTestId<web.HTMLElement>(FileTreeTestIds.folderRow(path));
       if (folderRow.getAttribute('aria-expanded') != 'true') {
-        (folderRow.querySelector('.file-tree-disclosure') as web.HTMLButtonElement).click();
+        byRole<web.HTMLButtonElement>('button', name: 'Expand $path', within: folderRow).click();
         await pumpEventQueue();
       }
     }
 
-    final libFolderRow = web.document.querySelector('.file-tree-item.folder[title="lib"]') as web.HTMLElement;
-    final srcFolderRow = web.document.querySelector('.file-tree-item.folder[title="lib/src"]') as web.HTMLElement;
-    final helperFileRow =
-        web.document.querySelector('.file-tree-item.file[title="lib/src/helper.dart"]') as web.HTMLElement;
-    final mainFileRow = web.document.querySelector('.file-tree-item.file[title="lib/main.dart"]') as web.HTMLElement;
-    final pubspecFileRow = web.document.querySelector('.file-tree-item.file[title="pubspec.yaml"]') as web.HTMLElement;
+    final libFolderRow = byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('lib'));
+    final srcFolderRow = byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('lib/src'));
+    final helperFileRow = byTestId<web.HTMLElement>(FileTreeTestIds.fileRow('lib/src/helper.dart'));
+    final mainFileRow = byTestId<web.HTMLElement>(FileTreeTestIds.fileRow('lib/main.dart'));
+    final pubspecFileRow = byTestId<web.HTMLElement>(FileTreeTestIds.fileRow('pubspec.yaml'));
 
     // (a) Monospace font family matching editor tabs on rows and inputs.
     expect(web.window.getComputedStyle(libFolderRow).fontFamily, contains('monospace'));
     expect(web.window.getComputedStyle(pubspecFileRow).fontFamily, contains('monospace'));
-    final preparedInput = web.document.querySelector('.file-tree-input-prepared') as web.HTMLInputElement;
+    final preparedInput = byTestId<web.HTMLInputElement>(FileTreeTestIds.preparedNameInput);
     expect(web.window.getComputedStyle(preparedInput).fontFamily, contains('monospace'));
 
     double centerX(web.Element el) {
@@ -1511,24 +1529,23 @@ void main() {
     }
 
     // (b) Folder disclosure arrow and sibling file icons at the same depth align horizontally.
-    expect(pubspecFileRow.querySelector('.file-tree-disclosure.spacer'), isNull);
-    final libArrow = libFolderRow.querySelector('.file-tree-disclosure')!;
-    final pubspecIcon = pubspecFileRow.querySelector('.file-tree-icon')!;
+    final libArrow = byRole('button', within: libFolderRow);
+    final pubspecIcon = byTestId(FileTreeTestIds.yamlFileIcon, within: pubspecFileRow);
     expect(centerX(pubspecIcon), closeTo(centerX(libArrow), 0.5));
 
-    final srcArrow = srcFolderRow.querySelector('.file-tree-disclosure')!;
-    final mainIcon = mainFileRow.querySelector('.file-tree-icon')!;
+    final srcArrow = byRole('button', within: srcFolderRow);
+    final mainIcon = byTestId(FileTreeTestIds.dartFileIcon, within: mainFileRow);
     expect(centerX(mainIcon), closeTo(centerX(srcArrow), 0.5));
 
     // (c) Icons (and subfolder arrows) inside a folder align with the parent folder's icon.
-    final libFolderIconRect = libFolderRow.querySelector('.file-tree-icon')!.getBoundingClientRect();
+    final libFolderIconRect = byTestId(FileTreeTestIds.folderIcon, within: libFolderRow).getBoundingClientRect();
     final mainIconRect = mainIcon.getBoundingClientRect();
     expect(mainIconRect.left, closeTo(libFolderIconRect.left, 0.5));
     expect(mainIconRect.right, closeTo(libFolderIconRect.right, 0.5));
     expect(centerX(srcArrow), closeTo(libFolderIconRect.left + libFolderIconRect.width / 2, 0.5));
 
-    final srcFolderIconRect = srcFolderRow.querySelector('.file-tree-icon')!.getBoundingClientRect();
-    final helperIconRect = helperFileRow.querySelector('.file-tree-icon')!.getBoundingClientRect();
+    final srcFolderIconRect = byTestId(FileTreeTestIds.folderIcon, within: srcFolderRow).getBoundingClientRect();
+    final helperIconRect = byTestId(FileTreeTestIds.dartFileIcon, within: helperFileRow).getBoundingClientRect();
     expect(helperIconRect.left, closeTo(srcFolderIconRect.left, 0.5));
     expect(helperIconRect.right, closeTo(srcFolderIconRect.right, 0.5));
 
@@ -1571,7 +1588,7 @@ void main() {
     libFolderRow.blur();
 
     // No vertical indent-guide hairline pseudo-element inside expanded folders.
-    final folderContainer = libFolderRow.closest('.file-tree-folder')!;
+    final folderContainer = libFolderRow.closest(testIdSelector(FileTreeTestIds.folder))!;
     expect(web.window.getComputedStyle(folderContainer, '::after').content, 'none');
   });
 
@@ -1602,32 +1619,34 @@ void main() {
       ),
     );
 
-    final dartIcon = web.document.querySelector(
-      '.file-tree-item.file[title="main.dart"] .file-tree-icon.file-icon-dart',
-    ) as web.HTMLImageElement?;
+    final dartIcon = byTestIdOrNull<web.HTMLImageElement>(
+      FileTreeTestIds.dartFileIcon,
+      within: byTestId(FileTreeTestIds.fileRow('main.dart')),
+    );
     expect(dartIcon, isNotNull);
     expect(dartIcon!.getAttribute('src'), 'images/dart-192.svg');
     expect(dartIcon.getAttribute('draggable'), 'false');
 
-    final yamlIcon = web.document.querySelector(
-      '.file-tree-item.file[title="pubspec.yaml"] .file-tree-icon.file-icon-yaml',
+    final yamlIcon = byTestIdOrNull(
+      FileTreeTestIds.yamlFileIcon,
+      within: byTestId(FileTreeTestIds.fileRow('pubspec.yaml')),
     );
     expect(yamlIcon, isNotNull);
     expect(yamlIcon!.tagName.toLowerCase(), 'svg');
   });
 }
 
-/// Opens the header "New file or folder" menu, picks [itemIndex], and confirms
+/// Opens the header "New file or folder" menu, picks [menuItem], and confirms
 /// the creation input with [name].
 Future<void> _createViaHeaderMenu({
-  required int itemIndex,
+  required String menuItem,
   required String name,
 }) async {
-  final addButton = web.document.querySelector('.file-tree-header .file-tree-add-button') as web.HTMLButtonElement;
+  final addButton = byRole<web.HTMLButtonElement>('button', name: 'New file or folder');
   addButton.click();
   await pumpEventQueue();
 
-  (web.document.querySelectorAll('.dropdown-menu-item').item(itemIndex) as web.HTMLButtonElement).click();
+  byRole<web.HTMLButtonElement>('menuitem', name: menuItem).click();
   await pumpEventQueue();
 
   await _confirmCreationInput(name);
@@ -1636,11 +1655,11 @@ Future<void> _createViaHeaderMenu({
 /// Chooses "Add from Device…" in the header menu and picks a file named
 /// [name] containing [bytes], returning the hidden file input.
 Future<web.HTMLInputElement> _pickFile(String name, List<int> bytes) async {
-  final input = web.document.querySelector('.file-tree-file-input') as web.HTMLInputElement;
+  final input = byTestId<web.HTMLInputElement>(FileTreeTestIds.deviceFileInput);
   input.addEventListener('click', ((web.Event event) => event.preventDefault()).toJS);
-  (web.document.querySelector('.file-tree-add-button') as web.HTMLButtonElement).click();
+  byRole<web.HTMLButtonElement>('button', name: 'New file or folder').click();
   await pumpEventQueue();
-  (web.document.querySelectorAll('.dropdown-menu-item').item(2) as web.HTMLButtonElement).click();
+  byRole<web.HTMLButtonElement>('menuitem', name: 'Add from Device…').click();
   await pumpEventQueue();
 
   final transfer = web.DataTransfer();
@@ -1653,7 +1672,7 @@ Future<web.HTMLInputElement> _pickFile(String name, List<int> bytes) async {
 
 /// Types [name] into the open creation input and confirms it with Enter.
 Future<void> _confirmCreationInput(String name) async {
-  final input = web.document.querySelector('.file-tree-input') as web.HTMLInputElement;
+  final input = byTestId<web.HTMLInputElement>(FileTreeTestIds.nameInput);
   input.value = name;
   input.dispatchEvent(web.Event('input', web.EventInit(bubbles: true)));
   await pumpEventQueue();
@@ -1743,7 +1762,7 @@ FileTreeState _libState(
   );
 }
 
-web.HTMLElement _libRow() => web.document.querySelector('.file-tree-item.folder[title="lib"]') as web.HTMLElement;
+web.HTMLElement _libRow() => byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('lib'));
 
 FileTreeActions _actions({
   Future<void> Function(String parentPath, String name)? createFile,
@@ -1783,7 +1802,7 @@ web.HTMLElement _pumpFileTreeWithFile(
   tester.pumpComponent(
     FileTreeView(state: _state(workspace), actions: _actions(), contextMenu: contextMenu),
   );
-  return web.document.querySelector('.file-tree-item.file') as web.HTMLElement;
+  return byTestId<web.HTMLElement>(FileTreeTestIds.fileRow('example.txt'));
 }
 
 void _withPointerMode({required bool coarse, required void Function() run}) {
@@ -1820,7 +1839,7 @@ Future<void> _noOpPathAsync(String _) async {}
 
 /// Stops the hidden file input from opening the browser file picker.
 web.HTMLInputElement _stubFilePicker() {
-  final input = web.document.querySelector('.file-tree-file-input') as web.HTMLInputElement;
+  final input = byTestId<web.HTMLInputElement>(FileTreeTestIds.deviceFileInput);
   input.addEventListener('click', ((web.Event event) => event.preventDefault()).toJS);
   return input;
 }

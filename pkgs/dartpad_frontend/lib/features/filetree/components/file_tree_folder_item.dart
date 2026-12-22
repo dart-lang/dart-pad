@@ -14,6 +14,7 @@ import 'package:web/web.dart' as web;
 import '../../shared/components/context_menu.dart';
 import '../../shared/icons.dart';
 import '../file_tree_models.dart';
+import '../file_tree_test_ids.dart';
 import 'file_tree_delete.dart';
 import 'file_tree_file_item.dart';
 import 'file_tree_input_item.dart';
@@ -168,12 +169,12 @@ class _FileTreeFolderItemState extends State<FileTreeFolderItem> {
         FileTreeEntryKind.folder => const FileIcon(
           'seti:folder',
           classes: 'file-tree-icon folder-icon',
-          attributes: iconAttributes,
+          attributes: {...iconAttributes, 'data-testid': FileTreeTestIds.folderIcon},
         ),
         FileTreeEntryKind.file => const FileIcon(
           'seti:default',
           classes: 'file-tree-icon file-icon',
-          attributes: iconAttributes,
+          attributes: {...iconAttributes, 'data-testid': FileTreeTestIds.fileIcon},
         ),
       },
       confirmOnBlur: true,
@@ -207,7 +208,7 @@ class _FileTreeFolderItemState extends State<FileTreeFolderItem> {
         icon: const FileIcon(
           'seti:folder',
           classes: 'file-tree-icon folder-icon',
-          attributes: {'aria-hidden': 'true', 'width': '12', 'height': '12'},
+          attributes: {'aria-hidden': 'true', 'width': '12', 'height': '12', 'data-testid': FileTreeTestIds.folderIcon},
         ),
         checkConflict: (newName) => component.state.checkFileTreeConflict(
           currentPath: path,
@@ -244,6 +245,7 @@ class _FileTreeFolderItemState extends State<FileTreeFolderItem> {
           ? null
           : (coordinates) => _showContextMenu(path, coordinates: coordinates),
       attributes: {
+        'data-testid': FileTreeTestIds.folderRow(path),
         'title': path,
         'tabindex': '0',
         'role': 'treeitem',
@@ -288,7 +290,7 @@ class _FileTreeFolderItemState extends State<FileTreeFolderItem> {
         const FileIcon(
           'seti:folder',
           classes: 'file-tree-icon folder-icon',
-          attributes: {'aria-hidden': 'true', 'width': '12', 'height': '12'},
+          attributes: {'aria-hidden': 'true', 'width': '12', 'height': '12', 'data-testid': FileTreeTestIds.folderIcon},
         ),
         span(classes: 'file-tree-name', [
           .text(component.node.resource.basename),
@@ -301,6 +303,7 @@ class _FileTreeFolderItemState extends State<FileTreeFolderItem> {
       depth: component.depth,
       classes: 'file-tree-folder',
       path: path,
+      attributes: const {'data-testid': FileTreeTestIds.folder},
       onDrop: component.state.busy
           ? null
           : (sourcePath) {
@@ -318,7 +321,7 @@ class _FileTreeFolderItemState extends State<FileTreeFolderItem> {
             },
       children: [
         folderRow,
-        div(classes: 'file-tree-folder-children', [
+        div(classes: 'file-tree-folder-children', attributes: testIdAttribute(FileTreeTestIds.folderChildren), [
           if (shouldPrepareCreation) ...[
             _creationInput(path, FileTreeEntryKind.folder),
             _creationInput(path, FileTreeEntryKind.file),

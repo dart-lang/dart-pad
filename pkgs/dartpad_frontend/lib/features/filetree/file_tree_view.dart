@@ -22,6 +22,7 @@ import 'components/file_tree_file_item.dart';
 import 'components/file_tree_folder_item.dart';
 import 'components/file_tree_input_item.dart';
 import 'file_tree_models.dart';
+import 'file_tree_test_ids.dart';
 
 /// Renders an interactive tree of workspace files and folders.
 final class FileTreeView extends StatefulComponent {
@@ -154,7 +155,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
   Component build(BuildContext context) {
     final panel = SplitPanel.of(context);
     if (panel?.isPanelCollapsed ?? false) {
-      return aside(classes: 'file-tree-rail', [
+      return aside(classes: 'file-tree-rail', attributes: testIdAttribute(FileTreeTestIds.rail), [
         IconButton(
           tooltip: 'Show file tree',
           label: 'Show file tree',
@@ -169,9 +170,9 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
     final actions = component.actions;
     final showCollapse = panel != null && panel.canCollapse;
 
-    return aside(classes: 'file-tree', [
-      div(classes: 'file-tree-header', [
-        const span(classes: 'file-tree-title', [.text('Explorer')]),
+    return aside(classes: 'file-tree', attributes: testIdAttribute(FileTreeTestIds.root), [
+      div(classes: 'file-tree-header', attributes: testIdAttribute(FileTreeTestIds.header), [
+        const span(classes: 'file-tree-title', attributes: {'data-testid': FileTreeTestIds.title}, [.text('Explorer')]),
         div(classes: 'file-tree-header-buttons', [
           DropdownMenu(
             disabled: state.busy,
@@ -203,6 +204,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
             key: _fileInputKey,
             classes: 'file-tree-file-input',
             attributes: {
+              'data-testid': FileTreeTestIds.deviceFileInput,
               'type': 'file',
               'hidden': '',
             },
@@ -287,12 +289,12 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
                 ? const FileIcon(
                     'seti:folder',
                     classes: 'file-tree-icon folder-icon',
-                    attributes: {'width': '12', 'height': '12'},
+                    attributes: {'width': '12', 'height': '12', 'data-testid': FileTreeTestIds.folderIcon},
                   )
                 : const FileIcon(
                     'seti:default',
                     classes: 'file-tree-icon file-icon',
-                    attributes: {'width': '12', 'height': '12'},
+                    attributes: {'width': '12', 'height': '12', 'data-testid': FileTreeTestIds.fileIcon},
                   ),
             confirmOnBlur: true,
             checkConflict: (name) {

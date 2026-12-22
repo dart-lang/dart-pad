@@ -7,18 +7,21 @@ library;
 
 import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:dartpad_frontend/features/filetree/file_tree_models.dart';
+import 'package:dartpad_frontend/features/filetree/file_tree_test_ids.dart';
 import 'package:dartpad_frontend/features/filetree/file_tree_view.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:web/web.dart' as web;
 
+import '../../dom_query_fixture.dart';
+
 void main() {
   testClient('revealing the active file scrolls only the file tree', (tester) async {
     tester.pumpComponent(const _ScrollFixture());
     await pumpEventQueue();
     final host = web.document.getElementById('scroll-host')!;
-    final tree = web.document.querySelector('.file-tree-list')!;
+    final tree = byRole('tree', name: 'Project files');
     host.scrollTop = 220;
     tree.scrollTop = 0;
     final hostScroll = host.scrollTop;
@@ -28,7 +31,7 @@ void main() {
 
     expect(host.scrollTop, hostScroll, reason: 'Revealing an Explorer row must not scroll its ancestors.');
     expect(tree.scrollTop, greaterThan(0), reason: 'The active file must still be revealed inside the tree.');
-    final row = web.document.querySelector('.file-tree-item.file[title="lib/file35.dart"]')!;
+    final row = byTestId(FileTreeTestIds.fileRow('lib/file35.dart'));
     final bounds = tree.getBoundingClientRect();
     final rowBounds = row.getBoundingClientRect();
     expect(rowBounds.top, closeTo(bounds.top + tree.clientTop + 25, 1));
@@ -38,39 +41,39 @@ void main() {
   testClient('creating a folder keeps the enclosing page at its scroll position', (tester) async {
     tester.pumpComponent(const _ScrollFixture());
     await pumpEventQueue();
-    (web.document.querySelector('.file-tree-item.folder')! as web.HTMLElement).click();
+    byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('lib')).click();
     await pumpEventQueue();
     final host = web.document.getElementById('scroll-host')!;
     host.scrollTop = 220;
     final hostScroll = host.scrollTop;
 
-    (web.document.querySelector('.file-tree-add-button')! as web.HTMLElement).click();
+    byRole<web.HTMLElement>('button', name: 'New file or folder').click();
     await pumpEventQueue();
-    (web.document.querySelectorAll('.dropdown-menu-item').item(1)! as web.HTMLElement).click();
+    byRole<web.HTMLElement>('menuitem', name: 'New Folder').click();
     await pumpEventQueue();
 
-    final input = web.document.querySelector('.file-tree-folder-children .file-tree-input')!;
+    final input = byTestId(FileTreeTestIds.nameInput, within: byTestId(FileTreeTestIds.folderChildren));
     expect(web.document.activeElement, input);
     expect(host.scrollTop, hostScroll, reason: 'Showing and focusing the folder input must not scroll its ancestors.');
   });
 
-  for (final (kind, menuIndex) in [('file', 0), ('folder', 1)]) {
+  for (final (kind, menuItem) in [('file', 'New File'), ('folder', 'New Folder')]) {
     testClient('creating a root $kind reveals its input in a scrolled tree', (tester) async {
       tester.pumpComponent(const _ScrollFixture());
       await pumpEventQueue();
       final host = web.document.getElementById('scroll-host')!;
-      final tree = web.document.querySelector('.file-tree-list')!;
+      final tree = byRole('tree', name: 'Project files');
       host.scrollTop = 220;
       tree.scrollTop = 250;
       final hostScroll = host.scrollTop;
       expect(tree.scrollTop, greaterThan(0));
 
-      (web.document.querySelector('.file-tree-add-button')! as web.HTMLElement).click();
+      byRole<web.HTMLElement>('button', name: 'New file or folder').click();
       await pumpEventQueue();
-      (web.document.querySelectorAll('.dropdown-menu-item').item(menuIndex)! as web.HTMLElement).click();
+      byRole<web.HTMLElement>('menuitem', name: menuItem).click();
       await pumpEventQueue();
 
-      final input = web.document.querySelector('.file-tree-input')! as web.HTMLInputElement;
+      final input = byTestId<web.HTMLInputElement>(FileTreeTestIds.nameInput);
       final inputRect = input.getBoundingClientRect();
       final treeRect = tree.getBoundingClientRect();
       expect(web.document.activeElement, input);
@@ -81,15 +84,15 @@ void main() {
     });
   }
 
-  for (final (kind, menuIndex) in [('file', 0), ('folder', 1)]) {
+  for (final (kind, menuItem) in [('file', 'New File'), ('folder', 'New Folder')]) {
     testClient('opening a visible nested $kind input preserves the tree scroll position', (tester) async {
       tester.pumpComponent(const _ScrollFixture(leadingFiles: 10));
       await pumpEventQueue();
       final host = web.document.getElementById('scroll-host')!;
       host.scrollTop = 220;
-      final tree = web.document.querySelector('.file-tree-list')!;
-      final folder = web.document.querySelector('.file-tree-item.folder')! as web.HTMLElement;
-      (web.document.querySelector('.file-tree-item.file[title="lib/file00.dart"]')! as web.HTMLElement).click();
+      final tree = byRole('tree', name: 'Project files');
+      final folder = byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('lib'));
+      byTestId<web.HTMLElement>(FileTreeTestIds.fileRow('lib/file00.dart')).click();
       await pumpEventQueue();
 
       tree.scrollTop += folder.getBoundingClientRect().top - tree.getBoundingClientRect().top - 50;
@@ -98,12 +101,15 @@ void main() {
       expect(folderBottom, greaterThan(tree.getBoundingClientRect().top));
       expect(folderBottom + 25, lessThan(tree.getBoundingClientRect().bottom));
 
-      (web.document.querySelector('.file-tree-add-button')! as web.HTMLElement).click();
+      byRole<web.HTMLElement>('button', name: 'New file or folder').click();
       await pumpEventQueue();
-      (web.document.querySelectorAll('.dropdown-menu-item').item(menuIndex)! as web.HTMLElement).click();
+      byRole<web.HTMLElement>('menuitem', name: menuItem).click();
       await pumpEventQueue();
 
-      final input = web.document.querySelector('.file-tree-folder-children .file-tree-input')! as web.HTMLInputElement;
+      final input = byTestId<web.HTMLInputElement>(
+        FileTreeTestIds.nameInput,
+        within: byTestId(FileTreeTestIds.folderChildren),
+      );
       expect(web.document.activeElement, input);
       expect(tree.scrollTop, initialScroll, reason: 'Opening an already visible input must not move the tree.');
     });
@@ -114,8 +120,8 @@ void main() {
       tester.pumpComponent(const _ScrollFixture(leadingFiles: 10, trailingFiles: 10));
       await pumpEventQueue();
       web.document.getElementById('scroll-host')!.scrollTop = 220;
-      final tree = web.document.querySelector('.file-tree-list')!;
-      final folder = web.document.querySelector('.file-tree-item.folder')! as web.HTMLElement;
+      final tree = byRole('tree', name: 'Project files');
+      final folder = byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('lib'));
       folder.click();
       await pumpEventQueue();
       expect(folder.getAttribute('aria-expanded'), 'false');
@@ -123,32 +129,38 @@ void main() {
       final initialScroll = tree.scrollTop;
       expect(folder.getBoundingClientRect().bottom + 25, lessThan(tree.getBoundingClientRect().bottom));
 
-      (web.document.querySelector('.file-tree-add-button')! as web.HTMLElement).click();
+      byRole<web.HTMLElement>('button', name: 'New file or folder').click();
       await pumpEventQueue();
-      (web.document.querySelectorAll('.dropdown-menu-item').item(menuIndex)! as web.HTMLElement).click();
+      byRole<web.HTMLElement>('menuitem', name: menuItem).click();
       await pumpEventQueue();
 
-      final input = web.document.querySelector('.file-tree-folder-children .file-tree-input')! as web.HTMLInputElement;
+      final input = byTestId<web.HTMLInputElement>(
+        FileTreeTestIds.nameInput,
+        within: byTestId(FileTreeTestIds.folderChildren),
+      );
       expect(folder.getAttribute('aria-expanded'), 'true');
       expect(web.document.activeElement, input);
       expect(tree.scrollTop, initialScroll, reason: 'Opening an already visible input must not move the tree.');
     });
   }
 
-  for (final (kind, menuIndex) in [('file', 0), ('folder', 1)]) {
+  for (final (kind, menuItem) in [('file', 'New File'), ('folder', 'New Folder')]) {
     testClient('typing in a visible nested $kind input preserves the tree scroll position', (tester) async {
       tester.pumpComponent(const _ScrollFixture(leadingFiles: 10));
       await pumpEventQueue();
-      (web.document.querySelector('.file-tree-item.folder')! as web.HTMLElement).click();
+      byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('lib')).click();
       await pumpEventQueue();
-      (web.document.querySelector('.file-tree-add-button')! as web.HTMLElement).click();
+      byRole<web.HTMLElement>('button', name: 'New file or folder').click();
       await pumpEventQueue();
-      (web.document.querySelectorAll('.dropdown-menu-item').item(menuIndex)! as web.HTMLElement).click();
+      byRole<web.HTMLElement>('menuitem', name: menuItem).click();
       await pumpEventQueue();
 
-      final tree = web.document.querySelector('.file-tree-list')!;
+      final tree = byRole('tree', name: 'Project files');
       web.document.getElementById('scroll-host')!.scrollTop = 220;
-      final input = web.document.querySelector('.file-tree-folder-children .file-tree-input')! as web.HTMLInputElement;
+      final input = byTestId<web.HTMLInputElement>(
+        FileTreeTestIds.nameInput,
+        within: byTestId(FileTreeTestIds.folderChildren),
+      );
       final bounds = tree.getBoundingClientRect();
       final viewportTop = bounds.top + tree.clientTop;
       final inputHeight = input.getBoundingClientRect().height;
@@ -188,27 +200,30 @@ void main() {
     });
   }
 
-  for (final (kind, menuIndex) in [('file', 0), ('folder', 1)]) {
+  for (final (kind, menuItem) in [('file', 'New File'), ('folder', 'New Folder')]) {
     testClient('creating a nested $kind reveals its input in a scrolled tree', (tester) async {
       tester.pumpComponent(const _ScrollFixture());
       await pumpEventQueue();
-      (web.document.querySelector('.file-tree-item.folder')! as web.HTMLElement).click();
+      byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('lib')).click();
       await pumpEventQueue();
-      (web.document.querySelector('.file-tree-item.folder')! as web.HTMLElement).click();
+      byTestId<web.HTMLElement>(FileTreeTestIds.folderRow('lib')).click();
       await pumpEventQueue();
       final host = web.document.getElementById('scroll-host')!;
-      final tree = web.document.querySelector('.file-tree-list')!;
+      final tree = byRole('tree', name: 'Project files');
       host.scrollTop = 220;
       tree.scrollTop = 250;
       final hostScroll = host.scrollTop;
       expect(tree.scrollTop, greaterThan(0));
 
-      (web.document.querySelector('.file-tree-add-button')! as web.HTMLElement).click();
+      byRole<web.HTMLElement>('button', name: 'New file or folder').click();
       await pumpEventQueue();
-      (web.document.querySelectorAll('.dropdown-menu-item').item(menuIndex)! as web.HTMLElement).click();
+      byRole<web.HTMLElement>('menuitem', name: menuItem).click();
       await pumpEventQueue();
 
-      final input = web.document.querySelector('.file-tree-folder-children .file-tree-input')! as web.HTMLInputElement;
+      final input = byTestId<web.HTMLInputElement>(
+        FileTreeTestIds.nameInput,
+        within: byTestId(FileTreeTestIds.folderChildren),
+      );
       expect(web.document.activeElement, input);
       expect(input.getBoundingClientRect().top, greaterThanOrEqualTo(tree.getBoundingClientRect().top));
       expect(input.getBoundingClientRect().bottom, lessThanOrEqualTo(tree.getBoundingClientRect().bottom));

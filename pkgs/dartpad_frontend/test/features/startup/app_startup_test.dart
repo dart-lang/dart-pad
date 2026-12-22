@@ -18,6 +18,7 @@ import 'package:dartpad_frontend/features/editor/components/editor_shell.dart';
 import 'package:dartpad_frontend/features/editor/components/editor_stack.dart';
 import 'package:dartpad_frontend/features/editor/components/error_toast.dart';
 import 'package:dartpad_frontend/features/editor/components/small_screen_tab_bar.dart';
+import 'package:dartpad_frontend/features/filetree/file_tree_test_ids.dart';
 import 'package:dartpad_frontend/features/preview/models/preview_state.dart';
 import 'package:dartpad_frontend/features/preview/models/run_mode.dart';
 import 'package:dartpad_frontend/features/preview/view/preview_container.dart';
@@ -40,6 +41,7 @@ import 'package:jaspr_test/client_test.dart';
 import 'package:logging/logging.dart';
 import 'package:web/web.dart' as web;
 
+import '../../dom_query_fixture.dart';
 import '../../user_agent_fixture.dart';
 import '../../worker_fixture.dart';
 import '../persistence/persistence_fixture.dart';
@@ -405,11 +407,13 @@ void main() {
       group('closes', () {
         Future<void> createFile(String folder) async {
           if (folder.isNotEmpty) {
-            await click('.file-tree-item.folder[title="$folder"]');
+            await click(testIdSelector(FileTreeTestIds.folderRow(folder)));
           }
-          await click('.file-tree-add-button');
-          await click('.dropdown-menu-item');
-          final input = web.document.querySelector('.file-tree-input')! as web.HTMLInputElement;
+          byRole<web.HTMLElement>('button', name: 'New file or folder').click();
+          await pumpEventQueue();
+          byRole<web.HTMLElement>('menuitem', name: 'New File').click();
+          await pumpEventQueue();
+          final input = byTestId<web.HTMLInputElement>(FileTreeTestIds.nameInput);
           input.value = 'created.dart';
           input.dispatchEvent(web.Event('input', web.EventInit(bubbles: true)));
           input.dispatchEvent(web.KeyboardEvent('keydown', web.KeyboardEventInit(key: 'Enter', bubbles: true)));
@@ -434,7 +438,7 @@ void main() {
           },
           'on toggle': () => click('.small-screen-file-tree-button'),
           'on file selection': () async {
-            await click('.file-tree-item.file[title="README.md"]');
+            await click(testIdSelector(FileTreeTestIds.fileRow('README.md')));
             expect(web.document.querySelector('.editor-breadcrumbs')!.getAttribute('title'), 'README.md');
           },
           'on file creation in the root': () => createFile(''),
@@ -477,23 +481,24 @@ void main() {
         await click('.small-screen-file-tree-button');
         expect(fileTreeSplit().state, const Split(200));
         expect(web.document.querySelector('.small-screen-file-tree-button')!.getAttribute('aria-expanded'), 'true');
-        expect(web.document.querySelector('.file-tree-collapse-button'), isNull);
+        // The small-screen toggle has the same name, so only look inside the tree.
+        expect(byRoleOrNull('button', name: 'Hide file tree', within: byTestId(FileTreeTestIds.root)), isNull);
         await click('.small-screen-file-tree-button');
         expect(fileTreeSplit().state, const LeftHidden(200));
         expect(web.document.querySelector('.small-screen-file-tree-button')!.getAttribute('aria-expanded'), 'false');
         expect(web.document.querySelector('.small-screen-tab-bar-tab.active')!.textContent, 'Code');
         await click('.small-screen-file-tree-button');
-        final file = web.document.querySelector('.file-tree-item.file[title="README.md"]')! as web.HTMLElement;
+        final file = byTestId<web.HTMLElement>(FileTreeTestIds.fileRow('README.md'));
         file.click();
         await pumpEventQueue();
         expect(web.document.querySelector('.editor-breadcrumbs')!.getAttribute('title'), 'README.md');
         expect(fileTreeSplit().state, const LeftHidden(200));
         expect(web.document.querySelector('.small-screen-file-tree-button'), isNotNull);
-        expect(web.document.querySelector('.file-tree-rail'), isNull);
+        expect(byTestIdOrNull(FileTreeTestIds.rail), isNull);
 
         // Selecting the already active file also dismisses the tree.
         await click('.small-screen-file-tree-button');
-        (web.document.querySelector('.file-tree-item.file[title="README.md"]')! as web.HTMLElement).click();
+        byTestId<web.HTMLElement>(FileTreeTestIds.fileRow('README.md')).click();
         await pumpEventQueue();
         expect(fileTreeSplit().state, const LeftHidden(200));
 
@@ -515,7 +520,7 @@ void main() {
         expect(web.document.querySelector('.small-screen-tab-bar-tab.active')!.textContent, 'Output');
         expectPreviewAlive();
         await click('.small-screen-file-tree-button');
-        (web.document.querySelector('.file-tree-item.file[title="README.md"]')! as web.HTMLElement).click();
+        byTestId<web.HTMLElement>(FileTreeTestIds.fileRow('README.md')).click();
         await pumpEventQueue();
         expect(fileTreeSplit().state, const LeftHidden(200));
         expect(web.document.querySelector('.small-screen-tab-bar-tab.active')!.textContent, 'Code');
@@ -664,7 +669,7 @@ void main() {
               expect(web.document.querySelector('.editor-shell.editor-shell-small'), smallScreen ? isNotNull : isNull);
               final tree = web.document.querySelector('.file-tree-panel')! as web.HTMLElement;
               expect(tree.style.display, embed || smallScreen ? 'none' : '');
-              expect(web.document.querySelector('.file-tree-rail'), isNull);
+              expect(byTestIdOrNull(FileTreeTestIds.rail), isNull);
               expect(
                 web.document.querySelector('.editor-tab-bar'),
                 showNavigation && !smallScreen ? isNotNull : isNull,
@@ -1033,7 +1038,7 @@ void main() {
       expectMobilePreview(visible: false);
       expect(web.document.querySelector('.cm-editor'), isNotNull);
       expect((web.document.querySelector('.editor-host')! as web.HTMLElement).style.display, isNot('none'));
-      expect(web.document.querySelector('.file-tree-rail'), isNull);
+      expect(byTestIdOrNull(FileTreeTestIds.rail), isNull);
       expect(web.document.querySelector('.small-screen-file-tree-button'), isNotNull);
       expect(fileTreeSplit().state, const LeftHidden(225));
       expect(web.document.querySelector('.bottom-panel.collapsed'), isNotNull);
@@ -1576,7 +1581,7 @@ void main() {
 
         expect(web.document.querySelector('.app-bar'), isNull);
         expect(web.document.querySelector('.app-footer'), isNull);
-        expect(web.document.querySelector('.file-tree-rail'), isNull);
+        expect(byTestIdOrNull(FileTreeTestIds.rail), isNull);
         expect(web.document.querySelector('.editor-tab-bar'), isNull);
         expect(web.document.querySelector('.editor-breadcrumbs'), isNull);
         final editorShell = web.document.querySelector('.editor-shell')! as web.HTMLElement;
