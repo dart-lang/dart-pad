@@ -213,7 +213,7 @@ svg.df { display: block; width: 100%; min-width: 1100px; height: auto; font-fami
 <header class="top">
   <h1>Panels Explorer · dartpad_frontend</h1>
   <p class="sub" id="sub"></p>
-  <p class="sub" style="margin-top:6px;font-size:12.5px">Explorers: <b>Panels</b> · <a href="split-panel-explorer.html" style="color:var(--accent)">SplitPanel</a> · <a href="file-tree-explorer.html" style="color:var(--accent)">File tree</a></p>
+  <p class="sub" style="margin-top:6px;font-size:12.5px">Explorers: <b>Panels</b> · <a href="layout-refactor-explorer.html" style="color:var(--accent)">After the refactor</a> · <a href="split-panel-explorer.html" style="color:var(--accent)">SplitPanel</a> · <a href="file-tree-explorer.html" style="color:var(--accent)">File tree</a></p>
   <nav class="pages" id="pages"></nav>
 </header>
 
@@ -268,6 +268,7 @@ const F = {
   shell: 'features/editor/components/editor_shell.dart',
   split: 'features/shared/components/split_panel.dart',
   prev: 'features/preview/view/preview_container.dart',
+  ftv: 'features/filetree/file_tree_view.dart',
   footer: 'features/shared/components/footer.dart',
   appbar: 'features/shared/components/app_bar.dart',
   analyzer: 'features/startup/analyzer_policy.dart',
@@ -380,7 +381,7 @@ function resolveBottom(ctx, h) {
   const shown = analyzerOn ? tab : 'console';
   stages.push(S(4, 'Analyzer enabled? (not a mobile browser)', W('bp', 119, 'BottomPanel._buildPanel · BottomPanelTabs.build (bottom_panel_tabs.dart:52)'),
     [B(`yes → selected tab “${tab}”, both tabs visible`, analyzerOn), B('no → always “Console”, no Problems tab', !analyzerOn)],
-    { note: 'Source: analyzerEnabledByDefault() = !isMobileBrowser() (analyzer_policy.dart:11 → browser_device.dart:14), a user-agent heuristic independent of viewport width. Reaches the widgets through the AnalyzerConfiguration InheritedComponent (app.dart:787), not through the panel state.' }));
+    { note: 'Source: analyzerEnabledByDefault() = !isMobileBrowser() (analyzer_policy.dart:11 → browser_device.dart:14), a user-agent heuristic independent of viewport width. Reaches the widgets through the AnalyzerConfiguration InheritedComponent (app.dart:786), not through the panel state.' }));
   stages.push(S(4, 'BottomPanelState when rendering?', W('bp', 115, 'BottomPanel._buildPanel (+ SplitPanel RightHidden → split_panel.dart:518)'),
     [B('Hidden → empty div, nothing visible', state === 'hidden'), B('Collapsed → tab bar only', state === 'collapsed'), B('Expanded → tab bar + content', state === 'expanded')]));
   return {
@@ -402,8 +403,9 @@ function resolvePreview(ctx, h) {
   stages.push(S(4, 'Large screen? Does the computed state stay?', W('wl', 290, '_PreviewSplitListenable.value'),
     [B('large → state unchanged', !small), B('small + Output tab → LeftHidden (preview fills everything)', small && ctx.tab === 'output'), B('small + Code tab → RightHidden (editor fills everything)', small && ctx.tab !== 'output')],
     { note: small ? 'On small screens the computed state is overridden completely — the preview hint has no visible effect.' : undefined }));
-  stages.push(S(4, 'SplitState → DOM', W('split', 511, 'SplitPanel.build (switch on SplitState) · rail: preview_container.dart:165'),
-    [B('Split → pane + drag handle', eff === 'split'), B('RightCollapsed → narrow rail “Show preview”', eff === 'rightCollapsed'), B('Left/RightHidden → display: none', eff === 'leftHidden' || eff === 'rightHidden')]));
+  stages.push(S(4, 'SplitState → DOM', W('split', 511, 'SplitPanel.build (switch on SplitState) · rail: preview_container.dart:166'),
+    [B('Split → pane + drag handle', eff === 'split'), B('RightCollapsed → narrow rail “Show preview”', eff === 'rightCollapsed'), B('Left/RightHidden → not visible (display: none)', eff === 'leftHidden' || eff === 'rightHidden')],
+    { note: small && ctx.tab !== 'output' ? 'Exception on the Code tab: keepHiddenPaneLaidOut (workspace_layout.dart:81) keeps the hidden preview laid out, but invisible and inert, instead of display: none.' : undefined }));
   return {
     value: kind, eff, stages,
     result: small ? `Preview: driven by tab (${ctx.tab === 'output' ? 'Output visible' : 'Code visible'}) · computed: ${NAME[kind]}` : `Preview ${NAME[kind]}`,
@@ -548,7 +550,7 @@ function previewGraph() {
     N('split', 'proc', 130, 400, 'preview = Split\n(default 0.7 / split=)', { loc: L('defaults', 29) }),
     N('rc', 'proc', 520, 400, 'preview = RightCollapsed', { loc: L('hints', 79) }),
     N('rh', 'proc', 880, 400, 'preview = RightHidden', { loc: L('hints', 57) }),
-    N('d3', 'dec', 520, 540, 'large screen?', { loc: L('wl', 51, 290) }),
+    N('d3', 'dec', 520, 540, 'large screen?', { loc: L('wl', 51, 292) }),
     N('d4', 'dec', 250, 680, 'computed state?', { loc: L('split', 511) }),
     N('osplit', 'res', 80, 830, 'pane + drag handle', { w: 160 }),
     N('orail', 'res', 270, 830, 'narrow rail\n“Show preview”', { w: 160 }),
@@ -943,24 +945,24 @@ function chartHTML(results) {
 }
 
 const FINDINGS = [
-  { t: 'There is no “compact” layout: there are four independent axes', p: 'Mode (embed=true), viewport width (< 866 px = “smallScreen”, your “mobile”), mobile browser by user agent (only turns the analyzer / Problems tab off) and footer width (< 500 px = “compact”, footer only). Each is evaluated in a different place, and only the first two reach PanelLayoutController.',
+  { t: 'There is no “compact” layout: there are four independent axes', p: 'Mode (embed=true), viewport width (< 866 px = “smallScreen”, your “mobile”), mobile browser by user agent (in the layout it only turns the analyzer / Problems tab off) and footer width (< 500 px = “compact”, footer only). Each is evaluated in a different place, and only the first two reach PanelLayoutController.',
     w: [W('query', 58, 'isEmbeddedUri'), W('app', 69, 'minLargeScreenWidth'), W('analyzer', 11, 'analyzerEnabledByDefault'), W('footer', 71, '_isCompact')] },
-  { t: 'Screen size and mode are each held twice', p: '_isLargeScreen (App) and PanelLayoutController.layout describe the same fact. _updateScreenSize writes both in one setState. AppBar, Footer, SmallScreenTabBar and PreviewContainer read the App copy as props; WorkspaceLayout, EditorShell and _FileTreePanel listen to the controller copy. The same goes for _isEmbedMode vs. PanelLayoutController.mode. See “Data flow” below.',
-    w: [W('app', 391, '_updateScreenSize'), W('app', 160, 'PanelLayoutController(mode:, isSmallScreen:)'), W('wl', 47, 'panels.mode'), W('app', 910, 'visible: !_isEmbedMode')] },
+  { t: 'Screen size and mode are each held twice', p: '_isLargeScreen (App) and PanelLayoutController.layout describe the same fact. _updateScreenSize writes both in one setState. AppBar and Footer get the App copy as a prop, and App uses it to mount SmallScreenTabBar and to pick the initial device mode of PreviewContainer; WorkspaceLayout, EditorShell and _FileTreePanel listen to the controller copy. The same goes for _isEmbedMode vs. PanelLayoutController.mode. See “Data flow” below.',
+    w: [W('app', 389, '_updateScreenSize'), W('app', 159, 'PanelLayoutController(mode:, isSmallScreen:)'), W('wl', 47, 'panels.mode'), W('app', 910, 'visible: !_isEmbedMode')] },
   { t: 'The PanelLayout enum loses the mode on small screens', p: 'standalone | embed | smallScreen: embed·small and standalone·small are both “smallScreen”. That is why `mode` is kept separately next to `layout`, and PanelHints only checks `layout == smallScreen` in the standalone builder (file tree and bottom gate).',
     w: [W('hints', 85, '_buildStandaloneLayout'), W('ctrl', 102, 'updateScreenSize')] },
   { t: '_buildEmbedLayout and _buildStandaloneLayout are near duplicates', p: 'With appbar/statusbar/tabs gone (#4299) and the embed small-screen gate gone (#4248), the only differences are what “−” means (embed: Hidden, standalone: Collapsed; file tree on small: Hidden) and the standalone small-screen bottom gate. One builder with a per-mode “nonVisible” policy would do.',
     w: [W('hints', 54, '_buildEmbedLayout'), W('hints', 76, '_buildStandaloneLayout')] },
   { t: 'The small-screen rule applies on load only, not on resize', p: 'On start, standalone small screens ignore bottom hints (always Collapsed). updateScreenSize never touches the bottom area, though: large → small leaves it Expanded, small → large leaves it Collapsed. The file tree, in contrast, has a memory (_largeScreenFileTree).',
     w: [W('ctrl', 92, 'updateScreenSize'), W('hints', 90, 'standalone small gate for bottom')] },
-  { t: 'The preview state is overridden at runtime on small screens', p: 'The computed preview state (including the -preview hint) has no visible effect on small screens: _PreviewSplitListenable replaces it with the Code/Output tab. That tab (_selectedSmallScreenTab) lives in the App, not in the controller, and has five writers (tab bar, file open, open console, preview start, …).',
-    w: [W('wl', 290, '_PreviewSplitListenable'), W('app', 147, '_selectedSmallScreenTab'), W('app', 404, '_onPreviewStateChanged')] },
-  { t: 'Mobile browser: the Problems tab is removed only at render time', p: 'Hint resolution does not know about the analyzer. Result: “-console” in a mobile browser resolves to Problems = Expanded, but BottomPanel forces Console as the displayed tab → the console is open although you wanted it hidden. Better: make the analyzer policy an input of the resolution.',
+  { t: 'The preview state is overridden at runtime on small screens', p: 'The computed preview state (including the -preview hint) has no visible effect on small screens: _PreviewSplitListenable replaces it with the Code/Output tab. That tab (_selectedSmallScreenTab) lives in the App, not in the controller, and has four writers (tab bar, file open, open console, preview start).',
+    w: [W('wl', 282, '_PreviewSplitListenable'), W('app', 147, '_selectedSmallScreenTab'), W('app', 399, '_onPreviewStateChanged')] },
+  { t: 'Mobile browser: the Problems tab is removed only at render time', p: 'Hint resolution does not know about the analyzer. Result: “-console” in a mobile browser on a large standalone screen (tablet) resolves to Problems = Expanded, but BottomPanel forces Console as the displayed tab → the console is open although you wanted it hidden. Better: make the analyzer policy an input of the resolution.',
     w: [W('bp', 119, 'activeTab'), W('hints', 103, '_resolveBottomPanel')] },
-  { t: 'Triple rule for the tabs/breadcrumbs default', p: '“Standalone → visible, embed → only with ≥ 2 files” is computed in app.dart twice (load and SDK switch, always passed explicitly) and again, differently, as the fallback in panel_defaults.dart. On top of that, EditorShell shows the bar anyway as soon as ≥ 2 tabs are open.',
+  { t: 'Triple rule for the tabs/breadcrumbs default', p: '“Standalone → visible, embed → only with ≥ 2 files” is computed in app.dart twice (load and SDK switch) and again, differently, as the fallback in panel_defaults.dart (used by the PanelLayoutController constructor until the first load). On top of that, EditorShell shows the bar anyway as soon as ≥ 2 tabs are open.',
     w: [W('app', 217, 'showEditorNavigation (load)'), W('app', 766, 'showEditorNavigation (SDK switch)'), W('defaults', 33, 'editorNavigation'), W('shell', 79, 'PanelVisibility.visible')] },
-  { t: 'Parts of the layout logic depend on the SplitPanel parent', p: 'BottomPanel and PreviewContainer call SplitPanel.of(context) for canCollapse / collapse() / expand() and the preview rail. They only work inside a SplitPanel and talk to the panel controller indirectly through SplitPanel.onStateChanged.',
-    w: [W('bp', 110, 'SplitPanel.of'), W('prev', 143, 'SplitPanel.of'), W('split', 219, 'SplitPanel.of')] },
+  { t: 'Parts of the layout logic depend on the SplitPanel parent', p: 'FileTreeView and PreviewContainer call SplitPanel.of(context) for canCollapse / collapse() / expand() and their rails, so they talk to the panel controller indirectly through SplitPanel.onStateChanged. BottomPanel only reads canCollapse from it (and renders nothing outside a SplitPanel), then calls the controller directly.',
+    w: [W('bp', 110, 'SplitPanel.of'), W('ftv', 155, 'SplitPanel.of'), W('prev', 144, 'SplitPanel.of'), W('split', 219, 'SplitPanel.of')] },
 ];
 /* ---------- data flow (props drilling) ----------
    How the panel inputs travel from the browser / URL through App state into the widgets.
@@ -980,7 +982,7 @@ const DN = (id, lane, cx, title, sub, loc, w = 200) => ({ id, lane, cx, title, s
 const DF_NODES = [
   DN('in_embed', 0, 130, 'embed=true', 'URL', ['query', 58]),
   DN('in_hints', 0, 360, 'panels= · split=', 'URL', ['query', 340]),
-  DN('in_files', 0, 590, 'file= (distinct count)', 'URL', ['req', 155]),
+  DN('in_files', 0, 590, 'file= (distinct count)', 'URL', ['req', 107]),
   DN('in_width', 0, 820, 'innerWidth ≥ 866', 'window + resize', ['app', 69]),
   DN('in_ua', 0, 1050, 'userAgent', 'isMobileBrowser()', ['browser', 14]),
   DN('in_w500', 0, 1280, 'innerWidth < 500', 'Footer’s own listener', ['footer', 71]),
@@ -990,7 +992,7 @@ const DF_NODES = [
   DN('s_large', 1, 820, '_isLargeScreen', 'bool, setState on resize', ['app', 112]),
   DN('s_an', 1, 1050, '_enableAnalyzer', 'bool, fixed', ['app', 156]),
   DN('c_panels', 2, 470, 'PanelLayoutController _panels', 'mode · layout · preview · fileTree · bottom · editorNavigation', ['ctrl', 16], 400),
-  DN('c_an', 2, 1050, 'AnalyzerConfiguration', 'InheritedComponent', ['app', 787], 210),
+  DN('c_an', 2, 1050, 'AnalyzerConfiguration', 'InheritedComponent', ['app', 786], 210),
   DN('w_appbar', 3, 130, 'AppBar', 'in PanelVisibility #app-bar-panel', ['app', 908], 210),
   DN('w_stb', 3, 380, 'SmallScreenTabBar', 'Code / Output / 📁', ['app', 919]),
   DN('w_wl', 3, 700, 'WorkspaceLayout', 'fileTree · editor · preview slots', ['app', 864], 220),
@@ -1011,15 +1013,15 @@ const DE = (a, b, kind, what, at, tr) => ({ a, b, kind, what, at, tr });
 const DF_EDGES = [
   DE('in_embed', 's_embed', 'prop', 'QueryParameters.isEmbeddedUri(initialUri)', ['app', 157], ['embed']),
   DE('in_hints', 's_req', 'prop', 'ProjectRequest.fromUri → PresentationParameters (_validatePanels, _validateSplit)', ['query', 340], ['hints']),
-  DE('in_files', 's_req', 'prop', 'request.files', ['req', 155], ['nav']),
-  DE('in_width', 's_large', 'prop', 'initState + _updateScreenSize (resize listener)', ['app', 391], ['screen']),
+  DE('in_files', 's_req', 'prop', 'request.files', ['req', 107], ['nav']),
+  DE('in_width', 's_large', 'prop', 'initState + _updateScreenSize (resize listener)', ['app', 389], ['screen']),
   DE('in_ua', 's_an', 'prop', 'analyzerEnabledByDefault() = !isMobileBrowser()', ['analyzer', 11], ['analyzer']),
   DE('in_w500', 'w_footer', 'prop', '_FooterState._isCompact, own resize subscription (bypasses App)', ['footer', 71], ['screen']),
 
   DE('s_embed', 'c_panels', 'prop', 'mode: WorkspaceMode (ctor) · showEditorNavigation: !_isEmbedMode || files > 1 (applyInitialDefaults)', ['app', 160], ['embed', 'nav']),
   DE('s_req', 'c_panels', 'prop', 'applyInitialDefaults(hints: request.panels, previewRatio: initialSplitRatio, showEditorNavigation) on load and on SDK switch', ['app', 215], ['hints', 'nav']),
   DE('s_large', 'c_panels', 'prop', 'isSmallScreen (ctor) + updateScreenSize() in the same setState: second copy of the screen size', ['app', 394], ['screen']),
-  DE('s_an', 'c_an', 'prop', 'AnalyzerConfiguration(enabled: _enableAnalyzer) wraps the whole tree', ['app', 787], ['analyzer']),
+  DE('s_an', 'c_an', 'prop', 'AnalyzerConfiguration(enabled: _enableAnalyzer) wraps the whole tree', ['app', 786], ['analyzer']),
 
   DE('s_embed', 'w_appbar', 'prop', 'PanelVisibility(visible: !_isEmbedMode)', ['app', 910], ['embed']),
   DE('s_large', 'w_appbar', 'prop', 'AppBar.isSmallScreen', ['app', 912], ['screen']),
@@ -1036,8 +1038,9 @@ const DF_EDGES = [
   DE('w_wl', 'n_pvsplit', 'prop', '_PreviewSplitListenable(previewListenable, isLargeScreen, showOutput) · canCollapseRight · keepHiddenPaneLaidOut · min/max by mode', ['wl', 71], ['controller', 'screen', 'tab', 'embed']),
   DE('n_ftsplit', 'n_pvsplit', 'slot', 'right: workspace content (inert while the drawer is open)', ['wl', 62], ['screen']),
   DE('n_ftpanel', 'l_ft', 'slot', 'child: fileTree (from WorkspaceLayout.fileTree)', ['wl', 61], []),
+  DE('n_ftsplit', 'l_ft', 'inherited', 'SplitPanel.of → isPanelCollapsed (rail), canCollapse, collapse()/expand()', ['ftv', 155], ['controller', 'screen']),
   DE('n_pvsplit', 'l_shell', 'slot', 'left: editor (from WorkspaceLayout.editor)', ['wl', 84], []),
-  DE('n_pvsplit', 'l_prev', 'inherited', 'right: preview · SplitPanel.of → isPanelCollapsed (rail), canCollapse, collapse()/expand()', ['prev', 143], ['controller', 'screen']),
+  DE('n_pvsplit', 'l_prev', 'inherited', 'right: preview · SplitPanel.of → isPanelCollapsed (rail), canCollapse, collapse()/expand()', ['prev', 144], ['controller', 'screen']),
 
   DE('c_panels', 'l_shell', 'prop', 'panelController: _panels (passed by App, not through WorkspaceLayout)', ['app', 860], ['controller']),
   DE('l_shell', 'n_nav', 'listen', 'editorNavigationListenable + openTabs.length > 1 · layoutListenable → tab bar only on large screens', ['shell', 75], ['controller', 'nav', 'screen']),
@@ -1053,12 +1056,14 @@ const DF_EDGES = [
   DE('w_stb', 's_tab', 'cb', 'onTabSelected → closeSmallScreenFileTree + setState(tab)', ['app', 926], ['tab']),
   DE('w_stb', 'c_panels', 'cb', 'onToggleFileTree: _panels.toggleFileTree (also in embeds → bug)', ['app', 925], ['controller']),
   DE('n_ftsplit', 'c_panels', 'cb', 'onStateChanged: updateFileTree', ['wl', 56], ['controller']),
-  DE('n_ftpanel', 'c_panels', 'cb', 'Escape · backdrop click → closeSmallScreenFileTree', ['wl', 237], ['controller']),
+  DE('n_ftpanel', 'c_panels', 'cb', 'Escape → closeSmallScreenFileTree', ['wl', 237], ['controller']),
+  DE('w_wl', 'c_panels', 'cb', 'backdrop click → closeSmallScreenFileTree', ['wl', 99], ['controller']),
   DE('n_pvsplit', 'c_panels', 'cb', 'onStateChanged: updatePreview', ['wl', 76], ['controller']),
   DE('l_ft', 'c_panels', 'cb', 'onFileOpened → closeSmallScreenFileTree', ['app', 1033], ['controller']),
   DE('l_ft', 's_tab', 'cb', 'onFileOpened → tab = code', ['app', 1035], ['tab']),
-  DE('l_prev', 's_tab', 'cb', 'onOpenConsole → _openConsole → tab = code, then OpenConsoleEvent', ['app', 1070], ['tab']),
-  DE('l_prev', 'c_panels', 'cb', 'preview start (App listener _onPreviewStateChanged) → expandPreview, tab = output', ['app', 404], ['controller', 'tab']),
+  DE('l_prev', 's_tab', 'cb', 'onOpenConsole → _openConsole (App also calls it after a failed pub get, app.dart:583) → tab = code, then OpenConsoleEvent', ['app', 1070], ['tab']),
+  DE('l_prev', 'c_panels', 'cb', 'preview start (App listener _onPreviewStateChanged) → expandPreview; closeSmallScreenFileTree if small and tab ≠ output', ['app', 404], ['controller']),
+  DE('l_prev', 's_tab', 'cb', 'preview start (App listener _onPreviewStateChanged) → tab = output', ['app', 408], ['tab']),
   DE('n_bsplit', 'c_panels', 'cb', 'onStateChanged: updateBottomSplit', ['shell', 123], ['controller']),
   DE('l_bp', 'c_panels', 'cb', 'openBottomPanel / collapseBottomPanel · OpenConsoleEvent → openBottomPanel(console)', ['bp', 93], ['controller']),
 ];
@@ -1073,11 +1078,11 @@ const DF_TRACES = [
   { k: 'analyzer', l: 'Analyzer' },
 ];
 const DF_NOTES = [
-  'Screen size has two sources of truth: AppBar, Footer, SmallScreenTabBar and PreviewContainer get <code>_isLargeScreen</code> as a prop; WorkspaceLayout, EditorShell and _FileTreePanel listen to <code>panels.layoutListenable</code>. Footer adds a third breakpoint of its own.',
+  'Screen size has two sources of truth: App passes <code>_isLargeScreen</code> to AppBar and Footer and uses it to mount SmallScreenTabBar and to pick the initial device mode of PreviewContainer; WorkspaceLayout, EditorShell and _FileTreePanel listen to <code>panels.layoutListenable</code>. Footer adds a breakpoint of its own (&lt; 500 px).',
   'Mode works the same way: <code>_isEmbedMode</code> drives AppBar/Footer visibility, the preview device mode and showEditorNavigation, while <code>panels.mode</code> drives hint resolution and the split limits in WorkspaceLayout.',
-  'The controller is passed wide, not deep: App builds EditorShell, BottomPanel, FileTreeView and PreviewContainer itself and hands them down as slots, so <code>_panels</code> goes straight from App to each of them. WorkspaceLayout only drills into its own internals (_FileTreePanel, _PreviewSplitListenable).',
-  'The Code/Output tab is not part of the controller although it overrides the preview split: <code>_selectedSmallScreenTab</code> lives in App, reaches WorkspaceLayout as <code>showOutput</code>, and is written by five callbacks.',
-  'BottomPanel and PreviewContainer reach the layout through two side channels: <code>SplitPanel.of(context)</code> (collapse/expand, rail) and <code>AnalyzerConfiguration.isEnabledOf</code>. Neither shows up in their constructors.',
+  'The controller is passed wide, not deep: App builds EditorShell, BottomPanel, FileTreeView and PreviewContainer itself and hands them down as slots, so <code>_panels</code> goes straight from App to WorkspaceLayout, EditorShell and BottomPanel (FileTreeView and PreviewContainer never get it). WorkspaceLayout only drills into its own internals (_FileTreePanel, _PreviewSplitListenable).',
+  'The Code/Output tab is not part of the controller although it overrides the preview split: <code>_selectedSmallScreenTab</code> lives in App, reaches WorkspaceLayout as <code>showOutput</code>, and is written in four places (tab bar, file open, open console, preview start).',
+  'The slots reach the layout through two side channels that do not show up in their constructors: <code>SplitPanel.of(context)</code> (FileTreeView and PreviewContainer: collapse/expand, rail; BottomPanel: canCollapse) and <code>AnalyzerConfiguration.isEnabledOf</code> (BottomPanel and BottomPanelTabs).',
 ];
 function dfLayout() {
   const byId = {};
@@ -1196,7 +1201,7 @@ const BUGS = [
 const FIXED = [
   { t: 'Problems/console hints were ignored in embed compact', p: 'Fixed in #4248: _buildEmbedLayout now always calls _resolveBottomPanel.', w: [W('hints', 65, 'PanelHints._buildEmbedLayout')] },
   { t: 'appbar / statusbar / tabs were configurable through panels=', p: 'Removed in #4299. AppBar and StatusBar follow !_isEmbedMode directly, tabs/breadcrumbs follow showEditorNavigation.', w: [W('query', 380, 'enum WorkspacePanel')] },
-  { t: 'AppBar.isEmbedMode was dead code', p: 'The unused parameter and its switch branches are gone. AppBar only takes isSmallScreen and onSelectExample.', w: [W('appbar', 80, 'AppBar.build')] },
+  { t: 'AppBar.isEmbedMode was dead code', p: 'The unused parameter and its switch branches are gone. AppBar only takes isSmallScreen and onSelectExample.', w: [W('appbar', 69, 'AppBar.build')] },
 ];
 const bugsHTML = () => `<h2>Known bugs in the current implementation <span class="caption">(fixed in the Proposal)</span></h2><div class="bugs">${
   BUGS.map((b) => `<div class="bug-item"><h4>${esc(b.t)}</h4><p>${esc(b.p)}</p><div class="where">${b.w.map(loc).join(' · ')}</div></div>`).join('')}</div>

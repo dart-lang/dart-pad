@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layout Refactor Explorer · dartpad_frontend</title>
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --surface2: #eef1f5; --text: #1a1f26; --muted: #5b6573; --line: #d5dae2; --line2: #aab2be;
+  --accent: #0b6bcb; --accent-bg: #e1effd; --accent-line: #7fb4ee;
+  --warn: #7a4e00; --warn-bg: #fff1cf; --warn-line: #e8c46a;
+  --c-appbar: #d8e6fb; --c-status: #e3e6eb; --c-tree: #d9f0e1; --c-editor: #ffffff; --c-nav: #d5eeee;
+  --c-bottom: #fde3c8; --c-preview: #e7d9f7; --c-tab: #f1f3f6;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1116; --surface: #161b22; --surface2: #1e242d; --text: #e5e9ef; --muted: #97a1af; --line: #2d3541; --line2: #4a5565;
+    --accent: #5ea4ff; --accent-bg: #112d4d; --accent-line: #2f6db8;
+    --warn: #f0c46a; --warn-bg: #352a0b; --warn-line: #6b5415;
+    --c-appbar: #1b3355; --c-status: #29303a; --c-tree: #18382a; --c-editor: #1a2029; --c-nav: #163838;
+    --c-bottom: #4a301a; --c-preview: #35264e; --c-tab: #232a34;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+code, .mono { font-family: var(--mono); }
+header.top { padding: 20px 24px 8px; max-width: 1500px; margin: 0 auto; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 0 0 10px; }
+.sub { color: var(--muted); margin: 0; max-width: 100ch; }
+main { max-width: 1500px; margin: 0 auto; padding: 0 24px 60px; }
+section { margin-top: 22px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+
+/* ---------- controls ---------- */
+.controls { display: grid; gap: 12px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; min-width: 92px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.chip-btn { border: 1px solid var(--line); background: var(--surface2); border-radius: 999px; padding: 3px 11px; font-size: 13px; }
+.chip-btn:hover { border-color: var(--accent-line); }
+.chip-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.matrix { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; flex: 1; }
+.mrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px 4px 10px; background: var(--surface); }
+.mrow code { font-size: 12.5px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface2); padding: 2px 9px; font-family: var(--mono); font-size: 12.5px; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button.on-minus { background: #c0392b; color: #fff; }
+.seg button.on-plus { background: #1e8e50; color: #fff; }
+.seg button.on-none { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+.toggle { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; background: var(--surface); cursor: pointer; user-select: none; }
+.toggle input { accent-color: var(--accent); }
+.toggle small { color: var(--muted); }
+.caption { color: var(--muted); font-size: 12.5px; }
+
+/* ---------- views ---------- */
+.views { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.view { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; cursor: pointer; }
+.view.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+.view h3 { margin: 0; font-size: 13.5px; display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.view h3 small { color: var(--muted); font-weight: 400; }
+.view .pick { font-size: 11.5px; color: var(--accent); white-space: nowrap; }
+.frame { margin-top: 8px; border: 1.5px solid var(--text); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; background: var(--surface2); position: relative; }
+.frame.large { height: 290px; }
+.frame.small { height: 360px; width: min(230px, 100%); margin-left: auto; margin-right: auto; border-radius: 18px; }
+.p { border: 1px solid var(--line); border-radius: 3px; padding: 3px 6px; font-size: 11.5px; line-height: 1.25; overflow: hidden; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.p b { font-weight: 600; }
+.p i { color: var(--muted); font-style: normal; font-size: 10.5px; }
+.p.appbar { background: var(--c-appbar); flex: 0 0 auto; flex-direction: row; justify-content: space-between; }
+.p.status { background: var(--c-status); flex: 0 0 auto; flex-direction: row; justify-content: space-between; }
+.p.tree { background: var(--c-tree); }
+.p.editor { background: var(--c-editor); flex: 1 1 0; min-height: 0; }
+.p.nav { background: var(--c-nav); flex: 0 0 auto; }
+.p.preview { background: var(--c-preview); }
+.p.bottom { background: var(--c-bottom); padding: 0; gap: 0; }
+.bhead { display: flex; gap: 4px; align-items: center; padding: 2px 4px; }
+.bhead i { margin-left: auto; }
+.tab { padding: 0 5px; border-radius: 3px; background: var(--c-tab); border: 1px solid var(--line); font-size: 10.5px; }
+.tab.act { background: var(--text); color: var(--bg); border-color: var(--text); }
+.bbody { flex: 1; padding: 2px 6px; border-top: 1px solid var(--line); font-size: 10.5px; color: var(--muted); }
+.rail { flex: 0 0 22px; writing-mode: vertical-rl; align-items: center; padding: 4px 2px; }
+.work { flex: 1; display: flex; min-height: 0; gap: 2px; padding: 2px; position: relative; }
+.shell { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.work > .p.tree { flex: 0 0 24%; }
+.work > .p.preview { flex: 0 0 32%; }
+.tabbar { display: flex; gap: 0; align-items: center; background: var(--surface); border-bottom: 1px solid var(--line); flex: 0 0 auto; }
+.tabbar button { border: 0; background: transparent; padding: 5px 10px; font-size: 12px; border-bottom: 2px solid transparent; }
+.tabbar button.act { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
+.tabbar .folder { border-right: 1px solid var(--line); }
+.tabbar .folder.act { background: var(--c-tree); color: var(--text); }
+.drawer { position: absolute; z-index: 3; top: 0; bottom: 0; left: 0; width: 67%; background: var(--c-tree); border: 1px solid var(--line); box-shadow: 4px 0 12px rgba(0,0,0,.25); padding: 6px; font-size: 11.5px; }
+.backdrop { position: absolute; inset: 0; z-index: 2; background: rgba(0,0,0,.35); }
+.tray { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 11.5px; color: var(--muted); }
+.ghost { border: 1px dashed var(--muted); border-radius: 4px; padding: 0 6px; text-decoration: line-through; opacity: .85; }
+.note { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-line); border-radius: 6px; padding: 3px 8px; font-size: 12px; }
+.notes { display: grid; gap: 4px; margin-top: 6px; }
+.legend { font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--line); vertical-align: -2px; margin-right: 4px; }
+
+/* ---------- decision ladder ---------- */
+.panel-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.cmp { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--surface2); cursor: pointer; }
+.cmp.sel { border-color: var(--accent); background: var(--accent-bg); }
+.cmp small { display: block; color: var(--muted); font-size: 11.5px; }
+.cmp b { font-size: 13px; }
+.files { font-size: 12px; color: var(--muted); margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+ol.flow { list-style: none; margin: 0; padding: 0; }
+.fl { position: relative; padding: 0 0 14px 40px; }
+.fl::before { content: ""; position: absolute; left: 14px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.fl.reached::before { background: var(--accent); }
+.fl:last-child::before { bottom: auto; height: 22px; }
+.dot { position: absolute; left: 4px; top: 6px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--surface); border: 2px solid var(--line); color: var(--muted); z-index: 1; }
+.fl.reached .dot { border-color: var(--accent); color: var(--accent); }
+.fl.skipped .dot { opacity: .5; }
+.stage-h { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 0 0 6px 40px; position: relative; list-style: none; }
+.stage-h::before { content: ""; position: absolute; left: 14px; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.stage-h.dim::before { background: var(--line); }
+.stage-h span { display: inline-block; background: var(--surface2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 8px; }
+.node { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 10px 12px; }
+.fl.reached .node { border-color: var(--accent-line); }
+.fl.skipped .node { opacity: .5; background: var(--surface2); }
+.q { font-weight: 600; margin-bottom: 4px; }
+.q::before { content: "◆ "; color: var(--accent); }
+.fl.skipped .q::before { color: var(--muted); }
+.where { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.loc { font-family: var(--mono); font-size: 11.5px; border: 1px solid var(--line); background: var(--surface2); border-radius: 5px; padding: 0 6px; }
+button.loc:hover { border-color: var(--accent-line); color: var(--accent); }
+.branches { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.br { border: 1.5px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; color: var(--muted); background: var(--surface); }
+.br.on { border-color: var(--accent); background: var(--accent-bg); color: var(--text); font-weight: 600; box-shadow: 0 0 0 3px var(--accent-bg), 0 0 14px -2px var(--accent); }
+.br.on::before { content: "▶ "; color: var(--accent); }
+.nodenote { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.skipwhy { margin-top: 6px; font-size: 12px; color: var(--warn); }
+.result { border: 2px solid var(--accent); background: var(--accent-bg); border-radius: 10px; padding: 8px 12px; font-weight: 600; }
+
+/* ---------- flowchart ---------- */
+.chart-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface2); padding: 8px; }
+svg.chart { display: block; width: 100%; min-width: 820px; height: auto; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.chart .e { fill: none; stroke: var(--line2); stroke-width: 1.4; }
+.chart .e.on { stroke: var(--accent); stroke-width: 3.2; }
+.chart .el { font-size: 11px; fill: var(--muted); paint-order: stroke; stroke: var(--surface2); stroke-width: 4px; text-anchor: middle; }
+.chart .el.on { fill: var(--accent); font-weight: 700; }
+.chart .n { fill: var(--surface); stroke: var(--line2); stroke-width: 1.3; }
+.chart .nt { font-size: 12px; fill: var(--muted); text-anchor: middle; }
+.chart .nl { font-size: 10px; fill: var(--muted); text-anchor: middle; font-family: var(--mono); opacity: .85; }
+.chart g.on .n { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 2.6; }
+.chart g.on .nt { fill: var(--text); font-weight: 600; }
+.chart g.start .n, .chart g.res .n { stroke-width: 1.8; }
+.chart g.dim { opacity: .62; }
+.chart .m-on { fill: var(--accent); }
+.chart .m-off { fill: var(--line2); }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0 0; font-size: 12.5px; color: var(--muted); align-items: center; }
+.chart-legend svg { vertical-align: middle; }
+
+/* ---------- findings ---------- */
+.finds { display: grid; gap: 10px; counter-reset: f; }
+.find { border: 1px solid var(--line); border-left: 4px solid var(--warn-line); border-radius: 8px; padding: 8px 12px; background: var(--surface); }
+.find h4 { margin: 0 0 3px; font-size: 13.5px; }
+.find h4::before { counter-increment: f; content: counter(f) ". "; color: var(--muted); }
+.find p { margin: 0 0 4px; color: var(--muted); }
+.find .where { margin: 4px 0 0; }
+/* ---------- data flow ---------- */
+svg.df { display: block; width: 100%; min-width: 1100px; height: auto; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.df .lane { fill: var(--surface); stroke: var(--line); stroke-dasharray: 3 4; }
+.df .lane-t { font-size: 11px; fill: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.df .e { fill: none; stroke: var(--line2); stroke-width: 1.2; opacity: .45; }
+.df .e.k-listen { stroke-dasharray: 7 4; }
+.df .e.k-inherited { stroke-dasharray: 2 4; stroke-linecap: round; }
+.df .e.k-slot { stroke-dasharray: 12 4 2 4; }
+.df .e.k-cb { stroke: var(--warn-line); }
+.df .e.on { stroke: var(--accent); stroke-width: 2.6; opacity: 1; }
+.df .e.k-cb.on { stroke: #d9822b; }
+.df .n { fill: var(--surface); stroke: var(--line2); stroke-width: 1.2; }
+.df g.node { cursor: pointer; }
+.df g.node.on .n { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 2.2; }
+.df g.node.sel .n { stroke-width: 3.4; }
+.df g.node.dim { opacity: .45; }
+.df .nt { font-size: 12px; fill: var(--text); text-anchor: middle; }
+.df .nt.b { font-weight: 600; font-family: var(--mono); font-size: 11.5px; }
+.df .nl { font-size: 10px; fill: var(--muted); text-anchor: middle; font-family: var(--mono); }
+.df .m-on { fill: var(--accent); } .df .m-off { fill: var(--line2); } .df .m-cb { fill: #d9822b; }
+.df-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
+.df-table th { text-align: left; color: var(--muted); font-weight: 500; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--line); padding: 4px 6px; }
+.df-table td { border-bottom: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
+.df-table td.mono { white-space: nowrap; }
+.kind { display: inline-block; font-size: 11px; border-radius: 4px; padding: 0 6px; border: 1px solid var(--line); background: var(--surface2); white-space: nowrap; }
+.kind.k-cb { border-color: var(--warn-line); background: var(--warn-bg); color: var(--warn); }
+.kind.k-listen, .kind.k-inherited { border-color: var(--accent-line); background: var(--accent-bg); color: var(--accent); }
+[hidden] { display: none !important; }
+:root { --bug: #9b1c14; --bug-bg: #fde8e6; --bug-line: #e5a29c; --fix: #14612f; --fix-bg: #e0f5e8; }
+@media (prefers-color-scheme: dark) { :root { --bug: #ff9d93; --bug-bg: #3a1612; --bug-line: #7a2b24; --fix: #7fdca0; --fix-bg: #12301f; } }
+.pages { display: inline-flex; margin-top: 12px; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface); }
+.pages button { border: 0; background: transparent; padding: 5px 20px; font-size: 13.5px; }
+.pages button.active { background: var(--accent); color: #fff; font-weight: 600; }
+.note.bug { background: var(--bug-bg); color: var(--bug); border-color: var(--bug-line); font-weight: 600; }
+.note.fixed { background: var(--fix-bg); color: var(--fix); border-color: var(--fix); }
+.tabbar .folder.bug { outline: 2px solid var(--bug); outline-offset: -2px; }
+.seg button:disabled { opacity: .3; cursor: not-allowed; }
+.bugs { display: grid; gap: 8px; }
+.bug-item { border: 1px solid var(--bug-line); border-left: 4px solid var(--bug); border-radius: 8px; padding: 8px 12px; background: var(--surface); }
+.bug-item h4 { margin: 0 0 3px; font-size: 13.5px; color: var(--bug); }
+.bug-item p { margin: 0 0 4px; color: var(--muted); }
+.bug-item .where { margin: 4px 0 0; }
+.rules { display: grid; gap: 3px; }
+.rules .caption::before { content: "• "; }
+.bugs .find h4::before { content: none; }
+/* ---------- additions for this page ---------- */
+.work.core { outline: 2px dashed var(--accent); outline-offset: -1px; border-radius: 4px; padding: 4px; }
+.loc.to { border-color: var(--accent-line); background: var(--accent-bg); color: var(--accent); }
+.map td { padding: 7px 6px; }
+.map .loc { display: inline-block; margin: 1px 0; }
+svg.chart { max-width: 1000px; margin: 0 auto; }
+.ghost { text-decoration: none; }
+.tscroll { overflow-x: auto; }
+.tscroll table { min-width: 720px; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Layout Refactor Explorer · dartpad_frontend</h1>
+  <p class="sub">How layout decisions would work <b>after</b> the proposed refactor. Nothing here is implemented yet, and names marked “new” are suggestions. For today’s behavior, open the Panels explorer. E1 to E6 refer to the decisions in the refactoring proposal.</p>
+  <p class="sub" style="margin-top:6px;font-size:12.5px">Explorers: <b>After the refactor</b> · <a href="panel-explorer.html" style="color:var(--accent)">Panels (today)</a> · <a href="split-panel-explorer.html" style="color:var(--accent)">SplitPanel</a> · <a href="file-tree-explorer.html" style="color:var(--accent)">File tree</a></p>
+</header>
+<main>
+  <section class="card controls" id="controls"></section>
+  <section><div class="views" id="views"></div></section>
+  <section class="card" id="map"></section>
+  <section class="card" id="flow"></section>
+  <section class="card" id="chart"></section>
+  <section class="card" id="dataflow"></section>
+  <section class="card"><h2>What changes for users</h2><div class="rules">
+    <span class="caption" style="color:var(--text)">Embeds with several files in the URL: the Tab Bar and Breadcrumbs disappear once only one file is open. Today they stay.</span>
+    <span class="caption" style="color:var(--text)">First load in compact: the Switch Bar is there right away. Today it appears together with the project.</span>
+    <span class="caption" style="color:var(--text)">Run with an open drawer in compact: the drawer always closes. Today it stays open if Output is already selected.</span>
+    <span class="caption" style="color:var(--text)">Separate fix, not part of the refactor: compact embeds show 📁 only with <code>+filetree</code>. Turn on the “📁 fix” option to see it.</span>
+  </div></section>
+</main>
+<script>
+/* Drawing helpers shared with panel-explorer.html (copied, so each page stays self-contained). */
+const PANELS = [
+  { key: 'console', q: 'console' }, { key: 'problems', q: 'problems' }, { key: 'preview', q: 'preview' }, { key: 'fileTree', q: 'filetree' },
+];
+function parseHints(str) {
+  const map = new Map();
+  const ignored = [];
+  for (const raw of str.split(',')) {
+    const hint = raw.trim();
+    if (!hint) continue;
+    const panel = hint.length >= 2 && (hint[0] === '+' || hint[0] === '-') ? PANELS.find((p) => p.q === hint.slice(1)) : null;
+    if (!panel) { ignored.push(hint); continue; }
+    map.delete(panel.key); // move to the end: the last hint wins
+    map.set(panel.key, hint[0] === '+');
+  }
+  let preferred = null;
+  for (const [k, v] of map) if (v && (k === 'console' || k === 'problems')) preferred = k;
+  const h = { preferred, ignored, order: [...map] };
+  for (const p of PANELS) h[p.key] = map.has(p.key) ? map.get(p.key) : null;
+  return h;
+}
+const serialize = (h) => h.order.map(([k, v]) => (v ? '+' : '-') + PANELS.find((p) => p.key === k).q).join(',');
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const N = (id, kind, cx, y, text, o = {}) => ({ id, kind, cx, y, text, w: o.w || 190, loc: o.loc || null });
+const E = (a, b, label, on, o = {}) => ({ a, b, label, on: on || (() => true), ...o });
+
+function shapePath(n) {
+  const { x, y, w, h } = n;
+  return `M${x},${y + h / 2} L${x + 14},${y} L${x + w - 14},${y} L${x + w},${y + h / 2} L${x + w - 14},${y + h} L${x + 14},${y + h} Z`;
+}
+function edgeGeom(e, byId) {
+  const a = byId[e.a], b = byId[e.b];
+  const x1 = a.cx, y1 = a.y + a.h;
+  if (e.to === 'right') {
+    const x2 = b.x + b.w, y2 = b.y + b.h / 2;
+    return { d: `M${x1},${y1} L${x1},${y2} L${x2 + 3},${y2}`, lx: x1 + 6, ly: (y1 + y2) / 2, anchor: 'start' };
+  }
+  const x2 = b.cx, y2 = b.y;
+  const dy = Math.max(30, (y2 - y1) * 0.5);
+  return { d: `M${x1},${y1} C${x1},${y1 + dy} ${x2},${y2 - dy} ${x2},${y2 - 3}`, lx: (x1 + x2) / 2, ly: (y1 + y2) / 2 + 4, anchor: 'middle' };
+}
+function chartSVG(g) {
+  const maxX = Math.max(...g.nodes.map((n) => n.x + n.w)) + 24;
+  const maxY = Math.max(...g.nodes.map((n) => n.y + n.h)) + 24;
+  const minX = Math.min(0, ...g.nodes.map((n) => n.x - 24));
+  const edges = [...g.edges].sort((p, q) => (p.live ? 1 : 0) - (q.live ? 1 : 0));
+  const eHTML = edges.map((e) => {
+    const geo = edgeGeom(e, g.byId);
+    const on = !!e.live;
+    return `<path class="e ${on ? 'on' : ''}" d="${geo.d}" marker-end="url(#${on ? 'ar-on' : 'ar-off'})"/>` +
+      (e.label ? `<text class="el ${on ? 'on' : ''}" x="${geo.lx}" y="${geo.ly}" ${geo.anchor === 'start' ? 'text-anchor="start"' : ''}>${esc(e.label)}</text>` : '');
+  }).join('');
+  const nHTML = g.nodes.map((n) => {
+    const shape = n.kind === 'dec'
+      ? `<path class="n" d="${shapePath(n)}"/>`
+      : `<rect class="n" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${n.kind === 'start' || n.kind === 'res' ? 16 : 6}"/>`;
+    const text = n.lines.map((l, i) => `<text class="nt" x="${n.cx}" y="${n.y + (n.kind === 'dec' ? 4 : 0) + 20 + i * 15}">${esc(l)}</text>`).join('');
+    const lt = n.locText ? `<text class="nl" x="${n.cx}" y="${n.y + n.h - (n.kind === 'dec' ? 10 : 6)}">${esc(n.locText)}</text>` : '';
+    return `<g class="${n.kind} ${n.on ? 'on' : 'dim'}">${shape}${text}${lt}</g>`;
+  }).join('');
+  return `<svg class="chart" viewBox="${minX} -6 ${maxX - minX} ${maxY + 6}" role="img" aria-label="Decision flowchart">
+    <defs>
+      <marker id="ar-off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="m-off" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="ar-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="m-on" d="M0,0 L10,5 L0,10 z"/></marker>
+    </defs>${eHTML}${nHTML}</svg>`;
+}
+/* ---------- environment and layout rules after the refactor ----------
+   Nothing here exists in the code yet. Names marked "new" are proposals. */
+const VIEWS = [
+  { id: 'wide', name: 'Wide', sub: 'standalone, ≥ 866 px', embed: false, compact: false },
+  { id: 'embed-wide', name: 'Embed · Wide', sub: '≥ 866 px', embed: true, compact: false },
+  { id: 'compact', name: 'Compact', sub: 'standalone, < 866 px', embed: false, compact: true },
+  { id: 'embed-compact', name: 'Embed · Compact', sub: '< 866 px', embed: true, compact: true },
+];
+const ENV0 = { multi: false, narrow: false, mobile: false, treeFix: false, core: true };
+const fresh = () => ({ show: {}, drawer: {}, previewOpen: false, consoleOpen: false, log: '' });
+const ui = { hintStr: '', env: { ...ENV0 }, act: fresh(), view: 'wide', panel: 'tabBar', gpanel: 'nav', df: { trace: 'controller', node: null, cb: true } };
+const KEY = 'layout-refactor-explorer-v2';
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { Object.assign(ui, s); ui.env = { ...ENV0, ...s.env }; } } catch (_) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(ui)); } catch (_) {} };
+const ctxOf = (v) => ({ id: v.id, embed: v.embed, compact: v.compact, openFiles: ui.env.multi ? 2 : 1, narrow: ui.env.narrow && v.compact, mobile: ui.env.mobile, treeFix: ui.env.treeFix, side: ui.act.show[v.id] || 'code' });
+
+/* The controller: one function per query. */
+const rules = {
+  showAppBar: (c) => !c.embed,
+  showStatusBar: (c) => !c.embed,
+  showSwitchBar: (c) => c.compact,
+  showBreadcrumbs: (c) => !c.embed || c.openFiles > 1,
+  showTabBar: (c) => !c.compact && rules.showBreadcrumbs(c),
+  showFileTreeToggle: (c, h) => c.compact && (!c.treeFix || !c.embed || h.fileTree === true),
+};
+/* Initial panel states. Unchanged from PanelHints.resolve. */
+function initialTree(c, h) {
+  if (h.fileTree === true) return 'split';
+  if (h.fileTree === false) return c.embed || c.compact ? 'hidden' : 'collapsed';
+  return c.embed || c.compact ? 'hidden' : 'split';
+}
+const initialPreview = (c, h) => (h.preview === false ? (c.embed ? 'hidden' : 'collapsed') : 'split');
+function initialBottom(c, h) {
+  if (c.compact && !c.embed) return { state: 'collapsed', tab: 'problems' };
+  const side = (v) => (v === true ? 'expanded' : v === false ? (c.embed ? 'hidden' : 'collapsed') : c.embed ? 'collapsed' : 'expanded');
+  const cs = side(h.console), ps = side(h.problems);
+  const state = [cs, ps].includes('expanded') ? 'expanded' : [cs, ps].includes('collapsed') ? 'collapsed' : 'hidden';
+  return { state, tab: h.preferred || (cs !== ps ? (cs === state ? 'console' : 'problems') : 'problems') };
+}
+/* State shown right now: the initial state plus what the simulated actions changed. */
+function resolve(c, h) {
+  let tree = initialTree(c, h);
+  if (c.compact && ui.act.drawer[c.id] !== undefined) tree = ui.act.drawer[c.id] ? 'split' : 'hidden';
+  const preview = ui.act.previewOpen ? 'split' : initialPreview(c, h);
+  const bottom = ui.act.consoleOpen ? { state: 'expanded', tab: 'console' } : initialBottom(c, h);
+  bottom.shown = c.mobile ? 'console' : bottom.tab;
+  return {
+    tree, preview, bottom,
+    appBar: rules.showAppBar(c), statusBar: rules.showStatusBar(c), switchBar: rules.showSwitchBar(c),
+    breadcrumbs: rules.showBreadcrumbs(c), tabBar: rules.showTabBar(c), toggle: rules.showFileTreeToggle(c, h),
+    status: !c.compact ? 'full' : c.narrow ? 'short labels' : 'no links',
+  };
+}
+
+/* ---------- decision ladder ---------- */
+const STAGES = { 0: 'Inputs · App reports them', 1: 'Initial state · hints and defaults', 2: 'Decide · PanelLayoutController', 3: 'Render · components only display' };
+const S = (stage, q, tag, sym, branches, note) => ({ stage, q, tag, sym, branches, note });
+const B = (label, on) => ({ label, on: !!on });
+const sEmbed = (c) => S(0, 'isEmbed: embed=true in the URL?', 'changed', 'App → PanelLayoutController(isEmbed:)', [B('yes', c.embed), B('no', !c.embed)], 'Fixed for the lifetime of the page. For layout, the controller is the only source. App still reads the flag itself for persistence and the runtime.');
+const sCompact = (c) => S(0, 'isCompact: window narrower than 866 px?', 'changed', 'App (resize) → PanelLayoutController.updateScreenSize', [B('yes → compact', c.compact), B('no → wide', !c.compact)], 'Independent of isEmbed, so “embed and compact” is no longer lost in an enum.');
+const sFiles = (c) => S(0, 'How many files?', 'changed', 'fileCount · files in the URL while loading, then open tabs', [B('1', c.openFiles < 2), B('2 or more', c.openFiles > 1)], 'While the initial files are still opening, the count comes from the URL. Otherwise the Tab Bar would appear only with the second file and push the editor down.');
+const sHint = (key, v) => S(1, `Hint for “${key}” in panels=…?`, 'kept', 'PresentationParameters → PanelHints', [B(`+${key}`, v === true), B(`-${key}`, v === false), B('not set', v === null)]);
+const sRender = (on, sym, yes, no) => S(3, 'Render', 'new', sym, [B(yes, on), B(no, !on)]);
+const sView = (c) => S(2, 'Compact: Code or Output?', 'changed', 'PanelLayoutController · showCode() / showOutput()', [B('wide → both sides visible', !c.compact), B('Code', c.compact && c.side === 'code'), B('Output', c.compact && c.side === 'output')], 'Moves out of App. File open, console and tab clicks call showCode(), a run calls showOutput(). Both also close the drawer.');
+
+const PANELS_AFTER = [
+  { key: 'appBar', label: 'App Bar', graph: 'bars', f: (c, h, r) => ({
+    stages: [sEmbed(c), S(2, 'showAppBar', 'new', 'PanelLayoutController.showAppBar  =>  !isEmbed', [B('true', r.appBar), B('false', !r.appBar)]), sRender(r.appBar, 'AppContainer', 'AppBar', 'not in the DOM')],
+    result: r.appBar ? 'visible' : 'not built' }) },
+  { key: 'statusBar', label: 'Status Bar', graph: 'bars', f: (c, h, r) => ({
+    stages: [sEmbed(c), S(2, 'showStatusBar', 'new', 'PanelLayoutController.showStatusBar  =>  !isEmbed', [B('true', r.statusBar), B('false', !r.statusBar)]),
+      S(3, 'Own width?', 'changed', 'StatusBar · @container query', [B('≥ 866 px → full', r.statusBar && r.status === 'full'), B('500–865 px → no links', r.statusBar && r.status === 'no links'), B('< 500 px → short labels', r.statusBar && r.status === 'short labels'), B('not in the DOM', !r.statusBar)], 'Needs neither isCompact nor a resize listener. The 866 px threshold is shared with the App Bar menu, which takes over the links.')],
+    result: r.statusBar ? `visible · ${r.status}` : 'not built' }) },
+  { key: 'switchBar', label: 'Switch Bar', graph: 'bars', f: (c, h, r) => ({
+    stages: [sCompact(c), S(2, 'showSwitchBar', 'new', 'PanelLayoutController.showSwitchBar  =>  isCompact', [B('true', r.switchBar), B('false', !r.switchBar)], 'Shown from the first frame, not only once the project has loaded.'),
+      S(3, 'Which buttons?', 'changed', 'WorkspaceContainer → SwitchBar', [B('📁 + Code / Output', r.switchBar && r.toggle), B('Code / Output only', r.switchBar && !r.toggle), B('no Switch Bar', !r.switchBar)], c.treeFix ? 'With the 📁 fix, embeds need +filetree for the button.' : 'The refactor alone keeps showing 📁 in embeds. A separate PR fixes that; turn on “📁 fix” above to see it.')],
+    result: !r.switchBar ? 'not built' : r.toggle ? '📁 + Code / Output' : 'Code / Output' }) },
+  { key: 'tabBar', label: 'Tab Bar', graph: 'nav', f: (c, h, r) => ({
+    stages: [sEmbed(c), sCompact(c), sFiles(c), S(2, 'showTabBar', 'new', 'PanelLayoutController.showTabBar(fileCount:)  =>  !isCompact && showBreadcrumbs(fileCount:)', [B('true', r.tabBar), B('false', !r.tabBar)], 'Replaces the default computed in app.dart (load and SDK switch) and panel_defaults.dart, and the checks in EditorShell.'), sRender(r.tabBar, 'EditorContainer', 'EditorTabBar', 'not in the DOM')],
+    result: r.tabBar ? 'visible' : 'not built' }) },
+  { key: 'breadcrumbs', label: 'Breadcrumbs', graph: 'nav', f: (c, h, r) => ({
+    stages: [sEmbed(c), sFiles(c), S(2, 'showBreadcrumbs', 'new', 'PanelLayoutController.showBreadcrumbs(fileCount:)  =>  !isEmbed || fileCount > 1', [B('true', r.breadcrumbs), B('false', !r.breadcrumbs)], 'Changed for embeds: closing all but one file now hides them, even if the URL listed several files.'), sRender(r.breadcrumbs, 'EditorContainer', 'EditorBreadcrumbs', 'not in the DOM')],
+    result: r.breadcrumbs ? 'visible' : 'not built' }) },
+  { key: 'fileTree', label: 'File Tree', graph: 'fileTree', f: (c, h, r) => ({
+    stages: [sEmbed(c), sCompact(c), sHint('filetree', h.fileTree),
+      S(1, 'Initial state', 'kept', 'PanelHints.resolve', [B('Split', initialTree(c, h) === 'split'), B('LeftCollapsed', initialTree(c, h) === 'collapsed'), B('LeftHidden', initialTree(c, h) === 'hidden')]),
+      S(2, 'Current state', 'kept', 'PanelLayoutController.fileTree', [B('open', r.tree === 'split'), B('rail', r.tree === 'collapsed'), B('closed', r.tree === 'hidden')], 'In compact this is also the open state of the drawer (E4).'),
+      S(3, 'Wide or compact?', 'new', 'Drawer · always wraps the file tree', [B('wide → plain left pane', !c.compact), B('compact → overlay with backdrop, focus and Escape', c.compact)], 'Same place in the tree in both cases, and still mounted while closed. Expanded folders and a started rename survive (E2).')],
+    result: c.compact ? (r.tree === 'split' ? 'Drawer open' : 'Drawer closed') : { split: 'panel', collapsed: 'rail', hidden: 'hidden' }[r.tree] }) },
+  { key: 'preview', label: 'Preview', graph: 'preview', f: (c, h, r) => ({
+    stages: [sEmbed(c), sCompact(c), sHint('preview', h.preview),
+      S(1, 'Initial state', 'kept', 'PanelHints.resolve', [B('Split', initialPreview(c, h) === 'split'), B('RightCollapsed', initialPreview(c, h) === 'collapsed'), B('RightHidden', initialPreview(c, h) === 'hidden')]),
+      sView(c),
+      S(2, 'initialDeviceMode', 'new', 'PanelLayoutController.initialDeviceMode  =>  isEmbed || isCompact ? current : mobile', [B('current (Full size)', c.embed || c.compact), B('mobile', !c.embed && !c.compact)], 'Decided in app.dart today. Applies until the user picks a device.'),
+      S(3, 'What does the core show?', 'changed', 'WorkspaceContainer · stable core', [B('split', !c.compact && r.preview === 'split'), B('rail', !c.compact && r.preview === 'collapsed'), B('hidden', !c.compact && r.preview === 'hidden'), B('fills the core', c.compact && c.side === 'output'), B('hidden, stays mounted', c.compact && c.side === 'code')], 'The iframe keeps its place in the tree in every case, so the running app survives (E2).')],
+    result: c.compact ? (c.side === 'output' ? 'fills the core' : 'mounted, hidden') : { split: 'split', collapsed: 'rail', hidden: 'hidden' }[r.preview] }) },
+  { key: 'bottom', label: 'Bottom Panel', graph: 'bottom', f: (c, h, r) => {
+    const i = initialBottom(c, h), ign = c.compact && !c.embed;
+    return {
+      stages: [sEmbed(c), sCompact(c), sHint('console', h.console), sHint('problems', h.problems),
+        S(1, 'Initial state', 'kept', 'PanelHints.resolve', [B('Expanded', i.state === 'expanded'), B('Collapsed', i.state === 'collapsed'), B('Hidden', i.state === 'hidden')], ign ? 'Standalone compact always starts collapsed and ignores both hints.' : 'The more visible of the two tabs wins. The last positive hint selects the tab.'),
+        sView(c),
+        S(3, 'Analyzer enabled?', 'kept', 'BottomPanel · AnalyzerConfiguration', [B('yes → Problems + Console', !c.mobile), B('no (mobile browser) → Console only', c.mobile)], 'Not part of this refactoring.'),
+        S(3, 'Where does it sit?', 'changed', 'WorkspaceContainer · below EditorContainer', [B('visible below the editor', !(c.compact && c.side === 'output') && r.bottom.state !== 'hidden'), B('hidden together with the editor side', c.compact && c.side === 'output'), B('hidden by its state', !(c.compact && c.side === 'output') && r.bottom.state === 'hidden')], 'No longer nested inside EditorShell (E5).')],
+      result: c.compact && c.side === 'output' ? 'not visible under Output' : r.bottom.state === 'hidden' ? 'hidden' : `${r.bottom.state} · ${r.bottom.shown}` };
+  } },
+];
+
+/* ---------- flowcharts ---------- */
+const GRAPH_TABS = [{ key: 'nav', label: 'Tab Bar + Breadcrumbs' }, { key: 'bars', label: 'App Bar, Status Bar, Switch Bar' }, { key: 'fileTree', label: 'File Tree' }, { key: 'preview', label: 'Preview' }, { key: 'bottom', label: 'Bottom Panel' }];
+const GRAPHS = {
+  nav: () => ({
+    nodes: [
+      N('s', 'start', 480, 10, 'fileCount, isEmbed,\nisCompact'),
+      N('d1', 'dec', 480, 110, 'not an embed, or\nmore than 1 file?', { w: 230, loc: 'showBreadcrumbs' }),
+      N('b', 'proc', 300, 260, 'EditorBreadcrumbs'),
+      N('n', 'res', 760, 260, 'neither is built'),
+      N('d2', 'dec', 300, 360, 'isCompact?', { loc: 'showTabBar' }),
+      N('t', 'res', 150, 490, 'plus EditorTabBar'),
+      N('nt', 'res', 450, 490, 'breadcrumbs only'),
+    ],
+    edges: [E('s', 'd1'), E('d1', 'b', 'yes', (c) => c.r.breadcrumbs), E('d1', 'n', 'no', (c) => !c.r.breadcrumbs), E('b', 'd2'), E('d2', 't', 'wide', (c) => !c.ctx.compact), E('d2', 'nt', 'compact', (c) => c.ctx.compact)],
+  }),
+  bars: () => ({
+    nodes: [
+      N('s', 'start', 620, 10, 'PanelLayoutController', { w: 210 }),
+      N('de', 'dec', 380, 100, 'isEmbed?', { w: 210, loc: 'showAppBar · showStatusBar' }),
+      N('dc', 'dec', 1000, 100, 'isCompact?', { loc: 'showSwitchBar' }),
+      N('on', 'proc', 270, 230, 'AppBar + StatusBar'), N('off', 'res', 560, 230, 'neither is built'),
+      N('sw', 'res', 890, 230, 'SwitchBar'), N('nsw', 'res', 1110, 230, 'no SwitchBar'),
+      N('dw', 'dec', 270, 330, 'StatusBar: own width?', { w: 210, loc: '@container query' }),
+      N('f3', 'res', 90, 460, 'full\n(≥ 866 px)', { w: 160 }), N('f2', 'res', 270, 460, 'no links\n(500–865 px)', { w: 160 }), N('f1', 'res', 450, 460, 'short labels\n(< 500 px)', { w: 160 }),
+    ],
+    edges: [E('s', 'de'), E('s', 'dc'), E('de', 'on', 'no', (c) => !c.ctx.embed), E('de', 'off', 'yes', (c) => c.ctx.embed), E('dc', 'sw', 'yes', (c) => c.ctx.compact), E('dc', 'nsw', 'no', (c) => !c.ctx.compact), E('on', 'dw'),
+      E('dw', 'f3', '', (c) => c.r.status === 'full'), E('dw', 'f2', '', (c) => c.r.status === 'no links'), E('dw', 'f1', '', (c) => c.r.status === 'short labels')],
+  }),
+  fileTree: () => ({
+    nodes: [
+      N('s', 'start', 520, 10, 'hint, default\nor a later action'),
+      N('d1', 'dec', 520, 100, 'current state?', { w: 230, loc: 'PanelLayoutController.fileTree' }),
+      N('split', 'proc', 240, 220, 'Split'), N('coll', 'proc', 520, 220, 'LeftCollapsed'), N('hid', 'proc', 800, 220, 'LeftHidden'),
+      N('d2', 'dec', 520, 320, 'isCompact?', { loc: 'Drawer' }),
+      N('dw', 'dec', 260, 440, 'wide: state?'), N('dc', 'dec', 860, 440, 'compact: state?', { loc: 'Drawer(isOpen:)' }),
+      N('o1', 'res', 90, 570, 'left pane', { w: 160 }), N('o2', 'res', 265, 570, 'narrow rail', { w: 160 }), N('o3', 'res', 440, 570, 'not visible', { w: 160 }),
+      N('o4', 'res', 760, 570, 'Drawer open'), N('o5', 'res', 970, 570, 'Drawer closed'),
+    ],
+    edges: [E('s', 'd1'), E('d1', 'split', '', (c) => c.r.tree === 'split'), E('d1', 'coll', '', (c) => c.r.tree === 'collapsed'), E('d1', 'hid', '', (c) => c.r.tree === 'hidden'), E('split', 'd2'), E('coll', 'd2'), E('hid', 'd2'),
+      E('d2', 'dw', 'wide', (c) => !c.ctx.compact), E('d2', 'dc', 'compact', (c) => c.ctx.compact),
+      E('dw', 'o1', 'Split', (c) => c.r.tree === 'split'), E('dw', 'o2', 'Collapsed', (c) => c.r.tree === 'collapsed'), E('dw', 'o3', 'Hidden', (c) => c.r.tree === 'hidden'),
+      E('dc', 'o4', 'Split', (c) => c.r.tree === 'split'), E('dc', 'o5', 'Hidden', (c) => c.r.tree !== 'split')],
+  }),
+  preview: () => ({
+    nodes: [
+      N('s', 'start', 520, 10, 'hint, default\nor a later action'),
+      N('d1', 'dec', 520, 100, 'isCompact?', { loc: 'PanelLayoutController' }),
+      N('dw', 'dec', 280, 230, 'wide: preview state?', { w: 210, loc: 'preview' }), N('dc', 'dec', 830, 230, 'Code or Output?', { w: 210, loc: 'showCode() / showOutput()' }),
+      N('o1', 'res', 100, 370, 'split next to\nthe editor', { w: 170 }), N('o2', 'res', 285, 370, 'narrow rail', { w: 170 }), N('o3', 'res', 470, 370, 'hidden', { w: 170 }),
+      N('o4', 'res', 730, 370, 'fills the core'), N('o5', 'res', 950, 370, 'hidden,\nstays mounted'),
+    ],
+    edges: [E('s', 'd1'), E('d1', 'dw', 'wide', (c) => !c.ctx.compact), E('d1', 'dc', 'compact', (c) => c.ctx.compact),
+      E('dw', 'o1', 'Split', (c) => c.r.preview === 'split'), E('dw', 'o2', 'Collapsed', (c) => c.r.preview === 'collapsed'), E('dw', 'o3', 'Hidden', (c) => c.r.preview === 'hidden'),
+      E('dc', 'o4', 'Output', (c) => c.ctx.side === 'output'), E('dc', 'o5', 'Code', (c) => c.ctx.side === 'code')],
+  }),
+  bottom: () => ({
+    nodes: [
+      N('s', 'start', 500, 10, 'project load'),
+      N('d0', 'dec', 500, 90, 'compact and\nnot an embed?', { loc: 'PanelHints.resolve' }),
+      N('def', 'proc', 260, 230, 'Collapsed · Problems\n(hints ignored)'), N('comb', 'proc', 740, 230, 'combine console and\nproblems hints'),
+      N('d1', 'dec', 500, 340, 'compact and Output?', { w: 210, loc: 'showCode() / showOutput()' }),
+      N('d2', 'dec', 330, 460, 'bottom state?', { w: 210, loc: 'PanelLayoutController.bottom' }), N('o0', 'res', 820, 460, 'hidden together\nwith the editor side'),
+      N('o1', 'res', 140, 590, 'tabs + content', { w: 170 }), N('o2', 'res', 330, 590, 'tab bar only', { w: 170 }), N('o3', 'res', 520, 590, 'not visible', { w: 170 }),
+    ],
+    edges: [E('s', 'd0'), E('d0', 'def', 'yes', (c) => c.ctx.compact && !c.ctx.embed), E('d0', 'comb', 'no', (c) => !(c.ctx.compact && !c.ctx.embed)), E('def', 'd1'), E('comb', 'd1'),
+      E('d1', 'd2', 'no', (c) => !(c.ctx.compact && c.ctx.side === 'output')), E('d1', 'o0', 'yes', (c) => c.ctx.compact && c.ctx.side === 'output'),
+      E('d2', 'o1', 'Expanded', (c) => c.r.bottom.state === 'expanded'), E('d2', 'o2', 'Collapsed', (c) => c.r.bottom.state === 'collapsed'), E('d2', 'o3', 'Hidden', (c) => c.r.bottom.state === 'hidden')],
+  }),
+};
+function evalGraph(key, ctx, h, r) {
+  const g = GRAPHS[key](), c = { ctx, h, r }, byId = {};
+  for (const n of g.nodes) {
+    n.lines = n.text.split('\n'); n.locText = n.loc;
+    n.h = n.lines.length * 15 + 16 + (n.loc ? 14 : 0) + (n.kind === 'dec' ? 8 : 0);
+    n.x = n.cx - n.w / 2; n.on = n.kind === 'start'; byId[n.id] = n;
+  }
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const e of g.edges) if (!e.live && byId[e.a].on && e.on(c)) { e.live = true; byId[e.b].on = true; changed = true; }
+  }
+  g.byId = byId;
+  return g;
+}
+
+/* ---------- decision map ---------- */
+const MAP = [
+  ['Embed or standalone', ['app.dart · _isEmbedMode', 'PanelLayoutController.mode'], 'PanelLayoutController.isEmbed', 'App keeps the flag for persistence and the runtime, not for layout.'],
+  ['Wide or compact', ['app.dart · _isLargeScreen', 'PanelLayoutController.layout', 'Footer · own window listener (< 500 px)'], 'PanelLayoutController.isCompact', 'The Status Bar uses a container query for its own width.'],
+  ['Code or Output', ['app.dart · _selectedSmallScreenTab, set in 4 places', 'WorkspaceLayout · _PreviewSplitListenable'], 'PanelLayoutController · showCode() / showOutput()'],
+  ['Tab Bar and Breadcrumbs', ['app.dart · on project load', 'app.dart · on SDK switch', 'panel_defaults.dart · fallback', 'EditorShell · open tabs, screen size'], 'PanelLayoutController · showTabBar / showBreadcrumbs'],
+  ['App Bar and Status Bar', ['app.dart · visible: !_isEmbedMode (twice)'], 'PanelLayoutController · showAppBar / showStatusBar'],
+  ['Switch Bar', ['app.dart · showNavigation && !_isLargeScreen'], 'PanelLayoutController.showSwitchBar'],
+  ['Which layout is built', ['WorkspaceLayout · checks spread through build', 'EditorShell · screen-size checks', 'app.dart · _buildAppBar'], 'WorkspaceContainer'],
+  ['Initial preview device', ['app.dart · _buildPreviewPanel'], 'PanelLayoutController.initialDeviceMode'],
+  ['Initial panel states', ['PanelHints + panel_defaults.dart'], 'PanelHints + panel_defaults.dart', 'Unchanged, except that the Tab Bar and Breadcrumbs default is dropped.'],
+];
+
+/* ---------- data flow ---------- */
+const DF_LANES = [
+  { y: 0, h: 92, t: 'Inputs' }, { y: 108, h: 92, t: 'App' }, { y: 216, h: 92, t: 'Single source of layout state' }, { y: 324, h: 92, t: 'Composition' },
+  { y: 432, h: 92, t: 'Inside AppContainer' }, { y: 540, h: 92, t: 'Inside WorkspaceContainer · stable core' }, { y: 648, h: 92, t: 'Panels' }, { y: 756, h: 92, t: 'Inside Drawer and EditorContainer' },
+];
+const DN = (id, lane, cx, title, sub, loc, w = 200) => ({ id, lane, cx, title, sub, loc, w });
+const DF_NODES = [
+  DN('in_embed', 0, 150, 'embed=true', 'URL', 'kept'), DN('in_hints', 0, 410, 'panels= · split=', 'URL', 'kept'), DN('in_width', 0, 670, 'window width', 'resize listener', 'kept'), DN('in_files', 0, 930, 'fileCount', 'URL while loading, then tabs', 'changed'), DN('in_ua', 0, 1260, 'userAgent', 'mobile browser?', 'kept'),
+  DN('app', 1, 410, 'App', 'project, session, runtime', 'changed', 420), DN('an', 1, 1260, 'AnalyzerConfiguration', 'InheritedComponent', 'kept', 210),
+  DN('ctrl', 2, 540, 'PanelLayoutController', 'isEmbed · isCompact · Code/Output · preview · fileTree · bottom · layout rules', 'changed', 640),
+  DN('appc', 3, 540, 'AppContainer', 'controller, session, project status, callbacks', 'new', 420),
+  DN('w_app', 4, 150, 'AppBar', 'showAppBar', 'changed'), DN('w_ws', 4, 640, 'WorkspaceContainer', 'arranges wide or compact', 'changed', 300), DN('w_st', 4, 1130, 'StatusBar', 'showStatusBar · own width', 'changed'),
+  DN('sw', 5, 150, 'SwitchBar', 'compact only, above the core', 'changed'), DN('fs', 5, 560, 'SplitPanel · outer', 'file tree | editor and preview', 'kept', 230), DN('core', 5, 980, 'SplitPanel · inner', 'editor side | preview', 'kept', 230),
+  DN('dr', 6, 330, 'Drawer', 'active in compact only', 'new'), DN('ed', 6, 720, 'EditorContainer', 'without the bottom panel', 'changed'), DN('bp', 6, 980, 'BottomPanel', 'below the editor', 'changed'), DN('pv', 6, 1250, 'PreviewContainer', 'iframe stays mounted', 'kept'),
+  DN('ft', 7, 230, 'FileTreeView', 'stays mounted', 'kept'), DN('tb', 7, 500, 'EditorTabBar', 'showTabBar', 'changed'), DN('bc', 7, 730, 'EditorBreadcrumbs', 'showBreadcrumbs', 'changed'), DN('cm', 7, 960, 'EditorStack', 'CodeMirror', 'kept'),
+];
+const DE = (a, b, kind, what, tr) => ({ a, b, kind, what, tr });
+const DF_EDGES = [
+  DE('in_embed', 'app', 'prop', 'QueryParameters.isEmbeddedUri', ['embed']),
+  DE('in_hints', 'app', 'prop', 'ProjectRequest.panels and initialSplitRatio', ['hints']),
+  DE('in_width', 'app', 'prop', 'One resize listener for the whole app', ['compact']),
+  DE('in_ua', 'an', 'prop', 'analyzerEnabledByDefault()', ['analyzer']),
+  DE('in_files', 'ed', 'prop', 'fileCount for showTabBar and showBreadcrumbs', ['nav']),
+  DE('app', 'ctrl', 'prop', 'isEmbed once, updateScreenSize() on resize, applyInitialDefaults(hints) on project load', ['embed', 'compact', 'hints', 'controller']),
+  DE('ctrl', 'appc', 'prop', 'Passed on as a constructor parameter', ['embed', 'compact', 'controller', 'nav', 'view']),
+  DE('appc', 'w_app', 'prop', 'showAppBar decides whether it is built, isCompact shortens it', ['embed', 'compact', 'controller']),
+  DE('appc', 'w_ws', 'prop', 'controller', ['compact', 'controller', 'view', 'nav', 'embed']),
+  DE('appc', 'w_st', 'prop', 'showStatusBar. The variant depends only on the container width.', ['embed', 'controller']),
+  DE('w_ws', 'sw', 'listen', 'showSwitchBar, Code/Output selection, fileTree', ['compact', 'view', 'controller']),
+  DE('w_ws', 'fs', 'listen', 'fileTreeListenable', ['controller']),
+  DE('fs', 'core', 'slot', 'Same position in wide and compact, so nothing below is remounted', ['compact', 'view', 'controller']),
+  DE('fs', 'dr', 'slot', 'Left pane in wide and compact', ['compact', 'controller']),
+  DE('w_ws', 'dr', 'prop', 'isCompact switches overlay, backdrop and focus handling on. Open state from controller.fileTree', ['compact', 'controller']),
+  DE('dr', 'ft', 'slot', 'Always mounted, so expanded folders survive', ['compact']),
+  DE('core', 'ed', 'slot', 'Editor side, visible in wide and under Code', ['view']),
+  DE('core', 'bp', 'slot', 'Editor side, in a vertical SplitPanel below the editor', ['view']),
+  DE('core', 'pv', 'slot', 'Preview side, visible in wide and under Output', ['view']),
+  DE('w_ws', 'ed', 'prop', 'controller: showTabBar(fileCount:), showBreadcrumbs(fileCount:)', ['nav', 'controller', 'embed', 'compact']),
+  DE('w_ws', 'bp', 'prop', 'controller: bottomListenable for state and selected tab', ['controller']),
+  DE('w_ws', 'pv', 'prop', 'initialDeviceMode', ['embed', 'compact', 'controller']),
+  DE('an', 'bp', 'inherited', 'Without the analyzer there is no Problems tab', ['analyzer']),
+  DE('ed', 'tb', 'slot', 'if showTabBar', ['nav']), DE('ed', 'bc', 'slot', 'if showBreadcrumbs', ['nav']), DE('ed', 'cm', 'slot', 'always', []),
+  DE('sw', 'ctrl', 'cb', 'showCode() · showOutput() · toggleFileTree()', ['view', 'controller']),
+  DE('dr', 'ctrl', 'cb', 'Escape or backdrop click closes the file tree', ['controller']),
+  DE('fs', 'ctrl', 'cb', 'updateFileTree', ['controller']), DE('core', 'ctrl', 'cb', 'updatePreview', ['controller']),
+  DE('ft', 'ctrl', 'cb', 'File opened → showCode()', ['view', 'controller']),
+  DE('pv', 'ctrl', 'cb', 'Run → expandPreview() + showOutput() · Open console → showCode() + openBottomPanel(console)', ['view', 'controller']),
+  DE('bp', 'ctrl', 'cb', 'openBottomPanel, collapseBottomPanel, updateBottomSplit', ['controller']),
+];
+const DF_TRACES = [{ k: 'all', l: 'Everything' }, { k: 'controller', l: 'PanelLayoutController' }, { k: 'embed', l: 'isEmbed' }, { k: 'compact', l: 'isCompact' }, { k: 'view', l: 'Code / Output' }, { k: 'nav', l: 'Tab Bar + Breadcrumbs' }, { k: 'hints', l: 'URL hints' }, { k: 'analyzer', l: 'Analyzer' }];
+const DF_NOTES = [
+  'Every layout decision passes through one node. Today, App and the controller both feed the widgets.',
+  'All orange edges end at the controller. No component writes layout state into App any more.',
+  'The Status Bar gets only its visibility from the controller. Its variant comes from CSS.',
+  'The analyzer path stays separate. It is not a layout decision and is not part of this refactoring.',
+];
+
+function dfLayout() {
+  const byId = {};
+  for (const n of DF_NODES) {
+    const lane = DF_LANES[n.lane];
+    n.h = 52; n.x = n.cx - n.w / 2; n.y = lane.y + (lane.h - n.h) / 2 + 8;
+    byId[n.id] = n;
+  }
+  return byId;
+}
+function dfActive(st) {
+  const tr = st.trace, sel = st.node;
+  const show = (e) => e.kind !== 'cb' || st.cb;
+  const on = new Set();
+  DF_EDGES.forEach((e, i) => {
+    if (!show(e)) return;
+    if (sel) { if (e.a === sel || e.b === sel) on.add(i); }
+    else if (tr === 'all' || e.tr.includes(tr)) on.add(i);
+  });
+  return on;
+}
+function dfSVG(st) {
+  const byId = dfLayout();
+  const on = dfActive(st);
+  const W = 1420, H = DF_LANES[DF_LANES.length - 1].y + DF_LANES[DF_LANES.length - 1].h + 6;
+  const lanes = DF_LANES.map((l) => `<rect class="lane" x="2" y="${l.y + 2}" width="${W - 4}" height="${l.h - 4}" rx="8"/><text class="lane-t" x="12" y="${l.y + 16}">${esc(l.t)}</text>`).join('');
+  const nodesOn = new Set();
+  on.forEach((i) => { nodesOn.add(DF_EDGES[i].a); nodesOn.add(DF_EDGES[i].b); });
+  if (st.node) nodesOn.add(st.node);
+  const anyOn = on.size > 0 || !!st.node;
+  const order = DF_EDGES.map((e, i) => i).filter((i) => DF_EDGES[i].kind !== 'cb' || st.cb).sort((p, q) => (on.has(p) ? 1 : 0) - (on.has(q) ? 1 : 0));
+  // Offset parallel edges between the same lanes so they do not overlap completely.
+  const edges = order.map((i) => {
+    const e = DF_EDGES[i], a = byId[e.a], b = byId[e.b];
+    const up = a.y > b.y;
+    const sameLane = a.lane === b.lane;
+    const off = ((i * 37) % 5 - 2) * 9;
+    let d;
+    if (sameLane) {
+      const x1 = a.cx < b.cx ? a.x + a.w : a.x, x2 = a.cx < b.cx ? b.x : b.x + b.w, y = a.y + a.h / 2;
+      d = `M${x1},${y} L${x2 - Math.sign(x2 - x1) * 3},${y}`;
+    } else if (!up) {
+      const x1 = a.cx + off, y1 = a.y + a.h, x2 = b.cx + off, y2 = b.y;
+      const dy = Math.max(30, (y2 - y1) * 0.45);
+      d = `M${x1},${y1} C${x1},${y1 + dy} ${x2},${y2 - dy} ${x2},${y2 - 3}`;
+    } else {
+      const x1 = a.cx + 40 + off, y1 = a.y, x2 = b.cx + 60 + off, y2 = b.y + b.h;
+      const dy = Math.max(30, (y1 - y2) * 0.45);
+      d = `M${x1},${y1} C${x1},${y1 - dy} ${x2},${y2 + dy} ${x2},${y2 + 3}`;
+    }
+    const isOn = on.has(i);
+    const mk = isOn ? (e.kind === 'cb' ? 'df-cb' : 'df-on') : 'df-off';
+    return `<path class="e k-${e.kind} ${isOn ? 'on' : ''}" d="${d}" marker-end="url(#${mk})"><title>${esc(`${e.a} → ${e.b}: ${e.what}`)}</title></path>`;
+  }).join('');
+  const nodes = DF_NODES.map((n) => {
+    const cls = ['node', nodesOn.has(n.id) ? 'on' : anyOn ? 'dim' : '', st.node === n.id ? 'sel' : ''].join(' ');
+    const loc = n.loc;
+    return `<g class="${cls}" data-df-node="${n.id}"><rect class="n" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="7"/>
+      <text class="nt b" x="${n.cx}" y="${n.y + 17}">${esc(n.title)}</text>
+      <text class="nt" x="${n.cx}" y="${n.y + 31}" style="font-size:10.5px;fill:var(--muted)">${esc(n.sub)}</text>
+      <text class="nl" x="${n.cx}" y="${n.y + 45}">${esc(loc)}</text></g>`;
+  }).join('');
+  return `<svg class="df" viewBox="0 0 ${W} ${H}" role="img" aria-label="Data flow of the panel state">
+    <defs>
+      <marker id="df-off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="m-off" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="df-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="m-on" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="df-cb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="m-cb" d="M0,0 L10,5 L0,10 z"/></marker>
+    </defs>${lanes}${edges}${nodes}</svg>`;
+}
+/* ---------- UI ---------- */
+const TAG = { new: 'k-listen', changed: 'k-cb', kept: '' };
+const tagHTML = (t) => `<span class="kind ${TAG[t]}">${t}</span>`;
+const $ = (id) => document.getElementById(id);
+
+function controlsHTML(h) {
+  const matrix = PANELS.map((p) => { const v = h[p.key]; return `<div class="mrow"><code>${p.q}</code><span class="seg" data-panel="${p.key}">
+    <button data-set="-" class="${v === false ? 'on-minus' : ''}" title="-${p.q}" aria-label="-${p.q}">−</button><button data-set="" class="${v === null ? 'on-none' : ''}" title="not set" aria-label="${p.q} not set">·</button><button data-set="+" class="${v === true ? 'on-plus' : ''}" title="+${p.q}" aria-label="+${p.q}">+</button></span></div>`; }).join('');
+  const tog = (k, t, s) => `<label class="toggle"><input type="checkbox" data-env="${k}" ${ui.env[k] ? 'checked' : ''}> ${t} <small>${s}</small></label>`;
+  return `<div class="row"><span class="label">Environment</span>${tog('multi', '2+ files', '')}${tog('narrow', 'Compact below 500 px', '(Status Bar)')}${tog('mobile', 'Mobile browser', '(analyzer off)')}</div>
+    <div class="row"><span class="label">Panel hints</span><div class="matrix">${matrix}</div></div>
+    <div class="row"><span class="label">Try actions</span>
+      <button class="chip-btn" data-act="file">Open a file</button><button class="chip-btn" data-act="run">Run</button><button class="chip-btn" data-act="console">Open console</button><button class="chip-btn" data-act="reset">Reset</button>
+      <span class="caption" role="status">${ui.act.log || 'Actions apply to all four views. The controller calls show up here.'}</span></div>
+    <div class="row"><span class="label">Options</span>${tog('core', 'Outline the stable core', '(E2)')}${tog('treeFix', '📁 fix', '(separate PR: embeds show 📁 only with +filetree)')}</div>`;
+}
+
+function frameHTML(v, c, r) {
+  const off = [], core = ui.env.core ? ' core' : '';
+  const editorSide = () => {
+    let out = '';
+    if (r.tabBar) out += '<div class="p nav"><b>Tab Bar</b></div>'; else off.push('Tab Bar');
+    if (r.breadcrumbs) out += '<div class="p nav"><b>Breadcrumbs</b></div>'; else off.push('Breadcrumbs');
+    out += '<div class="p editor"><b>CodeMirror</b></div>';
+    const b = r.bottom;
+    if (b.state === 'hidden') off.push('Bottom Panel');
+    else out += `<div class="p bottom" style="flex:0 0 ${b.state === 'expanded' ? '30%' : 'auto'}"><div class="bhead">${c.mobile ? '' : `<span class="tab ${b.shown === 'problems' ? 'act' : ''}">Problems</span>`}<span class="tab ${b.shown === 'console' ? 'act' : ''}">Console</span>${b.state === 'collapsed' ? '<i>collapsed</i>' : ''}</div>${b.state === 'expanded' ? `<div class="bbody">${b.shown}</div>` : ''}</div>`;
+    return `<div class="shell">${out}</div>`;
+  };
+  let body;
+  if (!c.compact) {
+    const tree = { split: '<div class="p tree"><b>File Tree</b></div>', collapsed: '<div class="p rail tree"><b>File Tree</b></div>', hidden: '' }[r.tree];
+    const prev = { split: '<div class="p preview"><b>Preview</b></div>', collapsed: '<div class="p rail preview"><b>Preview</b></div>', hidden: '' }[r.preview];
+    if (!tree) off.push('File Tree (mounted)');
+    body = `<div class="work${core}">${tree}${editorSide()}${prev}</div>`;
+    if (!prev) off.push('Preview (mounted)');
+  } else {
+    const open = r.tree === 'split';
+    const btn = (s, l) => `<button class="${c.side === s ? 'act' : ''}" data-side="${v.id}:${s}">${l}</button>`;
+    const inner = c.side === 'code' ? editorSide() : '<div class="p preview" style="flex:1"><b>Preview</b></div>';
+    off.push(c.side === 'code' ? 'Preview (mounted)' : 'Editor + Bottom Panel (mounted)');
+    body = `<div class="tabbar">${r.toggle ? `<button class="folder ${open ? 'act' : ''}" data-fold="${v.id}" title="File tree" aria-label="File tree">📁</button>` : ''}${btn('code', 'Code')}${btn('output', 'Output')}</div>
+      <div class="work${core}">${inner}${open ? `<div class="backdrop" data-fold="${v.id}"></div><div class="drawer"><b>Drawer</b><br>File Tree</div>` : ''}</div>`;
+    if (!open) off.push('File Tree (mounted)');
+  }
+  if (!r.appBar) off.push('App Bar');
+  if (!r.statusBar) off.push('Status Bar');
+  if (!r.switchBar) off.push('Switch Bar');
+  return `<div class="frame ${c.compact ? 'small' : 'large'}">${r.appBar ? '<div class="p appbar"><b>App Bar</b></div>' : ''}${body}${r.statusBar ? `<div class="p status"><b>Status Bar</b><i>${r.status}</i></div>` : ''}</div>
+    <div class="tray">not visible: ${off.map((x) => `<span class="ghost">${x}</span>`).join('')}</div>`;
+}
+
+const chips = (list, cur, attr) => list.map((t) => `<button class="chip-btn ${cur === (t.key || t.id) ? 'active' : ''}" data-${attr}="${t.key || t.id}">${t.label || t.name}</button>`).join('');
+
+function ladderHTML(all, h) {
+  const p = PANELS_AFTER.find((x) => x.key === ui.panel);
+  const res = all.map(({ c, r }) => p.f(c, h, r));
+  const cur = res[VIEWS.findIndex((v) => v.id === ui.view)];
+  const items = [];
+  let last = -1;
+  for (const s of cur.stages) {
+    if (s.stage !== last) { items.push(`<li class="stage-h"><span>${STAGES[s.stage]}</span></li>`); last = s.stage; }
+    items.push(`<li class="fl reached"><span class="dot">${s.stage + 1}</span><div class="node"><div class="q">${esc(s.q)}</div><div class="where">${tagHTML(s.tag)}<span class="mono">${esc(s.sym)}</span></div>
+      <div class="branches">${s.branches.map((b) => `<span class="br ${b.on ? 'on' : ''}">${esc(b.label)}</span>`).join('')}</div>${s.note ? `<div class="nodenote">${esc(s.note)}</div>` : ''}</div></li>`);
+  }
+  return `<h2>Decision path (step ladder) · ${VIEWS.find((v) => v.id === ui.view).name}</h2><div class="panel-tabs">${chips(PANELS_AFTER, ui.panel, 'panel-tab')}</div>
+    <div class="compare">${VIEWS.map((v, i) => `<div class="cmp ${ui.view === v.id ? 'sel' : ''}" data-view="${v.id}"><small>${v.name}</small><b>${esc(res[i].result)}</b></div>`).join('')}</div>
+    <ol class="flow">${items.join('')}<li class="fl reached"><span class="dot">✓</span><div class="result">${esc(p.label)}: ${esc(cur.result)}</div></li></ol>`;
+}
+
+function chartHTML(all, h) {
+  const { c, r } = all[VIEWS.findIndex((v) => v.id === ui.view)];
+  return `<h2>Full decision flowchart</h2><div class="panel-tabs">${chips(GRAPH_TABS, ui.gpanel, 'gpanel-tab')}</div>
+    <div class="panel-tabs"><span class="caption" style="align-self:center">Highlighted path for:</span>${chips(VIEWS, ui.view, 'view')}</div>
+    <div class="chart-wrap">${chartSVG(evalGraph(ui.gpanel, c, h, r))}</div>
+    <p class="caption" style="margin:8px 0 0">The small label in a box names the rule or component that decides.</p>`;
+}
+
+const mapHTML = () => `<h2>Where each decision is made</h2><div class="tscroll"><table class="df-table map"><thead><tr><th>Decision</th><th>Today</th><th>After the refactor</th></tr></thead><tbody>${
+  MAP.map(([d, before, after, note]) => `<tr><td><b>${d}</b></td><td>${before.map((b) => `<span class="loc">${esc(b)}</span>`).join(' ')}</td><td><span class="loc to">${esc(after)}</span>${note ? `<div class="caption">${note}</div>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+
+const KIND_LABEL = { prop: 'prop', listen: 'listenable', inherited: 'inherited', slot: 'child', cb: 'callback ↑' };
+function dataflowHTML() {
+  const st = ui.df, on = dfActive(st), name = (id) => DF_NODES.find((n) => n.id === id).title;
+  const rows = DF_EDGES.filter((_, i) => on.has(i)).map((e) => `<tr><td class="mono">${name(e.a)} → ${name(e.b)}</td><td><span class="kind k-${e.kind}">${KIND_LABEL[e.kind]}</span></td><td>${esc(e.what)}</td></tr>`).join('');
+  return `<h2>Data flow · how the layout state is passed down</h2>
+    <p class="caption" style="margin:0 0 10px">Pick a trace or click a node to highlight its edges. Orange edges are callbacks that write state back.</p>
+    <div class="panel-tabs">${DF_TRACES.map((t) => `<button class="chip-btn ${!st.node && st.trace === t.k ? 'active' : ''}" data-df-trace="${t.k}">${t.l}</button>`).join('')}<label class="toggle"><input type="checkbox" data-df-cb ${st.cb ? 'checked' : ''}> callbacks <small>(write path ↑)</small></label></div>
+    <div class="chart-wrap">${dfSVG(st)}</div>
+    <div class="chart-legend"><span>solid: prop</span><span>dashed: listenable</span><span>dotted: InheritedComponent</span><span>dash-dot: child component</span><span>orange: callback ↑</span></div>
+    ${rows ? `<div class="tscroll"><table class="df-table"><thead><tr><th>Edge</th><th>Channel</th><th>What is passed</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
+    <h2 style="margin-top:16px">What the graph shows</h2><div class="rules">${DF_NOTES.map((n) => `<span class="caption" style="color:var(--text)">${n}</span>`).join('')}</div>`;
+}
+
+function render() {
+  const h = parseHints(ui.hintStr);
+  const all = VIEWS.map((v) => { const c = ctxOf(v); return { v, c, r: resolve(c, h) }; });
+  $('controls').innerHTML = controlsHTML(h);
+  $('views').innerHTML = all.map(({ v, c, r }) => `<div class="view ${ui.view === v.id ? 'sel' : ''}" data-view="${v.id}"><h3><span>${v.name} <small>${v.sub}</small></span><span class="pick">${ui.view === v.id ? '● path below' : 'show path'}</span></h3>${frameHTML(v, c, r)}</div>`).join('');
+  $('map').innerHTML = mapHTML();
+  $('flow').innerHTML = ladderHTML(all, h);
+  $('chart').innerHTML = chartHTML(all, h);
+  $('dataflow').innerHTML = dataflowHTML();
+  save();
+}
+
+/* Simulated actions call the same controller methods the plan describes. */
+function show(id, side) { ui.act.show[id] = side; ui.act.drawer[id] = false; }
+function act(name) {
+  if (name === 'reset') { ui.act = fresh(); return; }
+  const compact = VIEWS.filter((v) => v.compact).map((v) => v.id);
+  compact.forEach((id) => show(id, name === 'run' ? 'output' : 'code'));
+  if (name === 'run') ui.act.previewOpen = true;
+  if (name === 'console') ui.act.consoleOpen = true;
+  ui.act.log = { file: '<code>showCode()</code>: compact switches to Code and closes the drawer, wide stays as it is.', run: '<code>expandPreview()</code> + <code>showOutput()</code>: compact switches to Output and closes the drawer, wide opens the preview if it was collapsed.', console: '<code>showCode()</code> + <code>openBottomPanel(console)</code>: the console opens in every view.' }[name];
+}
+
+document.addEventListener('click', (e) => {
+  const node = e.target.closest('[data-df-node]');
+  if (node) { ui.df.node = ui.df.node === node.dataset.dfNode ? null : node.dataset.dfNode; render(); return; }
+  const t = e.target.closest('button, .backdrop, .view, .cmp');
+  if (!t) return;
+  const d = t.dataset;
+  if (d.set !== undefined) {
+    const h = parseHints(ui.hintStr), key = t.parentElement.dataset.panel;
+    h.order = h.order.filter(([k]) => k !== key);
+    if (d.set) h.order.push([key, d.set === '+']);
+    ui.hintStr = serialize(h);
+    ui.act = fresh(); // hints describe a new project load
+  } else if (d.act) act(d.act);
+  else if (d.side) { const [id, s] = d.side.split(':'); show(id, s); ui.view = id; }
+  else if (d.fold) { const v = VIEWS.find((x) => x.id === d.fold); ui.act.drawer[v.id] = resolve(ctxOf(v), parseHints(ui.hintStr)).tree !== 'split'; ui.view = v.id; }
+  else if (d.panelTab) { ui.panel = d.panelTab; ui.gpanel = PANELS_AFTER.find((p) => p.key === d.panelTab).graph; }
+  else if (d.gpanelTab) ui.gpanel = d.gpanelTab;
+  else if (d.dfTrace) { ui.df.trace = d.dfTrace; ui.df.node = null; }
+  else if (d.view) ui.view = d.view;
+  else return;
+  render();
+});
+document.addEventListener('change', (e) => {
+  if (e.target.dataset.dfCb !== undefined) ui.df.cb = e.target.checked;
+  else if (e.target.dataset.env) ui.env[e.target.dataset.env] = e.target.checked;
+  else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>

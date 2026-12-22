@@ -114,7 +114,7 @@ td.diff { background: var(--warn-bg); }
 <header class="top">
   <h1>File Tree Explorer · large vs. compact</h1>
   <p class="sub">The file tree is one <code>SplitState</code> in <code>PanelLayoutController</code>, rendered by the same <code>SplitPanel</code> on every screen size. On large screens it is a resizable column with a rail; below 866 px CSS and extra components turn it into a drawer. Use the simulator to click through both and see which code runs. Line numbers refer to current <code>main</code>.</p>
-  <p class="sub" style="margin-top:6px;font-size:12.5px">Explorers: <a href="panel-explorer.html" style="color:var(--accent)">Panels</a> · <a href="split-panel-explorer.html" style="color:var(--accent)">SplitPanel</a> · <b>File tree</b></p>
+  <p class="sub" style="margin-top:6px;font-size:12.5px">Explorers: <a href="panel-explorer.html" style="color:var(--accent)">Panels</a> · <a href="layout-refactor-explorer.html" style="color:var(--accent)">After the refactor</a> · <a href="split-panel-explorer.html" style="color:var(--accent)">SplitPanel</a> · <b>File tree</b></p>
 </header>
 <main>
   <section class="card" id="sim"></section>
@@ -169,9 +169,9 @@ const closeSmall = () => { if (!sim.large) updateFileTree('LH'); };
 
 const ACTIONS = [
   { g: 'Large', k: 'collapse', l: '‹ Hide file tree (header)', on: () => sim.large && sim.ft === 'SP',
-    path: [['ftv', 165, 'panel.collapse()'], ['split', 273, 'collapseLeft'], ['wl', 56, 'updateFileTree']], run: () => updateFileTree('LC') },
+    path: [['ftv', 218, 'panel.collapse()'], ['split', 273, 'collapseLeft'], ['wl', 56, 'updateFileTree']], run: () => updateFileTree('LC') },
   { g: 'Large', k: 'rail', l: 'Rail: Show file tree', on: () => sim.large && sim.ft === 'LC',
-    path: [['ftv', 123, 'panel.expand()'], ['split', 293, 'split()'], ['wl', 56, 'updateFileTree']], run: () => updateFileTree('SP') },
+    path: [['ftv', 163, 'panel.expand()'], ['split', 293, 'split()'], ['wl', 56, 'updateFileTree']], run: () => updateFileTree('SP') },
   { g: 'Large', k: 'dragc', l: 'Drag handle below 120 px', on: () => sim.large && sim.ft === 'SP',
     path: [['split', 443, 'auto-collapse (min 150 − 30)'], ['wl', 56, 'updateFileTree']], run: () => updateFileTree('LC') },
   { g: 'Large', k: 'drago', l: 'Drag out of the rail', on: () => sim.large && sim.ft === 'LC',
@@ -193,7 +193,7 @@ const ACTIONS = [
     path: [['app', 399, '_onPreviewStateChanged'], ['app', 405, 'closes the drawer only if tab ≠ output']],
     run: () => { if (!sim.large && sim.tab !== 'output') { closeSmall(); sim.tab = 'output'; } } },
   { g: 'Window', k: 'resize', l: '', on: () => true,
-    path: () => sim.large ? [['app', 391, '_updateScreenSize'], ['ctrl', 97, 'remember large state, then LeftHidden']] : [['app', 391, '_updateScreenSize'], ['ctrl', 100, 'restore _largeScreenFileTree']],
+    path: () => sim.large ? [['app', 389, '_updateScreenSize'], ['ctrl', 97, 'remember large state, then LeftHidden']] : [['app', 389, '_updateScreenSize'], ['ctrl', 100, 'restore _largeScreenFileTree']],
     run: () => { if (sim.large) { sim.mem = sim.ft; sim.ft = 'LH'; sim.large = false; } else { sim.ft = sim.mem; sim.large = true; } } },
 ];
 
@@ -272,10 +272,10 @@ const COMPARE = [
   ['Container', 'SplitPanel left pane', 'same SplitPanel left pane, CSS makes it an absolute overlay', [['wl', 54], ['wl', 137]]],
   ['Width', '150–300 px, draggable, default 200', 'fixed 67 % of the workspace; the px value is kept but ignored', [['wl', 58], ['wl', 140]]],
   ['Split means', 'column is visible', 'drawer is open', [['split', 536], ['wl', 209]]],
-  ['LeftCollapsed', '36 px rail with “Show file tree”', 'never: the controller turns it into LeftHidden', [['ftv', 116], ['ctrl', 88]]],
+  ['LeftCollapsed', '36 px rail with “Show file tree”', 'never: the controller turns it into LeftHidden', [['ftv', 156], ['ctrl', 88]]],
   ['LeftHidden', 'not rendered (embed default, −filetree in embeds)', 'drawer closed (default)', [['defaults', 40], ['defaults', 47]]],
-  ['Open via', 'rail button, drag out of the rail', '📁 in the Code/Output bar', [['ftv', 123], ['app', 925]]],
-  ['Close via', 'header ‹ button, drag below 120 px', '📁, backdrop, Esc, file opened, tab switch, run · no button inside the drawer', [['ftv', 165], ['ctrl', 110]]],
+  ['Open via', 'rail button, drag out of the rail', '📁 in the Code/Output bar', [['ftv', 163], ['app', 925]]],
+  ['Close via', 'header ‹ button, drag below 120 px', '📁, backdrop, Esc, file opened, tab switch, run · no button inside the drawer', [['ftv', 218], ['ctrl', 110]]],
   ['Drag handle', 'visible (also on the rail)', 'display: none via .workspace-layout-small > .drag-handle', [['split', 559], ['wl', 146]]],
   ['Accessibility', 'plain column', 'role=dialog, aria-modal, focus moved in, Tab trapped, focus restored, rest inert', [['wl', 208], ['wl', 66]]],
   ['Embeds', 'hidden by default, +filetree shows it, can then collapse to a rail', 'hidden by default, but 📁 is always there (bug)', [['hints', 60], ['app', 925]]],
@@ -284,8 +284,8 @@ const COMPARE = [
 ];
 const TRIG = {
   large: [
-    ['FileTreeView header ‹ → SplitPanel.of(context).collapse()', 'ftv', 165],
-    ['FileTreeView rail → SplitPanel.of(context).expand()', 'ftv', 123],
+    ['FileTreeView header ‹ → SplitPanel.of(context).collapse()', 'ftv', 218],
+    ['FileTreeView rail → SplitPanel.of(context).expand()', 'ftv', 163],
     ['SplitPanel drag: auto-collapse below min − 30, expand from rail', 'split', 443],
     ['All of these go SplitPanel → onStateChanged → panels.updateFileTree', 'wl', 56],
   ],
@@ -303,9 +303,9 @@ const FINDINGS = [
   { bug: true, t: '📁 is shown in compact embeds', p: 'SmallScreenTabBar renders the toggle whenever onToggleFileTree is set, and App always sets it. Embeds hide the file tree by default and are not meant to show it.', w: [['app', 925, 'onToggleFileTree: _panels.toggleFileTree'], ['stb', 42, 'if (onToggleFileTree != null)']] },
   { t: 'One state, two different widgets', p: 'Large: Split = column, LeftCollapsed = rail. Compact: Split = drawer open, LeftHidden = closed, LeftCollapsed forbidden. The meaning of the same SplitState depends on PanelLayout, which every reader has to check again (isSmallScreen in the controller, isLargeScreen in WorkspaceLayout, _FileTreePanel).', w: [['ctrl', 88, 'updateFileTree'], ['wl', 209, '_onPresentationChanged'], ['wl', 66, 'inert']] },
   { t: 'The drawer is assembled from four places', p: 'Overlay and hidden handle are CSS on SplitPanel’s output (WorkspaceLayout.styles), the backdrop is a sibling in WorkspaceLayout, dialog role and focus trap live in _FileTreePanel, and the toggle lives in the App bar. A dedicated drawer component would hold all of it.', w: [['wl', 137, 'CSS overlay'], ['wl', 91, 'backdrop'], ['wl', 166, '_FileTreePanel'], ['app', 919, 'SmallScreenTabBar']] },
-  { t: 'Closing is scattered over six call sites', p: 'closeSmallScreenFileTree is called from App (file opened, tab selected, preview start), WorkspaceLayout (backdrop) and _FileTreePanel (Escape). Large screens never call it: there it is a no-op.', w: [['ctrl', 110, 'closeSmallScreenFileTree'], ['app', 406], ['app', 927], ['app', 1033], ['wl', 99], ['wl', 237]] },
-  { t: 'No close button inside the drawer', p: 'The header shows ‹ only when SplitPanel says the side can collapse, which is false on compact. Closing needs the backdrop, Escape or the 📁 behind the backdrop.', w: [['ftv', 130, 'showCollapse'], ['wl', 60, 'canCollapseLeft: isLargeScreen']] },
-  { t: 'Two kinds of “not visible” in embeds', p: 'An embed starts LeftHidden (no way to open it), but with +filetree the header ‹ collapses it to a rail, which embeds otherwise never have.', w: [['hints', 62, 'embed −filetree → LeftHidden'], ['ftv', 130, 'showCollapse']] },
+  { t: 'Closing is scattered over five call sites', p: 'closeSmallScreenFileTree is called from App (file opened, tab selected, preview start), WorkspaceLayout (backdrop) and _FileTreePanel (Escape). Opening a file calls it on large screens too, where it is a no-op.', w: [['ctrl', 110, 'closeSmallScreenFileTree'], ['app', 406], ['app', 927], ['app', 1033], ['wl', 99], ['wl', 237]] },
+  { t: 'No close button inside the drawer', p: 'The header shows ‹ only when SplitPanel says the side can collapse, which is false on compact. Closing needs the backdrop, Escape or the 📁 behind the backdrop.', w: [['ftv', 170, 'showCollapse'], ['wl', 60, 'canCollapseLeft: isLargeScreen']] },
+  { t: 'Two kinds of “not visible” in embeds', p: 'An embed starts LeftHidden (no way to open it), but with +filetree the header ‹ collapses it to a rail, which embeds otherwise never have.', w: [['hints', 62, 'embed −filetree → LeftHidden'], ['ftv', 170, 'showCollapse']] },
   { t: 'Resize memory only goes one way', p: 'Large → small saves the large state and closes the drawer. Small → large restores it. Whatever happened on compact (drawer open, a file opened) is dropped, and a hint like +filetree on compact (drawer open on load) is not reapplied.', w: [['ctrl', 92, 'updateScreenSize']] },
   { t: 'The loading placeholder ignores the state', p: 'While a project loads, App passes a static aside instead of FileTreeView. In LeftCollapsed it is shown at its intrinsic width (min 100 px) instead of the 36 px rail, and it has no header buttons. Most likely a short visual jump; not checked in the browser.', w: [['app', 955, '_buildPendingWorkspace'], ['split', 524, 'LeftCollapsed → Flex.shrink(0)']] },
 ];

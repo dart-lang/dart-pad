@@ -119,7 +119,7 @@ svg.sm { display: block; width: 100%; min-width: 760px; height: auto; font-famil
 <header class="top">
   <h1>SplitPanel Explorer · dartpad_frontend</h1>
   <p class="sub">How <code>SplitPanel</code> was meant to be used, and how the three instances in the workspace use it today: which of the five <code>SplitState</code>s each one can reach, who changes the state, and which parts of the API are left over. Line numbers refer to current <code>main</code>.</p>
-  <p class="sub" style="margin-top:6px;font-size:12.5px">Explorers: <a href="panel-explorer.html" style="color:var(--accent)">Panels</a> · <b>SplitPanel</b> · <a href="file-tree-explorer.html" style="color:var(--accent)">File tree</a></p>
+  <p class="sub" style="margin-top:6px;font-size:12.5px">Explorers: <a href="panel-explorer.html" style="color:var(--accent)">Panels</a> · <a href="layout-refactor-explorer.html" style="color:var(--accent)">After the refactor</a> · <b>SplitPanel</b> · <a href="file-tree-explorer.html" style="color:var(--accent)">File tree</a></p>
 </header>
 <main>
   <section class="card"><h2>How it got here</h2><div class="timeline" id="timeline"></div></section>
@@ -193,8 +193,8 @@ const INSTANCES = {
     loops: (c) => large(c) ? 'Split: drag 150–300 px' : '',
     tr: [
       T('SP', 'LC', 'drag', 'drag below min − 30 px', 'split', 443, large),
-      T('SP', 'LC', 'child', '“Hide file tree” → panel.collapse()', 'ftv', 165, large),
-      T('LC', 'SP', 'child', 'rail “Show file tree” → panel.expand()', 'ftv', 123, large),
+      T('SP', 'LC', 'child', '“Hide file tree” → panel.collapse()', 'ftv', 218, large),
+      T('LC', 'SP', 'child', 'rail “Show file tree” → panel.expand()', 'ftv', 163, large),
       T('LC', 'SP', 'drag', 'drag out of the rail (> 10 px)', 'split', 395, large),
       T('LH', 'SP', 'ctrl', '📁 → toggleFileTree()', 'app', 925, small),
       T('SP', 'LH', 'ctrl', '📁 · backdrop · Esc · file opened · tab switch · run', 'ctrl', 110, small),
@@ -223,8 +223,8 @@ const INSTANCES = {
     loops: (c) => large(c) ? 'Split: drag 30–85 % (embed 5–95 %)' : '',
     tr: [
       T('SP', 'RC', 'drag', 'drag below min − 30 px', 'split', 441, large),
-      T('SP', 'RC', 'child', '“Hide preview” → panel.collapse()', 'prev', 187, large),
-      T('RC', 'SP', 'child', 'rail “Show preview” → panel.expand()', 'prev', 171, large),
+      T('SP', 'RC', 'child', '“Hide preview” → panel.collapse()', 'prev', 188, large),
+      T('RC', 'SP', 'child', 'rail “Show preview” → panel.expand()', 'prev', 172, large),
       T('RC', 'SP', 'drag', 'drag out of the rail', 'split', 368, large),
       T('RH', 'SP', 'ctrl', 'Run → expandPreview()', 'app', 404, (c) => large(c) && c.embed),
       T('RH', 'LH', 'adapter', 'Output tab · Run', 'app', 408, small),
@@ -357,7 +357,7 @@ function instanceHTML() {
 const FLOWS = [
   { k: 'child', t: 'A · Child asks its SplitPanel (intended in #3877)', who: 'FileTreeView, PreviewContainer',
     steps: [
-      ['ftv', 165, 'Button calls SplitPanel.of(context).collapse()'],
+      ['ftv', 218, 'Button calls SplitPanel.of(context).collapse()'],
       ['split', 143, 'SplitPanelData.collapse → SplitPanelState.collapseLeft/Right'],
       ['split', 297, '_updateState → onStateChanged(newState)'],
       ['wl', 56, 'onStateChanged: panels.updateFileTree / updatePreview'],
@@ -405,7 +405,7 @@ const API = [
 /* ---------- findings ---------- */
 const FINDINGS = [
   { t: 'Built to be owned by its children, now owned by the controller', p: 'In #3877 SplitPanel held the state and children used SplitPanel.of to collapse or expand themselves. Since #4037 the state is external, so SplitPanel.of is only a relay back to onStateChanged. Children could call the controller (or a callback prop) directly.', w: [['split', 219, 'SplitPanel.of'], ['split', 297, '_updateState']] },
-  { t: 'Three patterns for the same thing', p: 'FileTreeView/PreviewContainer collapse through SplitPanel.of (A), BottomPanel reads canCollapse from SplitPanel.of but calls the controller (B), App and SmallScreenTabBar call the controller (C). Picking one would remove either SplitPanelData or BottomPanel’s split dependency.', w: [['ftv', 165, 'collapse()'], ['bp', 129, 'collapseBottomPanel'], ['app', 925, 'toggleFileTree']] },
+  { t: 'Three patterns for the same thing', p: 'FileTreeView/PreviewContainer collapse through SplitPanel.of (A), BottomPanel reads canCollapse from SplitPanel.of but calls the controller (B), App and SmallScreenTabBar call the controller (C). Picking one would remove either SplitPanelData or BottomPanel’s split dependency.', w: [['ftv', 218, 'collapse()'], ['bp', 129, 'collapseBottomPanel'], ['app', 925, 'toggleFileTree']] },
   { t: 'On small screens it is not a split at all', p: 'File tree: Split means “drawer open”. CSS turns the left pane into an absolute 67 % overlay and hides the handle (wl:137, wl:146), WorkspaceLayout adds the backdrop and _FileTreePanel the dialog role. Preview: _PreviewSplitListenable turns the split into a Code/Output switch via LeftHidden/RightHidden, plus keepHiddenPaneLaidOut for iOS. The state names no longer describe what is on screen.', w: [['wl', 137, '.workspace-layout-small > .file-tree-panel'], ['wl', 290, '_PreviewSplitListenable'], ['split', 502, 'keepHiddenPaneLaidOut']] },
   { t: 'Five states, each instance uses a different subset', p: 'File tree: Split, LeftCollapsed, LeftHidden. Preview: Split, RightCollapsed, RightHidden (+ LeftHidden via the adapter). Bottom: Split, RightCollapsed, RightHidden; the Left states throw in updateBottomSplit. A per-instance type (or “side” fixed at construction) would make the impossible states unrepresentable.', w: [['ctrl', 125, 'updateBottomSplit throws'], ['ctrl', 88, 'LeftCollapsed → LeftHidden']] },
   { t: 'Hidden is never produced by the splitter', p: 'Drag and SplitPanelData only produce Split and the Collapsed states. Hidden always comes from outside (hints, controller, adapter). hideLeft/hideRight were kept in #4277 but have no caller in lib/. A hidden pane has no way back from the UI except side effects (Run expands the preview, “open console” reveals the bottom panel).', w: [['split', 283, 'hideLeft'], ['app', 404, 'expandPreview'], ['bp', 93, 'openBottomPanel(console)']] },
