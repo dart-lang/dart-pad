@@ -2,43 +2,31 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
-import 'dart:async';
-
 import 'package:dartpad_editor/dartpad_editor.dart';
 import 'package:jaspr/jaspr.dart';
-import 'package:logging/logging.dart';
 
-import '../../shared/app_event_bus.dart';
-import '../../shared/components/button.dart';
-import '../../shared/events/log_event.dart';
-import '../../shared/events/open_console_event.dart';
+import '../../shared/components/action_button.dart';
+import '../../shared/components/command_palette_actions.dart';
 import 'editor_floating_action.dart';
 
 /// Displays a path-aware Pub get action for an active Pub metadata file.
-///
-/// Manages its own busy state internally, disabling the action button while
-/// a Pub operation is in progress.
 final class PubspecEditorActions extends StatefulComponent {
   /// Creates the floating Pub get action for [activeFile].
   const PubspecEditorActions({
     required this.activeFile,
-    required this.saveAllFiles,
-    required this.events,
-    required this.onPubGet,
+    required this.context,
+    this.action = pubGetAction,
     super.key,
   });
 
   /// The path shown in the active editor tab.
   final String activeFile;
 
-  /// Persists all open editor files before Pub resolves dependencies.
-  final Future<void> Function() saveAllFiles;
+  /// The command context passed to [action].
+  final CommandContext context;
 
-  /// Event bus used to report Pub failures to the debug console.
-  final AppEventBus events;
-
-  /// Runs Pub Get in the supplied workspace-relative directory.
-  final Future<void> Function(String path) onPubGet;
+  /// The command rendered by this component.
+  final CommandPaletteAction action;
 
   @override
   State<PubspecEditorActions> createState() => _PubspecEditorActionsState();
@@ -47,51 +35,13 @@ final class PubspecEditorActions extends StatefulComponent {
 final class _PubspecEditorActionsState extends State<PubspecEditorActions> {
   bool _busy = false;
 
-  /// Saves all files and runs Pub Get in [path].
-  Future<void> _pubGet(String path) async {
-    await _run('Pub get failed.', () async {
-      // Reveal the console so the user gets immediate feedback that pub get
-      // started, and can follow its output.
-      component.events.dispatch(const OpenConsoleEvent());
-      try {
-        await component.saveAllFiles();
-      } catch (_) {
-        // The editor owns and displays save failures.
-        return;
-      }
-      await component.onPubGet(path);
-    });
-  }
-
-  Future<void> _run(
-    String failureMessage,
-    Future<void> Function() operation,
-  ) async {
-    if (_busy) {
+  void _onBusyChanged({required bool isBusy}) {
+    if (!mounted || _busy == isBusy) {
       return;
     }
     setState(() {
-      _busy = true;
+      _busy = isBusy;
     });
-    try {
-      await operation();
-    } catch (error, stackTrace) {
-      final log = LogEvent(
-        failureMessage,
-        level: Level.SEVERE,
-        error: error,
-        stackTrace: stackTrace,
-      );
-      component.events
-        ..dispatch(log)
-        ..dispatch(OpenConsoleEvent(reveal: log));
-    } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-        });
-      }
-    }
   }
 
   @override
@@ -104,11 +54,11 @@ final class _PubspecEditorActionsState extends State<PubspecEditorActions> {
     return EditorFloatingAction(
       className: 'pubspec-editor-actions',
       busy: _busy,
-      child: Button(
-        label: 'Pub get',
-        tooltip: 'Run pub get in ${directory.isEmpty ? 'project root' : directory}',
-        disabled: _busy,
-        onClick: () => unawaited(_pubGet(directory)),
+      child: ActionButton(
+        action: component.action,
+        context: component.context,
+        contextualTooltip: 'Run pub get in ${directory.isEmpty ? 'project root' : directory}',
+        onBusyChanged: _onBusyChanged,
       ),
     );
   }
