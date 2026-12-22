@@ -9,6 +9,7 @@ import 'package:jaspr/jaspr.dart';
 import 'package:web/web.dart' as web;
 
 import '../file_tree_models.dart';
+import '../file_tree_test_ids.dart';
 import 'file_tree_row.dart';
 
 /// A stateful item representing a text input for creating/renaming.
@@ -214,6 +215,7 @@ class _FileTreeInputItemState extends State<FileTreeInputItem> {
                   : 'file-tree-input-prepared',
               value: value,
               attributes: {
+                'data-testid': component.active ? FileTreeTestIds.nameInput : FileTreeTestIds.preparedNameInput,
                 'type': 'text',
                 'placeholder': ?component.placeholder,
                 'spellcheck': 'false',
@@ -270,7 +272,10 @@ class _FileTreeInputItemState extends State<FileTreeInputItem> {
                 },
               },
             ),
-            if (displayError case final error?) div(classes: 'file-tree-validation', [.text(error)]),
+            if (displayError case final error?)
+              div(classes: 'file-tree-validation', attributes: testIdAttribute(FileTreeTestIds.validationMessage), [
+                .text(error),
+              ]),
           ]),
         ]),
       ],

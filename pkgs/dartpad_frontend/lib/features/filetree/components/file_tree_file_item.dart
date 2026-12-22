@@ -13,6 +13,7 @@ import 'package:web/web.dart' as web;
 
 import '../../shared/components/context_menu.dart';
 import '../file_tree_models.dart';
+import '../file_tree_test_ids.dart';
 import 'file_tree_delete.dart';
 import 'file_tree_input_item.dart';
 import 'file_tree_row.dart';
@@ -156,6 +157,7 @@ class _FileTreeFileItemState extends State<FileTreeFileItem> {
               openable: openable,
             ),
       attributes: {
+        'data-testid': FileTreeTestIds.fileRow(path),
         'title': openable ? path : '$path — binary preview is not available',
         'tabindex': '0',
         'role': 'treeitem',
@@ -267,7 +269,13 @@ class _FileTreeFileItemState extends State<FileTreeFileItem> {
     src: 'images/dart-192.svg',
     alt: '',
     classes: 'file-tree-icon file-icon-dart',
-    attributes: {'aria-hidden': 'true', 'draggable': 'false', 'width': '12', 'height': '12'},
+    attributes: {
+      'aria-hidden': 'true',
+      'draggable': 'false',
+      'width': '12',
+      'height': '12',
+      'data-testid': FileTreeTestIds.dartFileIcon,
+    },
   );
 
   Component _fileIcon(String fileName) {
@@ -279,7 +287,12 @@ class _FileTreeFileItemState extends State<FileTreeFileItem> {
     return FileIcon.forFile(
       fileName,
       classes: isYaml ? 'file-tree-icon file-icon-yaml' : 'file-tree-icon file-icon',
-      attributes: const {'aria-hidden': 'true', 'width': '12', 'height': '12'},
+      attributes: {
+        'aria-hidden': 'true',
+        'width': '12',
+        'height': '12',
+        'data-testid': isYaml ? FileTreeTestIds.yamlFileIcon : FileTreeTestIds.fileIcon,
+      },
     );
   }
 }
