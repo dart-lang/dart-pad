@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DartPad layout refactoring</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+/* Layout: one reading column; tables and diagrams may be wider than the text. */
+:root {
+  --paper: #f7f9fa;
+  --panel: #ffffff;
+  --ink: #17242c;
+  --muted: #546570;
+  --line: #d3dce1;
+  --accent: #00658a;
+  --accent-soft: #dcedf4;
+  --display: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
+  --body: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #10181d; --panel: #172228; --ink: #e2eaee; --muted: #9aabb5;
+    --line: #2d3c45; --accent: #6cc4e6; --accent-soft: #173746;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #10181d; --panel: #172228; --ink: #e2eaee; --muted: #9aabb5;
+  --line: #2d3c45; --accent: #6cc4e6; --accent-soft: #173746;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.6 var(--body); }
+main { max-width: 900px; margin: 0 auto; padding: 56px 24px 96px; }
+p, ul, .decision, .lead { max-width: 68ch; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; line-height: 1.2; text-wrap: balance; }
+h1 { font-size: 44px; margin: 0 0 8px; }
+h2 { font-size: 28px; margin: 64px 0 12px; }
+h3 { font-size: 20px; margin: 0 0 6px; }
+p { margin: 0 0 16px; }
+ul { margin: 0 0 16px; padding-left: 22px; }
+li { margin-bottom: 6px; }
+a { color: var(--accent); }
+a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.meta { color: var(--muted); font-size: 15px; margin-bottom: 28px; }
+.lead { font-size: 20px; line-height: 1.5; }
+code { font-family: var(--mono); font-size: 0.88em; overflow-wrap: anywhere; }
+pre { margin: 0 0 20px; padding: 18px 20px; background: var(--panel); border: 1px solid var(--line); overflow-x: auto; font: 400 14px/1.6 var(--mono); }
+pre code { font-size: inherit; overflow-wrap: normal; }
+nav { margin: 28px 0 0; padding: 14px 0; border-block: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 15px; }
+.decisions { display: grid; gap: 28px; margin-top: 24px; }
+.decision { display: grid; grid-template-columns: 44px 1fr; }
+.decision > .num { font: 500 15px/1.6 var(--mono); color: var(--accent); }
+.decision p { margin-bottom: 8px; }
+.decision .why { color: var(--muted); }
+.scroll { overflow-x: auto; margin: 16px 0 24px; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; line-height: 1.5; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line); }
+thead th { color: var(--muted); font-weight: 500; border-bottom-color: var(--muted); }
+tbody th { font-weight: 500; }
+tbody th code { overflow-wrap: normal; }
+.matrix { min-width: 660px; }
+.steps { min-width: 620px; }
+.no { color: var(--muted); }
+figure { margin: 24px 0 28px; }
+figure .scroll { margin: 0; padding: 20px; background: var(--panel); border: 1px solid var(--line); }
+svg { display: block; width: 100%; min-width: 660px; height: auto; font-family: var(--body); }
+figcaption { margin-top: 10px; max-width: 68ch; color: var(--muted); font-size: 15px; }
+.accent { color: var(--accent); }
+@media (max-width: 600px) {
+  main { padding: 32px 18px 72px; }
+  h1 { font-size: 34px; }
+  .decision { grid-template-columns: 36px 1fr; }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>DartPad layout refactoring</h1>
+  <p class="meta">Proposal for discussion, as of 23 December 2026. Affects <code>pkgs/dartpad_frontend</code>.</p>
+  <p class="lead">We want to move the layout out of <code>app.dart</code>. Afterwards, all layout state lives in the <code>PanelLayoutController</code>, and dedicated components build the interface. The work is split into nine small PRs. Users will notice only two small changes.</p>
+  <p>Please comment on decisions E1 to E5 in particular and on how the PRs are split.</p>
+  <nav aria-label="Contents">
+    <a href="#decisions">Decisions</a>
+    <a href="#structure">Target structure</a>
+    <a href="#visibility">Rules</a>
+    <a href="#users">User-facing changes</a>
+    <a href="#separate-fix">Separate fix</a>
+    <a href="#rollout">Rollout</a>
+  </nav>
+</header>
+
+<section id="decisions">
+  <h2>Decisions</h2>
+  <div class="decisions">
+    <div class="decision" id="e1">
+      <span class="num">E1</span>
+      <div>
+        <h3>The controller decides, components display</h3>
+        <p>The <code>PanelLayoutController</code> holds all layout state and the layout rules. It does not build any UI. The <code>WorkspaceContainer</code> arranges the panels.</p>
+        <p class="why">Our whiteboard notes also had a <code>WorkspaceBuilder</code> that chooses between two layouts. With the shared core from E2, only a few conditions are left, and they fit into the container itself.</p>
+      </div>
+    </div>
+    <div class="decision" id="e2">
+      <span class="num">E2</span>
+      <div>
+        <h3>Wide and compact share a stable core</h3>
+        <p>The editor, bottom panel and preview keep the same position in the component tree in both variants. Compact adds the switch bar above them and shows the file tree in a drawer (E4).</p>
+        <p>This applies when the window crosses 866 px. Switching the project or SDK still rebuilds the core on purpose, so that the old editors are gone before their session is disposed.</p>
+        <p class="why">A component that changes its position is remounted and loses its state. For the preview, that means the iframe reloads and the running app is gone, for example when someone rotates a tablet. To prevent this, the core sits in its own area with the session as its key, and the switch bar stays outside it. Without the key, Jaspr can mix up neighboring components and remount the core.</p>
+      </div>
+    </div>
+  </div>
+
+  <figure>
+    <div class="scroll" tabindex="0" role="region" aria-label="Diagram of wide and compact">
+      <svg viewBox="-1 0 802 266" role="img" aria-label="Wide and compact contain the same editor, bottom panel and preview. Wide shows the file tree as a panel. Compact shows it as a drawer and adds the switch bar.">
+        <g fill="currentColor" font-size="13"><text x="0" y="16" font-size="15" font-weight="600">Wide</text><rect x="0" y="28" width="380" height="236" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.3"/><rect x="10" y="76" width="94" height="178" rx="5" fill="#b84fd0" fill-opacity="0.2" stroke="#b84fd0" stroke-width="1.5"/><text x="57" y="160.5" text-anchor="middle">File tree</text><text x="57" y="178.5" text-anchor="middle">as panel</text><rect x="114" y="76" width="140" height="126" rx="5" fill="#2e9e6b" fill-opacity="0.2" stroke="#2e9e6b" stroke-width="1.5"/><text x="184" y="143.5" text-anchor="middle">Editor</text><rect x="114" y="212" width="140" height="42" rx="5" fill="#2e9e6b" fill-opacity="0.2" stroke="#2e9e6b" stroke-width="1.5"/><text x="184" y="237.5" text-anchor="middle">Bottom</text><rect x="264" y="76" width="106" height="178" rx="5" fill="#2e9e6b" fill-opacity="0.2" stroke="#2e9e6b" stroke-width="1.5"/><text x="317" y="169.5" text-anchor="middle">Preview</text><text x="420" y="16" font-size="15" font-weight="600">Compact</text><rect x="420" y="28" width="380" height="236" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.3"/><rect x="430" y="38" width="360" height="28" rx="5" fill="#b84fd0" fill-opacity="0.2" stroke="#b84fd0" stroke-width="1.5"/><text x="610" y="56.5" text-anchor="middle">Switch bar: Code / Output</text><rect x="430" y="76" width="94" height="178" rx="5" fill="#b84fd0" fill-opacity="0.2" stroke="#b84fd0" stroke-width="1.5" stroke-dasharray="5 4"/><text x="477" y="160.5" text-anchor="middle">File tree</text><text x="477" y="178.5" text-anchor="middle">as drawer</text><rect x="534" y="76" width="140" height="126" rx="5" fill="#2e9e6b" fill-opacity="0.2" stroke="#2e9e6b" stroke-width="1.5"/><text x="604" y="143.5" text-anchor="middle">Editor</text><rect x="534" y="212" width="140" height="42" rx="5" fill="#2e9e6b" fill-opacity="0.2" stroke="#2e9e6b" stroke-width="1.5"/><text x="604" y="237.5" text-anchor="middle">Bottom</text><rect x="684" y="76" width="106" height="178" rx="5" fill="#2e9e6b" fill-opacity="0.2" stroke="#2e9e6b" stroke-width="1.5"/><text x="737" y="169.5" text-anchor="middle">Preview</text></g>
+      </svg>
+    </div>
+    <figcaption>Green stays mounted and keeps its state. Purple exists only in this layout.</figcaption>
+  </figure>
+
+  <div class="decisions">
+    <div class="decision" id="e3">
+      <span class="num">E3</span>
+      <div>
+        <h3><code>isCompact</code> and <code>isEmbed</code> are two separate values</h3>
+        <p><code>isEmbed</code> comes from the URL and never changes. <code>isCompact</code> comes from the window width and can change at any time. All four combinations are valid. For layout, both are read only from the controller. The <code>PanelLayout</code> enum goes away.</p>
+        <p class="why">The controller is passed on as a constructor parameter, as it is today. <code>App</code> still needs the embed flag itself for persistence and the runtime.</p>
+      </div>
+    </div>
+    <div class="decision" id="e4">
+      <span class="num">E4</span>
+      <div>
+        <h3>In compact, the file tree gets a dedicated drawer component</h3>
+        <p>In wide, the file tree stays a panel next to the editor. In compact, it opens in a <code>Drawer</code> that owns its backdrop, as asked for in <a href="https://github.com/dart-lang/dart-pad/issues/4148">#4148</a>. The drawer exists only while it is open. The controller stores whether it is open.</p>
+        <p class="why">The file tree is therefore rebuilt whenever the drawer opens and when the window crosses 866 px. This is simpler than one component that switches between panel and drawer.</p>
+      </div>
+    </div>
+    <div class="decision" id="e5">
+      <span class="num">E5</span>
+      <div>
+        <h3>Tab bar and breadcrumbs get separate rules</h3>
+        <p>Compact keeps the breadcrumbs but drops the tab bar. Both rules sit together in the controller.</p>
+        <p class="why">Our notes ask for separate components, and they already are. They keep their shared wrapper, because the spacing in the editor and the position of the breadcrumbs depend on it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="structure">
+  <h2>Target structure</h2>
+  <p>For an interactive version with every decision path, open <code>pkgs/dartpad_frontend/doc/layout-refactor-explorer.html</code> on the <code>refactor/panels</code> branch.</p>
+  <figure>
+    <div class="scroll" tabindex="0" role="region" aria-label="Data flow diagram">
+      <svg viewBox="0 0 800 190" role="img" aria-label="The URL and window width go to App. App passes mode, width and initial hints to the PanelLayoutController. Components read state from it and report actions back.">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+        </defs>
+        <g fill="none" stroke="currentColor" stroke-width="1.3">
+          <rect x="10" y="36" width="110" height="44"/>
+          <rect x="10" y="110" width="110" height="44"/>
+          <rect x="190" y="60" width="80" height="70"/>
+          <rect x="640" y="60" width="150" height="70"/>
+          <path d="M120 58L188 82" marker-end="url(#arrow)"/>
+          <path d="M120 132L188 108" marker-end="url(#arrow)"/>
+          <path d="M270 95H378" marker-end="url(#arrow)"/>
+          <path d="M550 80H638" marker-end="url(#arrow)"/>
+          <path d="M640 112H552" marker-end="url(#arrow)"/>
+        </g>
+        <g class="accent"><rect x="380" y="60" width="170" height="70" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="2"/></g>
+        <g fill="currentColor" font-size="13" text-anchor="middle">
+          <text x="65" y="62">URL</text>
+          <text x="65" y="136">Window width</text>
+          <text x="230" y="99">App</text>
+          <text x="465" y="91">PanelLayout-</text><text x="465" y="108">Controller</text>
+          <text x="715" y="91">AppContainer and</text><text x="715" y="108">children</text>
+        </g>
+        <g fill="currentColor" font-size="12" text-anchor="middle">
+          <text x="324" y="70">mode, width,</text><text x="324" y="85">initial hints</text>
+          <text x="595" y="70">state</text>
+          <text x="595" y="130">actions</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption>The controller is the only source of layout state. Components read it and report actions such as "open the file tree" back to it.</figcaption>
+  </figure>
+  <figure id="containers">
+    <div class="scroll" tabindex="0" role="region" aria-label="Diagram of all containers in wide and compact">
+      <svg viewBox="-1 -1 802 1222" role="img" aria-label="Nested containers in wide and compact. Breadcrumbs, CodeMirror, bottom panel and preview stay mounted and keep their state. App bar and status bar stay mounted but look different. The tab bar and the file tree panel exist only in wide, the switch bar and the drawer with the file tree only in compact.">
+        <g fill="currentColor" font-size="13">
+        <rect x="0" y="0" width="16" height="16" rx="3" fill="#2e9e6b" fill-opacity="0.2" stroke="#2e9e6b" stroke-width="1.5"/><text x="23" y="13">stays mounted, keeps its state</text><rect x="235" y="0" width="16" height="16" rx="3" fill="#e09a00" fill-opacity="0.2" stroke="#e09a00" stroke-width="1.5"/><text x="258" y="13">stays mounted, but looks different</text><rect x="490" y="0" width="16" height="16" rx="3" fill="#b84fd0" fill-opacity="0.2" stroke="#b84fd0" stroke-width="1.5"/><text x="513" y="13">exists only in this layout</text>
+        <text x="0" y="54" font-size="16" font-weight="600">Wide<tspan dx="8" font-size="13" font-weight="400" opacity="0.75">866 px and up</tspan></text>
+        <rect x="0" y="66" width="800" height="530" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+        <text x="10" y="83" font-size="12" opacity="0.75">App</text>
+        <rect x="10" y="91" width="780" height="495" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+        <text x="20" y="108" font-size="12" opacity="0.75">AppContainer</text>
+        <rect x="20" y="116" width="760" height="30" rx="5" fill="#e09a00" fill-opacity="0.2" stroke="#e09a00" stroke-width="1.5"/>
+        <text x="400" y="135.5" text-anchor="middle" font-weight="600">AppBar</text>
+        <rect x="20" y="154" width="760" height="384" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+        <text x="30" y="171" font-size="12" opacity="0.75">WorkspaceContainer</text>
+        <rect x="30" y="179" width="740" height="349" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+        <text x="40" y="196" font-size="12" opacity="0.75">Workspace area</text>
+        <rect x="40" y="204" width="720" height="314" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+        <text x="50" y="221" font-size="12" opacity="0.75">SplitPanel</text>
+        <rect x="50" y="229" width="170" height="279" rx="5" fill="#b84fd0" fill-opacity="0.2" stroke="#b84fd0" stroke-width="1.5"/>
+        <text x="135" y="364" text-anchor="middle" font-weight="600">File tree</text><text x="135" y="382" text-anchor="middle" font-size="12">as a panel</text>
+        <rect x="230" y="229" width="520" height="279" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+        <text x="240" y="246" font-size="12" opacity="0.75">SplitPanel</text>
+        <rect x="240" y="254" width="330" height="244" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+        <text x="250" y="271" font-size="12" opacity="0.75">SplitPanel</text>
+        <rect x="250" y="279" width="310" height="167" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+        <text x="260" y="296" font-size="12" opacity="0.75">EditorContainer</text>
+        <rect x="260" y="304" width="290" height="24" rx="5" fill="#b84fd0" fill-opacity="0.2" stroke="#b84fd0" stroke-width="1.5"/>
+        <text x="405" y="320.5" text-anchor="middle" font-weight="600">Tab bar</text>
+        <rect x="260" y="336" width="290" height="24" rx="5" fill="#2e9e6b" fill-opacity="0.2" stroke="#2e9e6b" stroke-width="1.5"/>
+        <text x="405" y="352.5" text-anchor="middle" font-weight="600">Breadcrumbs</text>
+        <rect x="260" y="368" width="290" height="70" rx="5" fill="#2e9e6b" fill-opacity="0.2" stroke="#2e9e6b" stroke-width="1.5"/>
+        <text x="405" y="407.5" text-anchor="middle" font-weight="600">CodeMirror</text>
+        <rect x="250" y="454" width="310" height="34" rx="5" fill="#2e9e6b" fill-opacity="0.2" stroke="#2e9e6b" stroke-width="1.5"/>
+        <text x="405" y="475.5" text-anchor="middle" font-weight="600">Bottom panel</text>
+        <rect x="580" y="254" width="160" height="244" rx="5" fill="#2e9e6b" fill-opacity="0.2" stroke="#2e9e6b" stroke-width="1.5"/>
+        <text x="660" y="371.5" text-anchor="middle" font-weight="600">Preview</text><text x="660" y="389.5" text-anchor="middle" font-size="12">app keeps running</text>
+        <rect x="20" y="546" width="760" height="30" rx="5" fill="#e09a00" fill-opacity="0.2" stroke="#e09a00" stroke-width="1.5"/>
+        <text x="400" y="565.5" text-anchor="middle" font-weight="600">StatusBar<tspan dx="8" font-size="12" font-weight="400">with Privacy and Feedback links</tspan></text>
+        <text x="0" y="640" font-size="16" font-weight="600">Compact<tspan dx="8" font-size="13" font-weight="400" opacity="0.75">below 866 px</tspan></text>
+        <rect x="0" y="652" width="800" height="568" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+        <text x="10" y="669" font-size="12" opacity="0.75">App</text>
+        <rect x="10" y="677" width="780" height="533" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+        <text x="20" y="694" font-size="12" opacity="0.75">AppContainer</text>
+        <rect x="20" y="702" width="760" height="30" rx="5" fill="#e09a00" fill-opacity="0.2" stroke="#e09a00" stroke-width="1.5"/>
+        <text x="400" y="721.5" text-anchor="middle" font-weight="600">AppBar<tspan dx="8" font-size="12" font-weight="400">menu also has Privacy and Feedback</tspan></text>
+        <rect x="20" y="740" width="760" height="422" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+        <text x="30" y="757" font-size="12" opacity="0.75">WorkspaceContainer</text>
+        <rect x="30" y="765" width="740" height="30" rx="5" fill="#b84fd0" fill-opacity="0.2" stroke="#b84fd0" stroke-width="1.5"/>
+        <text x="400" y="784.5" text-anchor="middle" font-weight="600">SwitchBar<tspan dx="8" font-size="12" font-weight="400">Code / Output</tspan></text>
+        <rect x="30" y="803" width="740" height="349" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+        <text x="40" y="820" font-size="12" opacity="0.75">Workspace area</text>
+        <rect x="40" y="828" width="180" height="314" rx="5" fill="#b84fd0" fill-opacity="0.07" stroke="#b84fd0" stroke-width="2" stroke-dasharray="5 4"/>
+        <text x="50" y="845" font-weight="600">Drawer<tspan dx="7" font-size="12" font-weight="400">only while open</tspan></text>
+        <rect x="50" y="853" width="160" height="279" rx="5" fill="#b84fd0" fill-opacity="0.2" stroke="#b84fd0" stroke-width="1.5"/>
+        <text x="130" y="997" text-anchor="middle" font-weight="600">File tree</text>
+        <rect x="230" y="828" width="530" height="314" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+        <text x="240" y="845" font-size="12" opacity="0.75">SplitPanel · left side empty</text>
+        <rect x="240" y="853" width="510" height="279" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+        <text x="250" y="870" font-size="12" opacity="0.75">SplitPanel</text>
+        <rect x="250" y="878" width="320" height="244" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+        <text x="260" y="895" font-size="12" opacity="0.75">SplitPanel · visible under Code</text>
+        <rect x="260" y="903" width="300" height="167" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+        <text x="270" y="920" font-size="12" opacity="0.75">EditorContainer</text>
+        <rect x="270" y="928" width="280" height="24" rx="5" fill="#2e9e6b" fill-opacity="0.2" stroke="#2e9e6b" stroke-width="1.5"/>
+        <text x="410" y="944.5" text-anchor="middle" font-weight="600">Breadcrumbs</text>
+        <rect x="270" y="960" width="280" height="102" rx="5" fill="#2e9e6b" fill-opacity="0.2" stroke="#2e9e6b" stroke-width="1.5"/>
+        <text x="410" y="1015.5" text-anchor="middle" font-weight="600">CodeMirror</text>
+        <rect x="260" y="1078" width="300" height="34" rx="5" fill="#2e9e6b" fill-opacity="0.2" stroke="#2e9e6b" stroke-width="1.5"/>
+        <text x="410" y="1099.5" text-anchor="middle" font-weight="600">Bottom panel</text>
+        <rect x="580" y="878" width="160" height="244" rx="5" fill="#2e9e6b" fill-opacity="0.2" stroke="#2e9e6b" stroke-width="1.5"/>
+        <text x="660" y="995.5" text-anchor="middle" font-weight="600">Preview</text><text x="660" y="1013.5" text-anchor="middle" font-size="12">visible under Output</text>
+        <text x="660" y="1031" text-anchor="middle" font-size="12">app keeps running</text>
+        <rect x="20" y="1170" width="760" height="30" rx="5" fill="#e09a00" fill-opacity="0.2" stroke="#e09a00" stroke-width="1.5"/>
+        <text x="400" y="1189.5" text-anchor="middle" font-weight="600">StatusBar<tspan dx="8" font-size="12" font-weight="400">without links</tspan></text>
+        </g>
+      </svg>
+    </div>
+  </figure>
+<pre tabindex="0"><code>App                              project, session, runtime
+└─ AppContainer
+   ├─ AppBar
+   ├─ WorkspaceContainer
+   │  ├─ SwitchBar               compact only
+   │  └─ Workspace area          rebuilt for each session
+   │     ├─ SplitPanel
+   │     │  ├─ File tree         wide only
+   │     │  └─ SplitPanel        stable core
+   │     │     ├─ SplitPanel
+   │     │     │  ├─ EditorContainer
+   │     │     │  └─ Bottom panel
+   │     │     └─ Preview
+   │     └─ Drawer               compact only, while open
+   │        └─ File tree
+   └─ StatusBar                  rebuilt for each session</code></pre>
+  <div class="scroll" tabindex="0" role="region" aria-label="Component table">
+    <table>
+      <thead><tr><th scope="col">Component</th><th scope="col">Today</th><th scope="col">Afterwards</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>AppContainer</code></th><td>build methods in <code>app.dart</code></td><td>its own component that builds itself</td></tr>
+        <tr><th scope="row"><code>WorkspaceContainer</code></th><td><code>WorkspaceLayout</code></td><td>arranges the parts of the workspace, wide or compact. Also shows the empty placeholder while the first project loads.</td></tr>
+        <tr><th scope="row"><code>SwitchBar</code></th><td><code>SmallScreenTabBar</code>, built next to the app bar</td><td>part of the compact workspace</td></tr>
+        <tr><th scope="row"><code>Drawer</code></th><td>private logic and CSS in <code>WorkspaceLayout</code></td><td>its own component with its own backdrop, shows the file tree in compact</td></tr>
+        <tr><th scope="row"><code>EditorContainer</code></th><td><code>EditorShell</code> including the bottom panel</td><td>tab bar, breadcrumbs and CodeMirror</td></tr>
+        <tr><th scope="row"><code>StatusBar</code></th><td><code>Footer</code>, depends on the window and <code>app.dart</code></td><td>label length depends on its own width, the links on <code>isCompact</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>What App passes to AppContainer</h3>
+  <p>Today the build methods can reach every field in <code>app.dart</code>. To keep the new component from getting a dozen loose parameters, we group them:</p>
+  <ul>
+    <li><strong>The layout controller</strong></li>
+    <li><strong>The current session</strong>, or nothing while the first project loads or after a failed load</li>
+    <li><strong>One read-only project status:</strong> fetching the project or preparing the workspace, failure, failed restore, notice, task activity and current SDK</li>
+    <li><strong>A few callbacks:</strong> select an example, switch the SDK, start fresh, open the default sample, open the console</li>
+  </ul>
+  <p>Whether the command palette and the shortcuts dialog are open is UI state. It moves into <code>AppContainer</code>, together with the keyboard shortcut for the palette.</p>
+</section>
+
+<section id="visibility">
+  <h2>Which rules apply when?</h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="Visibility table">
+    <table class="matrix">
+      <thead><tr><th scope="col">Element</th><th scope="col">Wide</th><th scope="col">Compact</th><th scope="col">Embed, wide</th><th scope="col">Embed, compact</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">App bar, status bar</th><td>yes</td><td>yes</td><td class="no">no</td><td class="no">no</td></tr>
+        <tr><th scope="row">Switch bar</th><td class="no">no</td><td>yes</td><td class="no">no</td><td>yes</td></tr>
+        <tr><th scope="row">Breadcrumbs</th><td>yes</td><td>yes</td><td>with 2+ files</td><td>with 2+ files</td></tr>
+        <tr><th scope="row">Tab bar</th><td>yes</td><td class="no">no</td><td>with 2+ files</td><td class="no">no</td></tr>
+        <tr><th scope="row">File tree</th><td>panel</td><td>drawer</td><td>panel, initially hidden</td><td>drawer (see <a href="#separate-fix">separate fix</a>)</td></tr>
+        <tr><th scope="row">Bottom panel</th><td>expanded</td><td>collapsed, under "Code"</td><td>collapsed</td><td>collapsed, under "Code"</td></tr>
+        <tr><th scope="row">Default preview device</th><td>Mobile</td><td>Full size</td><td>Full size</td><td>Full size</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The table shows the defaults. The <code>panels</code> URL parameter can still change the initial state of the file tree, preview and bottom panel.</p>
+  <p>In the controller, the rules become small queries that can be tested one by one:</p>
+<pre tabindex="0"><code>bool get showAppBar =&gt; !isEmbed;
+bool get showStatusBar =&gt; !isEmbed;
+bool get showSwitchBar =&gt; isCompact;
+
+bool showEditorNavigation({required int openTabs}) =&gt;
+    !isEmbed || hasMultipleInitialFiles || openTabs &gt; 1;
+bool showTabBar({required int openTabs}) =&gt;
+    !isCompact &amp;&amp; showEditorNavigation(openTabs: openTabs);
+
+DeviceMode get defaultDeviceMode =&gt;
+    isEmbed || isCompact ? DeviceMode.current : DeviceMode.mobile;</code></pre>
+</section>
+
+<section id="users">
+  <h2>What users will notice</h2>
+  <p><strong>First load in compact (PR 9):</strong> the switch bar is there right away. Today it appears together with the project and pushes the content down.</p>
+  <p><strong>Expanded folders (PR 8):</strong> when the drawer opens or the window crosses 866 px, the file tree starts fresh. Only <code>lib</code> and the folders around the active file are expanded. Today, folders that the user expanded stay open.</p>
+  <p>Everything else should behave exactly as it does now.</p>
+</section>
+
+<section id="separate-fix">
+  <h2>Separate fix: file tree button in embeds</h2>
+  <p>In compact embeds, the switch bar always shows the file tree button, even though embeds hide the file tree by default. The panels explorer (<code>panel-explorer.html</code> on the <code>refactor/panels</code> branch) lists this as a bug. In future, embeds should show the button only when the URL contains <code>+filetree</code>.</p>
+  <p>We fix this in its own PR, independent of the nine below, so that the refactoring stays free of behavior changes beyond the two listed above. The controller has to remember <code>+filetree</code> for this, because closing the drawer changes the file tree state. Once the layout rules live in the controller, this becomes one more of them.</p>
+</section>
+
+<section id="rollout">
+  <h2>Rollout in nine PRs</h2>
+  <p>The PRs build on each other in this order. The layout code leaves <code>app.dart</code> in PR 6, so the later PRs barely touch that file.</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="PR table">
+    <table class="steps">
+      <thead><tr><th scope="col">PR</th><th scope="col">Content</th><th scope="col">What to watch for</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">1</th><td><strong>Status bar.</strong> Its short labels below 500 px depend on its own width through a container query.</td><td>"Privacy notice" and "Feedback" still move into the app bar menu at 866 px of window width, so that both places always agree. The footer's own "compact" layout gets a different name, because PR 2 needs that word. In older browsers, a container query can place the status bar's popups behind the file tree, so we check them in Safari and Firefox too.</td></tr>
+        <tr><th scope="row">2</th><td><strong>Rename.</strong> "Small screen" becomes "compact", including CSS classes.</td><td>Purely mechanical, no change in behavior. Names that a later PR removes stay as they are, such as <code>SmallScreenTabBar</code>.</td></tr>
+        <tr><th scope="row">3</th><td><strong>Two values.</strong> <code>isCompact</code> and <code>isEmbed</code> replace the <code>PanelLayout</code> enum. The rules for the bars and the preview device move into the controller.</td><td><code>App</code> no longer rebuilds everything on resize. The app bar, switch bar, status bar and preview therefore have to listen to <code>isCompact</code>. A test covers resizing across 866 px.</td></tr>
+        <tr><th scope="row">4</th><td><strong>Tab bar and breadcrumbs.</strong> Their rules move into the controller.</td><td><code>hasMultipleInitialFiles</code> replaces <code>editorNavigation</code>. A test covers loading an embed with several files without a layout jump.</td></tr>
+        <tr><th scope="row">5</th><td><strong>Code/Output.</strong> The selection moves into the controller, with <code>showCode()</code> and <code>showOutput()</code>.</td><td>The switch bar and the workspace layout have to listen to it. The selection survives a project switch.</td></tr>
+        <tr><th scope="row">6</th><td><strong><code>AppContainer</code>.</strong> The build methods leave <code>app.dart</code>.</td><td>The largest PR, but the code only moves. The loading view, error view, dialogs and notice banner have to move along. The workspace and status bar must still be rebuilt for each session.</td></tr>
+        <tr><th scope="row">7</th><td><strong>Editor.</strong> The bottom panel moves out of <code>EditorShell</code>, which becomes <code>EditorContainer</code>.</td><td>Font size and line wrapping in compact depend on a CSS class around the editor. It has to stay in place.</td></tr>
+        <tr><th scope="row">8</th><td><strong><code>Drawer</code>.</strong> It becomes its own component for compact and owns the backdrop, which resolves <a href="https://github.com/dart-lang/dart-pad/issues/4148">#4148</a>.</td><td>The controller gets <code>isDrawerOpen</code> and no longer has to save and restore the file tree state of wide. The app in the preview has to keep running when the drawer opens and closes.</td></tr>
+        <tr><th scope="row">9</th><td><strong><code>WorkspaceContainer</code>.</strong> It replaces <code>WorkspaceLayout</code> and takes in the <code>SwitchBar</code>.</td><td>The app in the preview has to keep running when the window crosses 866 px, also with the drawer open and with "Output" selected. In compact, the hidden preview must keep its size, because Flutter needs it at startup in iOS Safari.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>Overlap with open PRs</h3>
+  <ul>
+    <li><a href="https://github.com/dart-lang/dart-pad/pull/4326">#4326</a> (project export) and <a href="https://github.com/dart-lang/dart-pad/pull/4096">#4096</a> (tooltip component) are approved and should be merged first.</li>
+    <li><a href="https://github.com/dart-lang/dart-pad/pull/4336">#4336</a> (z layers) is still a draft and changes files that most of these PRs also touch, among them the editor, the workspace layout and the status bar popups. We need to agree on the order before PR 1.</li>
+  </ul>
+</section>
+</main>
+</body>
+</html>

@@ -222,7 +222,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 <body>
 <header class="top">
   <h1>Layout Refactor Explorer · dartpad_frontend</h1>
-  <p class="sub">How layout decisions would work <b>after</b> the proposed refactor. Nothing here is implemented yet, and names marked “new” are suggestions. For today’s behavior, open the Panels explorer. E1 to E6 refer to the decisions in the refactoring proposal.</p>
+  <p class="sub">How layout decisions would work <b>after</b> the proposed refactor. Nothing here is implemented yet, and names marked “new” are suggestions. For today’s behavior, open the Panels explorer. E1 to E5 refer to the decisions in the refactoring proposal.</p>
   <p class="sub" style="margin-top:6px;font-size:12.5px">Explorers: <b>After the refactor</b> · <a href="panel-explorer.html" style="color:var(--accent)">Panels (today)</a></p>
 </header>
 <main>
@@ -234,6 +234,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   <section class="card" id="dataflow"></section>
   <section class="card"><h2>What changes for users</h2><div class="rules">
     <span class="caption" style="color:var(--text)">First load in compact: the Switch Bar is there right away. Today it appears together with the project.</span>
+    <span class="caption" style="color:var(--text)">Expanded folders: when the drawer opens or the window crosses 866 px, the file tree starts fresh. Only <code>lib</code> and the folders around the active file are expanded. Today, folders that the user expanded stay open.</span>
     <span class="caption" style="color:var(--text)">Separate fix, not part of the refactor: compact embeds show 📁 only with <code>+filetree</code>. Turn on the “📁 fix” option to see it.</span>
   </div></section>
 </main>
@@ -390,9 +391,9 @@ const PANELS_AFTER = [
     result: r.breadcrumbs ? 'visible' : 'not built' }) },
   { key: 'fileTree', label: 'File Tree', graph: 'fileTree', f: (c, h, r) => ({
     stages: [sEmbed(c), sCompact(c), sHint('filetree', h.fileTree),
-      S(1, 'Initial state', 'kept', 'PanelHints.resolve', [B('Split', initialTree(c, h) === 'split'), B('LeftCollapsed', initialTree(c, h) === 'collapsed'), B('LeftHidden', initialTree(c, h) === 'hidden')]),
-      S(2, 'Current state', 'kept', 'PanelLayoutController.fileTree', [B('open', r.tree === 'split'), B('rail', r.tree === 'collapsed'), B('closed', r.tree === 'hidden')], 'In compact this is also the open state of the drawer (E4).'),
-      S(3, 'Wide or compact?', 'new', 'Drawer · always wraps the file tree', [B('wide → plain left pane', !c.compact), B('compact → overlay with backdrop, focus handling and Escape', c.compact)], 'Same element and same place in the tree in both cases, and still mounted while closed, so expanded folders survive (E2). Collapsing to the rail in wide still resets the folders, as today.')],
+      S(1, 'Initial state', 'changed', 'PanelHints.resolve', [B('Split', !c.compact && initialTree(c, h) === 'split'), B('LeftCollapsed', !c.compact && initialTree(c, h) === 'collapsed'), B('LeftHidden', !c.compact && initialTree(c, h) === 'hidden'), B('drawer open', c.compact && initialTree(c, h) === 'split'), B('drawer closed', c.compact && initialTree(c, h) !== 'split')]),
+      S(2, 'Current state', 'changed', 'PanelLayoutController · fileTree in wide, isDrawerOpen in compact', [B('open', r.tree === 'split'), B('rail', r.tree === 'collapsed'), B('closed', r.tree === 'hidden')], 'Two separate values, so compact no longer has to save and restore the wide state (E4).'),
+      S(3, 'Where is the file tree built?', 'new', 'WorkspaceContainer', [B('wide → left pane', !c.compact), B('compact and open → Drawer with its own backdrop', c.compact && r.tree === 'split'), B('compact and closed → not built', c.compact && r.tree !== 'split')], 'The file tree starts fresh when the drawer opens and when the window crosses 866 px. Only lib and the folders around the active file are expanded then.')],
     result: c.compact ? (r.tree === 'split' ? 'Drawer open' : 'Drawer closed') : { split: 'panel', collapsed: 'rail', hidden: 'hidden' }[r.tree] }) },
   { key: 'preview', label: 'Preview', graph: 'preview', f: (c, h, r) => ({
     stages: [sEmbed(c), sCompact(c), sHint('preview', h.preview),
@@ -408,7 +409,7 @@ const PANELS_AFTER = [
         S(1, 'Initial state', 'kept', 'PanelHints.resolve', [B('Expanded', i.state === 'expanded'), B('Collapsed', i.state === 'collapsed'), B('Hidden', i.state === 'hidden')], ign ? 'Standalone compact always starts collapsed and ignores both hints.' : 'The more visible of the two tabs wins. The last positive hint selects the tab.'),
         sView(c),
         S(3, 'Analyzer enabled?', 'kept', 'BottomPanel · AnalyzerConfiguration', [B('yes → Problems + Console', !c.mobile), B('no (mobile browser) → Console only', c.mobile)], 'Not part of this refactoring.'),
-        S(3, 'Where does it sit?', 'changed', 'WorkspaceContainer · below EditorContainer', [B('visible below the editor', !(c.compact && c.side === 'output') && r.bottom.state !== 'hidden'), B('hidden together with the editor side', c.compact && c.side === 'output'), B('hidden by its state', !(c.compact && c.side === 'output') && r.bottom.state === 'hidden')], 'No longer nested inside EditorShell (E5).')],
+        S(3, 'Where does it sit?', 'changed', 'WorkspaceContainer · below EditorContainer', [B('visible below the editor', !(c.compact && c.side === 'output') && r.bottom.state !== 'hidden'), B('hidden together with the editor side', c.compact && c.side === 'output'), B('hidden by its state', !(c.compact && c.side === 'output') && r.bottom.state === 'hidden')], 'No longer nested inside EditorShell.')],
       result: c.compact && c.side === 'output' ? 'not visible under Output' : r.bottom.state === 'hidden' ? 'hidden' : `${r.bottom.state} · ${r.bottom.shown}` };
   } },
 ];
@@ -444,17 +445,14 @@ const GRAPHS = {
   fileTree: () => ({
     nodes: [
       N('s', 'start', 520, 10, 'hint, default\nor a later action'),
-      N('d1', 'dec', 520, 100, 'current state?', { w: 230, loc: 'PanelLayoutController.fileTree' }),
-      N('split', 'proc', 240, 220, 'Split'), N('coll', 'proc', 520, 220, 'LeftCollapsed'), N('hid', 'proc', 800, 220, 'LeftHidden'),
-      N('d2', 'dec', 520, 320, 'isCompact?', { loc: 'Drawer' }),
-      N('dw', 'dec', 260, 440, 'wide: state?'), N('dc', 'dec', 860, 440, 'compact: state?', { loc: 'Drawer(isOpen:)' }),
-      N('o1', 'res', 90, 570, 'left pane', { w: 160 }), N('o2', 'res', 265, 570, 'narrow rail', { w: 160 }), N('o3', 'res', 440, 570, 'not visible', { w: 160 }),
-      N('o4', 'res', 760, 570, 'Drawer open'), N('o5', 'res', 970, 570, 'Drawer closed'),
+      N('d1', 'dec', 520, 100, 'isCompact?', { loc: 'WorkspaceContainer' }),
+      N('dw', 'dec', 270, 230, 'wide: panel state?', { w: 210, loc: 'fileTree' }), N('dc', 'dec', 830, 230, 'compact: drawer open?', { w: 210, loc: 'isDrawerOpen' }),
+      N('o1', 'res', 90, 370, 'left pane', { w: 160 }), N('o2', 'res', 270, 370, 'narrow rail', { w: 160 }), N('o3', 'res', 450, 370, 'not visible', { w: 160 }),
+      N('o4', 'res', 730, 370, 'Drawer with\nits own backdrop'), N('o5', 'res', 950, 370, 'not built'),
     ],
-    edges: [E('s', 'd1'), E('d1', 'split', '', (c) => c.r.tree === 'split'), E('d1', 'coll', '', (c) => c.r.tree === 'collapsed'), E('d1', 'hid', '', (c) => c.r.tree === 'hidden'), E('split', 'd2'), E('coll', 'd2'), E('hid', 'd2'),
-      E('d2', 'dw', 'wide', (c) => !c.ctx.compact), E('d2', 'dc', 'compact', (c) => c.ctx.compact),
+    edges: [E('s', 'd1'), E('d1', 'dw', 'wide', (c) => !c.ctx.compact), E('d1', 'dc', 'compact', (c) => c.ctx.compact),
       E('dw', 'o1', 'Split', (c) => c.r.tree === 'split'), E('dw', 'o2', 'Collapsed', (c) => c.r.tree === 'collapsed'), E('dw', 'o3', 'Hidden', (c) => c.r.tree === 'hidden'),
-      E('dc', 'o4', 'Split', (c) => c.r.tree === 'split'), E('dc', 'o5', 'Hidden', (c) => c.r.tree !== 'split')],
+      E('dc', 'o4', 'yes', (c) => c.r.tree === 'split'), E('dc', 'o5', 'no', (c) => c.r.tree !== 'split')],
   }),
   preview: () => ({
     nodes: [
@@ -505,6 +503,7 @@ const MAP = [
   ['Tab Bar and Breadcrumbs', ['app.dart · on project load', 'app.dart · on SDK switch', 'panel_defaults.dart · fallback', 'EditorShell · open tabs, screen size'], 'PanelLayoutController · showTabBar / showEditorNavigation'],
   ['App Bar and Status Bar', ['app.dart · visible: !_isEmbedMode (twice)'], 'PanelLayoutController · showAppBar / showStatusBar'],
   ['Switch Bar', ['app.dart · showNavigation && !_isLargeScreen'], 'PanelLayoutController.showSwitchBar'],
+  ['File tree drawer open', ['PanelLayoutController.fileTree · shared with wide', 'PanelLayoutController · _largeScreenFileTree'], 'PanelLayoutController.isDrawerOpen'],
   ['Which layout is built', ['WorkspaceLayout · checks spread through build', 'EditorShell · screen-size checks', 'app.dart · _buildAppBar'], 'WorkspaceContainer'],
   ['Initial preview device', ['app.dart · _buildPreviewPanel'], 'PanelLayoutController.defaultDeviceMode'],
   ['Initial panel states', ['PanelHints + panel_defaults.dart'], 'PanelHints + panel_defaults.dart', 'Unchanged, except that hasMultipleInitialFiles replaces the Tab Bar and Breadcrumbs default.'],
@@ -513,18 +512,18 @@ const MAP = [
 /* ---------- data flow ---------- */
 const DF_LANES = [
   { y: 0, h: 92, t: 'Inputs' }, { y: 108, h: 92, t: 'App' }, { y: 216, h: 92, t: 'Single source of layout state' }, { y: 324, h: 92, t: 'Composition' },
-  { y: 432, h: 92, t: 'Inside AppContainer' }, { y: 540, h: 92, t: 'Inside WorkspaceContainer · stable core' }, { y: 648, h: 92, t: 'Panels' }, { y: 756, h: 92, t: 'Inside Drawer and EditorContainer' },
+  { y: 432, h: 92, t: 'Inside AppContainer' }, { y: 540, h: 92, t: 'Inside WorkspaceContainer · stable core' }, { y: 648, h: 92, t: 'Panels' }, { y: 756, h: 92, t: 'File tree and inside EditorContainer' },
 ];
 const DN = (id, lane, cx, title, sub, loc, w = 200) => ({ id, lane, cx, title, sub, loc, w });
 const DF_NODES = [
   DN('in_embed', 0, 150, 'embed=true', 'URL', 'kept'), DN('in_hints', 0, 410, 'panels= · split=', 'URL', 'kept'), DN('in_width', 0, 670, 'window width', 'resize listener', 'kept'), DN('in_files', 0, 930, 'file=', 'URL · more than one?', 'kept'), DN('in_ua', 0, 1260, 'userAgent', 'mobile browser?', 'kept'),
   DN('app', 1, 410, 'App', 'project, session, runtime', 'changed', 420), DN('an', 1, 1260, 'AnalyzerConfiguration', 'InheritedComponent', 'kept', 210),
-  DN('ctrl', 2, 540, 'PanelLayoutController', 'isEmbed · isCompact · Code/Output · preview · fileTree · bottom · layout rules', 'changed', 640),
+  DN('ctrl', 2, 540, 'PanelLayoutController', 'isEmbed · isCompact · Code/Output · preview · fileTree · isDrawerOpen · bottom · rules', 'changed', 640),
   DN('appc', 3, 540, 'AppContainer', 'controller, session, project status, callbacks', 'new', 420),
   DN('w_app', 4, 150, 'AppBar', 'showAppBar', 'changed'), DN('w_ws', 4, 640, 'WorkspaceContainer', 'arranges wide or compact', 'changed', 300), DN('w_st', 4, 1130, 'StatusBar', 'showStatusBar · isCompact', 'changed'),
   DN('sw', 5, 150, 'SwitchBar', 'compact only, above the core', 'changed'), DN('fs', 5, 560, 'SplitPanel · outer', 'file tree | editor and preview', 'kept', 230), DN('core', 5, 980, 'SplitPanel · inner', 'editor side | preview', 'kept', 230),
-  DN('dr', 6, 330, 'Drawer', 'active in compact only', 'new'), DN('ed', 6, 720, 'EditorContainer', 'without the bottom panel', 'changed'), DN('bp', 6, 980, 'BottomPanel', 'below the editor', 'changed'), DN('pv', 6, 1250, 'PreviewContainer', 'iframe stays mounted', 'kept'),
-  DN('ft', 7, 230, 'FileTreeView', 'stays mounted', 'kept'), DN('tb', 7, 500, 'EditorTabBar', 'showTabBar', 'changed'), DN('bc', 7, 730, 'EditorBreadcrumbs', 'showEditorNavigation', 'changed'), DN('cm', 7, 960, 'EditorStack', 'CodeMirror', 'kept'),
+  DN('dr', 6, 130, 'Drawer', 'compact only, while open', 'new'), DN('ed', 6, 720, 'EditorContainer', 'without the bottom panel', 'changed'), DN('bp', 6, 980, 'BottomPanel', 'below the editor', 'changed'), DN('pv', 6, 1250, 'PreviewContainer', 'iframe stays mounted', 'kept'),
+  DN('ft', 7, 230, 'FileTreeView', 'left pane or Drawer', 'kept'), DN('tb', 7, 500, 'EditorTabBar', 'showTabBar', 'changed'), DN('bc', 7, 730, 'EditorBreadcrumbs', 'showEditorNavigation', 'changed'), DN('cm', 7, 960, 'EditorStack', 'CodeMirror', 'kept'),
 ];
 const DE = (a, b, kind, what, tr) => ({ a, b, kind, what, tr });
 const DF_EDGES = [
@@ -538,12 +537,12 @@ const DF_EDGES = [
   DE('appc', 'w_app', 'prop', 'showAppBar decides whether it is built, isCompact shortens it', ['embed', 'compact', 'controller']),
   DE('appc', 'w_ws', 'prop', 'controller', ['compact', 'controller', 'view', 'nav', 'embed']),
   DE('appc', 'w_st', 'prop', 'showStatusBar, and isCompact for the links. Short labels depend on its own width.', ['embed', 'compact', 'controller']),
-  DE('w_ws', 'sw', 'listen', 'showSwitchBar, Code/Output selection, fileTree', ['compact', 'view', 'controller']),
+  DE('w_ws', 'sw', 'listen', 'showSwitchBar, Code/Output selection, isDrawerOpen', ['compact', 'view', 'controller']),
   DE('w_ws', 'fs', 'listen', 'fileTreeListenable', ['controller']),
   DE('fs', 'core', 'slot', 'Same position in wide and compact, so nothing below is remounted', ['compact', 'view', 'controller']),
-  DE('fs', 'dr', 'slot', 'Left pane in wide and compact', ['compact', 'controller']),
-  DE('w_ws', 'dr', 'prop', 'isCompact switches the overlay, backdrop and focus handling on. Open state from controller.fileTree. WorkspaceContainer itself only makes the editor and preview inert.', ['compact', 'controller']),
-  DE('dr', 'ft', 'slot', 'Always mounted, so expanded folders survive', ['compact']),
+  DE('fs', 'ft', 'slot', 'Left pane, wide only. Empty and hidden in compact.', ['compact', 'controller']),
+  DE('w_ws', 'dr', 'listen', 'isDrawerOpen decides whether the Drawer is built. It handles its backdrop, focus and Escape itself. WorkspaceContainer only makes the editor and preview inert.', ['compact', 'controller']),
+  DE('dr', 'ft', 'slot', 'Compact only. Built anew each time the drawer opens.', ['compact', 'controller']),
   DE('core', 'ed', 'slot', 'Editor side, visible in wide and under Code', ['view']),
   DE('core', 'bp', 'slot', 'Editor side, in a vertical SplitPanel below the editor', ['view']),
   DE('core', 'pv', 'slot', 'Preview side, visible in wide and under Output', ['view']),
@@ -552,8 +551,8 @@ const DF_EDGES = [
   DE('w_ws', 'pv', 'prop', 'defaultDeviceMode', ['embed', 'compact', 'controller']),
   DE('an', 'bp', 'inherited', 'Without the analyzer there is no Problems tab', ['analyzer']),
   DE('ed', 'tb', 'slot', 'if showTabBar', ['nav']), DE('ed', 'bc', 'slot', 'if showEditorNavigation and a file is active', ['nav']), DE('ed', 'cm', 'slot', 'always', []),
-  DE('sw', 'ctrl', 'cb', 'showCode() · showOutput() · toggleFileTree() · a tab click also closes the drawer', ['view', 'controller']),
-  DE('dr', 'ctrl', 'cb', 'Escape or a backdrop click closes the file tree', ['controller']),
+  DE('sw', 'ctrl', 'cb', 'showCode() · showOutput() · 📁 opens or closes the drawer · a tab click also closes it', ['view', 'controller']),
+  DE('dr', 'ctrl', 'cb', 'Escape or a backdrop click closes the drawer', ['controller']),
   DE('fs', 'ctrl', 'cb', 'updateFileTree', ['controller']), DE('core', 'ctrl', 'cb', 'updatePreview', ['controller']),
   DE('ft', 'ctrl', 'cb', 'Via App: file opened → showCode() and close the drawer', ['view', 'controller']),
   DE('pv', 'ctrl', 'cb', 'Via App: run → expandPreview() + showOutput() and close the drawer · open console → showCode() + openBottomPanel(console)', ['view', 'controller']),
@@ -669,7 +668,7 @@ function frameHTML(v, c, r) {
     const tree = { split: '<div class="p tree"><b>File Tree</b></div>', collapsed: '<div class="p rail tree"><b>File Tree</b></div>', hidden: '' }[r.tree];
     const prev = { split: '<div class="p preview"><b>Preview</b></div>', collapsed: '<div class="p rail preview"><b>Preview</b></div>', hidden: '' }[r.preview];
     if (!tree) off.push('File Tree (mounted)');
-    body = `<div class="work${core}">${tree}${editorSide()}${prev}</div>`;
+    body = `<div class="work">${tree}<div class="work${core}">${editorSide()}${prev}</div></div>`;
     if (!prev) off.push('Preview (mounted)');
   } else {
     const open = r.tree === 'split';
@@ -677,8 +676,8 @@ function frameHTML(v, c, r) {
     const inner = c.side === 'code' ? editorSide() : '<div class="p preview" style="flex:1"><b>Preview</b></div>';
     off.push(c.side === 'code' ? 'Preview (mounted)' : 'Editor + Bottom Panel (mounted)');
     body = `<div class="tabbar">${r.toggle ? `<button class="folder ${open ? 'act' : ''}" data-fold="${v.id}" title="File tree" aria-label="File tree">📁</button>` : ''}${btn('code', 'Code')}${btn('output', 'Output')}</div>
-      <div class="work${core}">${inner}${open ? `<div class="backdrop" data-fold="${v.id}"></div><div class="drawer"><b>Drawer</b><br>File Tree</div>` : ''}</div>`;
-    if (!open) off.push('File Tree (mounted)');
+      <div class="work"><div class="work${core}">${inner}</div>${open ? `<div class="backdrop" data-fold="${v.id}"></div><div class="drawer"><b>Drawer</b><br>File Tree</div>` : ''}</div>`;
+    if (!open) off.push('File Tree');
   }
   if (!r.appBar) off.push('App Bar');
   if (!r.statusBar) off.push('Status Bar');
