@@ -447,6 +447,7 @@ void main() {
       web.MouseEvent('contextmenu', web.MouseEventInit(bubbles: true, cancelable: true)),
     );
     await pumpEventQueue();
+    expect(_folderRow('src').getAttribute('aria-expanded'), 'false');
     contextMenu.items.whereType<ContextMenuItem>().firstWhere((item) => item.label == 'New file').onPressed();
     final focusedInput = web.document.activeElement;
     expect(focusedInput?.tagName, 'INPUT');
@@ -454,6 +455,7 @@ void main() {
     await pumpEventQueue();
     expect(web.document.querySelector('.file-tree-folder-children .file-tree-input'), focusedInput);
     expect(web.document.activeElement, focusedInput);
+    expect(_folderRow('src').getAttribute('aria-expanded'), 'true');
   });
 
   testClient('header "New File" creates the file in the selected folder', (tester) async {
@@ -1385,6 +1387,214 @@ void main() {
     expect(web.document.querySelector('.file-tree-item.folder')!.getAttribute('aria-expanded'), 'true');
   });
 
+  testClient('expands a collapsed selected folder when a file is added to it without opening a tab', (tester) async {
+    final tree = _pumpAddingTree(tester, workspace, _libState(workspace));
+
+    // Clicking lib selects it and collapses the initially expanded folder.
+    _libRow().click();
+    await pumpEventQueue();
+    expect(_libRow().getAttribute('aria-expanded'), 'false');
+
+    await _pickFile('archive.zip', [1]);
+
+    expect(tree.value.activeFile, isEmpty);
+    expect(_libRow().getAttribute('aria-expanded'), 'true');
+    final newRow = web.document.querySelector('.file-tree-item.file[title^="lib/archive.zip"]');
+    expect(newRow, isNotNull);
+    expect(newRow!.classList.contains('selected'), isTrue);
+  });
+
+  testClient('expands a collapsed folder when a file is added through its context menu', (tester) async {
+    final contextMenu = ContextMenuController();
+    _pumpAddingTree(tester, workspace, _stateWithFolder(workspace), contextMenu: contextMenu);
+    final input = _stubFilePicker();
+    expect(_folderRow('src').getAttribute('aria-expanded'), 'false');
+
+    _folderRow('src').dispatchEvent(
+      web.MouseEvent('contextmenu', web.MouseEventInit(clientX: 100, clientY: 100, bubbles: true, cancelable: true)),
+    );
+    await pumpEventQueue();
+    contextMenu.items.whereType<ContextMenuItem>().firstWhere((item) => item.label == 'Add from device…').onPressed();
+    await _pickFileFrom(input, 'archive.zip');
+
+    expect(_folderRow('src').getAttribute('aria-expanded'), 'true');
+    expect(web.document.querySelector('.file-tree-item.file[title^="src/archive.zip"]'), isNotNull);
+  });
+
+  testClient('expands every collapsed ancestor when a file is added to a nested folder', (tester) async {
+    _pumpAddingTree(tester, workspace, _nestedState(workspace));
+
+    // Expand assets, then select and collapse assets/images, then collapse
+    // assets through its disclosure button so the selection stays on images.
+    _folderRow('assets').click();
+    await pumpEventQueue();
+    _folderRow('assets/images').click();
+    await pumpEventQueue();
+    _folderRow('assets/images').click();
+    await pumpEventQueue();
+    (_folderRow('assets').querySelector('.file-tree-disclosure') as web.HTMLElement).click();
+    await pumpEventQueue();
+    expect(_folderRow('assets').getAttribute('aria-expanded'), 'false');
+    expect(web.document.querySelector('.file-tree-item.folder[title="assets/images"]'), isNull);
+
+    await _pickFile('archive.zip', [1]);
+
+    expect(_folderRow('assets').getAttribute('aria-expanded'), 'true');
+    expect(_folderRow('assets/images').getAttribute('aria-expanded'), 'true');
+    expect(web.document.querySelector('.file-tree-item.file[title^="assets/images/archive.zip"]'), isNotNull);
+  });
+
+  testClient('expands a folder again when another file is added after the user collapsed it', (tester) async {
+    _pumpAddingTree(tester, workspace, _libState(workspace));
+
+    _libRow().click();
+    await pumpEventQueue();
+    await _pickFile('first.zip', [1]);
+    expect(_libRow().getAttribute('aria-expanded'), 'true');
+
+    _libRow().click();
+    await pumpEventQueue();
+    expect(_libRow().getAttribute('aria-expanded'), 'false');
+
+    await _pickFile('second.zip', [1]);
+    expect(_libRow().getAttribute('aria-expanded'), 'true');
+  });
+
+  testClient('does not expand a collapsed folder when adding a file fails', (tester) async {
+    final contextMenu = ContextMenuController();
+    tester.pumpComponent(
+      FileTreeView(
+        state: _stateWithFolder(workspace),
+        actions: _actions(addFile: (_, _, _, _) async => FileActionResult.failed),
+        contextMenu: contextMenu,
+      ),
+    );
+    final input = _stubFilePicker();
+
+    _folderRow('src').dispatchEvent(
+      web.MouseEvent('contextmenu', web.MouseEventInit(clientX: 100, clientY: 100, bubbles: true, cancelable: true)),
+    );
+    await pumpEventQueue();
+    contextMenu.items.whereType<ContextMenuItem>().firstWhere((item) => item.label == 'Add from device…').onPressed();
+    await _pickFileFrom(input, 'big.bin');
+
+    expect(_folderRow('src').getAttribute('aria-expanded'), 'false');
+  });
+
+  testClient('expands lib and the ancestors of the active file on mount', (tester) async {
+    tester.pumpComponent(
+      FileTreeView(
+        state: _nestedState(workspace, activeFile: 'assets/images/logo.png'),
+        actions: _actions(),
+      ),
+    );
+
+    expect(_libRow().getAttribute('aria-expanded'), 'true');
+    expect(_folderRow('assets').getAttribute('aria-expanded'), 'true');
+    expect(_folderRow('assets/images').getAttribute('aria-expanded'), 'true');
+    expect(_folderRow('docs').getAttribute('aria-expanded'), 'false');
+  });
+
+  testClient('expands a remounted folder that contains the active file', (tester) async {
+    tester.pumpComponent(
+      FileTreeView(
+        state: _nestedState(workspace, activeFile: 'assets/images/logo.png'),
+        actions: _actions(),
+      ),
+    );
+
+    final disclosure = _folderRow('assets').querySelector('.file-tree-disclosure') as web.HTMLElement;
+    disclosure.click();
+    await pumpEventQueue();
+    expect(web.document.querySelector('.file-tree-item.folder[title="assets/images"]'), isNull);
+    disclosure.click();
+    await pumpEventQueue();
+
+    expect(_folderRow('assets/images').getAttribute('aria-expanded'), 'true');
+  });
+
+  testClient('keeps the active file visible after a cancelled create elsewhere and a collapse and expand', (
+    tester,
+  ) async {
+    tester.pumpComponent(
+      FileTreeView(
+        state: _nestedState(workspace, activeFile: 'assets/images/logo.png'),
+        actions: _actions(),
+      ),
+    );
+
+    // Select docs, start a new folder in it and cancel. The reveal request now
+    // points at docs instead of the active file.
+    _folderRow('docs').click();
+    await pumpEventQueue();
+    web.document
+        .querySelector('.file-tree-header .file-tree-add-button')!
+        .dispatchEvent(web.MouseEvent('click', web.MouseEventInit(bubbles: true)));
+    await pumpEventQueue();
+    (web.document.querySelectorAll('.dropdown-menu-item').item(1) as web.HTMLButtonElement).click();
+    await pumpEventQueue();
+    web.document
+        .querySelector('.file-tree-input')!
+        .dispatchEvent(
+          web.KeyboardEvent('keydown', web.KeyboardEventInit(key: 'Escape', bubbles: true, cancelable: true)),
+        );
+    await pumpEventQueue();
+
+    final disclosure = _folderRow('assets').querySelector('.file-tree-disclosure') as web.HTMLElement;
+    disclosure.click();
+    await pumpEventQueue();
+    disclosure.click();
+    await pumpEventQueue();
+
+    expect(_folderRow('assets/images').getAttribute('aria-expanded'), 'true');
+  });
+
+  testClient('keeps the active file visible after adding a file elsewhere and a collapse and expand', (tester) async {
+    tester.pumpComponent(
+      FileTreeView(
+        state: _nestedState(workspace, activeFile: 'assets/images/logo.png'),
+        actions: _actions(),
+      ),
+    );
+
+    // The added file opens no tab, so the active file stays in assets/images
+    // while the reveal request moves to the new file in docs.
+    _folderRow('docs').click();
+    await pumpEventQueue();
+    await _pickFile('archive.zip', [1]);
+
+    final disclosure = _folderRow('assets').querySelector('.file-tree-disclosure') as web.HTMLElement;
+    disclosure.click();
+    await pumpEventQueue();
+    disclosure.click();
+    await pumpEventQueue();
+
+    expect(_folderRow('assets/images').getAttribute('aria-expanded'), 'true');
+  });
+
+  testClient('expands the collapsed ancestors of a newly active file', (tester) async {
+    final tree = ValueNotifier(_nestedState(workspace));
+    addTearDown(() async {
+      tester.binding.detachRootComponent();
+      await pumpEventQueue();
+      tree.dispose();
+    });
+    tester.pumpComponent(
+      ListenableBuilder(
+        listenable: tree,
+        builder: (_) => FileTreeView(state: tree.value, actions: _actions()),
+      ),
+    );
+    expect(_folderRow('assets').getAttribute('aria-expanded'), 'false');
+
+    tree.value = _nestedState(workspace, activeFile: 'assets/images/logo.png');
+    await pumpEventQueue();
+
+    expect(_folderRow('assets').getAttribute('aria-expanded'), 'true');
+    expect(_folderRow('assets/images').getAttribute('aria-expanded'), 'true');
+    expect(_folderRow('docs').getAttribute('aria-expanded'), 'false');
+  });
+
   testClient('does not render ignored files and folders', (tester) {
     tester.pumpComponent(
       FileTreeView(
@@ -1743,7 +1953,98 @@ FileTreeState _libState(
   );
 }
 
-web.HTMLElement _libRow() => web.document.querySelector('.file-tree-item.folder[title="lib"]') as web.HTMLElement;
+web.HTMLElement _libRow() => _folderRow('lib');
+
+web.HTMLElement _folderRow(String path) =>
+    web.document.querySelector('.file-tree-item.folder[title="$path"]') as web.HTMLElement;
+
+/// A tree with `lib/main.dart`, `assets/images/logo.png` and `docs/readme.md`.
+FileTreeState _nestedState(WorkspaceResourceApi workspace, {String activeFile = ''}) {
+  FileTreeFileNode file(String path) =>
+      FileTreeFileNode(WorkspaceFile(workspace: workspace, path: path), openable: true);
+  return FileTreeState(
+    root: FileTreeFolderNode(
+      WorkspaceFolder(workspace: workspace, path: ''),
+      children: [
+        FileTreeFolderNode(
+          WorkspaceFolder(workspace: workspace, path: 'lib'),
+          children: [file('lib/main.dart')],
+        ),
+        FileTreeFolderNode(
+          WorkspaceFolder(workspace: workspace, path: 'assets'),
+          children: [
+            FileTreeFolderNode(
+              WorkspaceFolder(workspace: workspace, path: 'assets/images'),
+              children: [file('assets/images/logo.png')],
+            ),
+          ],
+        ),
+        FileTreeFolderNode(
+          WorkspaceFolder(workspace: workspace, path: 'docs'),
+          children: [file('docs/readme.md')],
+        ),
+      ],
+    ),
+    activeFile: activeFile,
+    operationError: null,
+    busy: false,
+    dirtyEntries: const {},
+    focusedPath: '',
+  );
+}
+
+/// Pumps a [FileTreeView] whose `addFile` inserts the picked file into the
+/// tree and returns [FileActionResult.added], so no tab opens and the active
+/// file stays unchanged.
+ValueNotifier<FileTreeState> _pumpAddingTree(
+  ClientTester tester,
+  WorkspaceResourceApi workspace,
+  FileTreeState initial, {
+  ContextMenuController? contextMenu,
+}) {
+  final tree = ValueNotifier(initial);
+  addTearDown(() async {
+    tester.binding.detachRootComponent();
+    await pumpEventQueue();
+    tree.dispose();
+  });
+
+  FileTreeFolderNode insert(FileTreeFolderNode folder, String parentPath, String path) {
+    return FileTreeFolderNode(
+      folder.resource as WorkspaceFolder,
+      children: [
+        for (final child in folder.children) child is FileTreeFolderNode ? insert(child, parentPath, path) : child,
+        if (folder.resource.path == parentPath)
+          FileTreeFileNode(WorkspaceFile(workspace: workspace, path: path), openable: false),
+      ],
+    );
+  }
+
+  tester.pumpComponent(
+    ListenableBuilder(
+      listenable: tree,
+      builder: (_) => FileTreeView(
+        state: tree.value,
+        contextMenu: contextMenu,
+        actions: _actions(
+          addFile: (parentPath, name, _, _) async {
+            final state = tree.value;
+            tree.value = FileTreeState(
+              root: insert(state.root, parentPath, joinWorkspacePath(parentPath, name)),
+              activeFile: state.activeFile,
+              operationError: state.operationError,
+              busy: state.busy,
+              dirtyEntries: state.dirtyEntries,
+              focusedPath: state.focusedPath,
+            );
+            return FileActionResult.added;
+          },
+        ),
+      ),
+    ),
+  );
+  return tree;
+}
 
 FileTreeActions _actions({
   Future<void> Function(String parentPath, String name)? createFile,

@@ -69,6 +69,14 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
   final _treeKey = GlobalNodeKey<web.HTMLElement>();
   final _fileInputKey = GlobalNodeKey<web.HTMLInputElement>();
   String? _addFileTargetFolder;
+  late FileTreeRevealRequest _revealRequest;
+  int _revealId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal(component.state.activeFile);
+  }
 
   @override
   void didUpdateComponent(FileTreeView oldComponent) {
@@ -77,7 +85,16 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
       if (_selectedPath != component.state.activeFile) {
         _selectedPath = null;
       }
+      _reveal(component.state.activeFile);
     }
+  }
+
+  /// Expands every folder on the way to [path] on the next build.
+  ///
+  /// Callers outside [initState] and [didUpdateComponent] must call this
+  /// inside [setState].
+  void _reveal(String path) {
+    _revealRequest = (path: path, id: ++_revealId);
   }
 
   /// The folder that the header menu creates new entries in.
@@ -103,6 +120,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
       _creatingEntry = kind;
       _creatingInFolder = folderPath;
       _selectedPath = null;
+      _reveal(folderPath);
     });
   }
 
@@ -134,11 +152,13 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
     if (!mounted) {
       return;
     }
-    // Select the new row only once it exists, so a rejected file keeps the
-    // current selection and the next add targets the same folder.
+    // Select and reveal the new row only once it exists, so a rejected file
+    // keeps the current selection and the next add targets the same folder.
     if (result != FileActionResult.failed) {
+      final path = joinWorkspacePath(parentPath, file.name);
       setState(() {
-        _selectedPath = joinWorkspacePath(parentPath, file.name);
+        _selectedPath = path;
+        _reveal(path);
       });
     }
     if (result == FileActionResult.opened) {
@@ -347,6 +367,7 @@ final class _FileTreeViewInternalState extends State<FileTreeView> {
                   _startCreate(kind, folderPath);
                 },
                 onStartAddFile: _startAddFile,
+                revealRequest: _revealRequest,
                 onConfirmCreate: (name) async {
                   final parentPath = _creatingInFolder!;
                   final kind = _creatingEntry!;
