@@ -642,6 +642,61 @@ void main() {
     expect(web.window.getComputedStyle(rotateIcon).fontSize, '15px');
   });
 
+  testClient('matches device preview background to container theme in mobile and tablet modes', (tester) async {
+    final previousTheme = web.document.documentElement!.getAttribute('data-theme');
+    addTearDown(() {
+      if (previousTheme == null) {
+        web.document.documentElement!.removeAttribute('data-theme');
+      } else {
+        web.document.documentElement!.setAttribute('data-theme', previousTheme);
+      }
+    });
+
+    tester.pumpComponent(
+      div([
+        Style(
+          styles: [
+            ...appStyles,
+            ...ButtonGroup.styles,
+            ...DeviceModeDropdown.styles,
+            ...dp.IconButton.styles,
+            ...PreviewContainer.styles,
+            ...RuntimeButton.styles,
+          ],
+        ),
+        buildContainer(),
+      ]),
+    );
+    await pumpEventQueue();
+
+    final container = web.document.querySelector('.preview-container')! as web.HTMLElement;
+    final previewEl = web.document.querySelector('.preview')! as web.HTMLElement;
+
+    for (final mode in [DeviceMode.mobile, DeviceMode.tablet]) {
+      if (mode != DeviceMode.mobile) {
+        findDropdownTrigger().click();
+        await pumpEventQueue();
+        final menuItems = web.document.querySelectorAll('.dropdown-menu-item');
+        for (var i = 0; i < menuItems.length; i++) {
+          final item = menuItems.item(i)! as web.HTMLElement;
+          if (item.textContent?.contains('Tablet') ?? false) {
+            item.click();
+            break;
+          }
+        }
+        await pumpEventQueue();
+      }
+
+      for (final theme in ['dark', 'light']) {
+        web.document.documentElement!.setAttribute('data-theme', theme);
+        expect(
+          web.window.getComputedStyle(previewEl).backgroundColor,
+          web.window.getComputedStyle(container).backgroundColor,
+        );
+      }
+    }
+  });
+
   testClient('hides all button and dropdown labels in narrow Flutter toolbar (< 270px)', (tester) async {
     tester.pumpComponent(buildContainer(width: '250px'));
     await pumpEventQueue();

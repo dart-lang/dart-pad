@@ -51,6 +51,14 @@ final class IframePreviewSandbox implements PreviewSandbox {
     try {
       iframe = await DartPadSdk(assetBaseUrl: assetBaseUrl).createSandboxedIframe(
         mount,
+        // Match the host's color-scheme so browsers don't force an opaque white
+        // canvas behind the transparent iframe body in dark mode.
+        headHtml: '''
+<meta name="color-scheme" content="light dark">
+<style>
+  body { margin: 0; overflow: hidden; background: transparent; }
+</style>
+''',
         // Iframe input does not bubble to the editor's analytics listener.
         bodyHtml: '<script defer src="${Uri.base.resolve('ga_interaction.js')}"></script>',
       );

@@ -406,7 +406,7 @@ final class _PreviewContainerState extends State<PreviewContainer> {
             blur: 24.px,
             color: Colors.black.withOpacity(0.4),
           ),
-          backgroundColor: Colors.white,
+          backgroundColor: colorContainer,
           raw: {
             'width': 'var(--device-width, 390px)',
             'height': 'var(--device-height, 846px)',
@@ -424,7 +424,7 @@ final class _PreviewContainerState extends State<PreviewContainer> {
             blur: 24.px,
             color: Colors.black.withOpacity(0.4),
           ),
-          backgroundColor: Colors.white,
+          backgroundColor: colorContainer,
           raw: {
             'width': 'var(--device-width, 760px)',
             'height': 'var(--device-height, 576px)',
