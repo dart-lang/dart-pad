@@ -459,6 +459,62 @@ void main() {
       expect(scale, greaterThan(0.0));
     });
 
+    testClient('keeps the device scaled to fit throughout a split panel drag', (tester) async {
+      tester.pumpComponent(
+        div(
+          attributes: {'style': 'display: flex; width: 800px; height: 500px;'},
+          [
+            withSplitOwner(
+              tester,
+              const Split(0.5),
+              (state, onChanged) => SplitPanel(
+                state: state,
+                onStateChanged: onChanged,
+                left: const div([]),
+                right: PreviewContainer(
+                  preview: preview,
+                  taskStatus: taskStatus,
+                  activeFile: 'lib/main.dart',
+                  onOpenConsole: () {},
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+
+      final content = web.document.querySelector('.preview-content') as web.HTMLElement;
+      final handle = web.document.querySelector('.drag-handle') as web.HTMLElement;
+
+      void expectDeviceFits() {
+        final available = content.getBoundingClientRect();
+        final device = preview.containerElement.getBoundingClientRect();
+        expect(device.width, greaterThan(0));
+        expect(device.width, lessThanOrEqualTo(available.width - 31));
+        expect(device.height, lessThanOrEqualTo(available.height - 31));
+      }
+
+      Future<void> dispatchMouse(web.EventTarget target, String type, int clientX) async {
+        target.dispatchEvent(web.MouseEvent(type, web.MouseEventInit(bubbles: true, clientX: clientX)));
+        await pumpEventQueue();
+      }
+
+      expectDeviceFits();
+
+      final startX = handle.getBoundingClientRect().left.round();
+      await dispatchMouse(handle, 'mousedown', startX);
+      expectDeviceFits();
+
+      await dispatchMouse(web.window, 'mousemove', startX + 200);
+      expectDeviceFits();
+      final draggedScale = content.style.getPropertyValue('--device-scale');
+
+      await dispatchMouse(web.window, 'mouseup', startX + 200);
+      expectDeviceFits();
+      expect(content.style.getPropertyValue('--device-scale'), draggedScale);
+    });
+
     testClient('disables dropdown and rotate button when preview is stopped', (tester) async {
       preview.setRunning(value: false);
 
