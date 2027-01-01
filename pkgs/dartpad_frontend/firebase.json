@@ -69,12 +69,6 @@
           { "key": "Cache-Control", "value": "max-age=0, must-revalidate" }
         ]
       }
-    ],
-    "rewrites": [
-      {
-        "source": "!/@(assets)/**",
-        "destination": "/index.html"
-      }
     ]
   }
 }
