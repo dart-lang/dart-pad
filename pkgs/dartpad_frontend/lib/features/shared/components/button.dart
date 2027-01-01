@@ -6,11 +6,13 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
 import '../../../app_styles.dart';
+import '../icons.dart';
 
 /// A reusable styled button component with consistent appearance across DartPad.
 class Button extends StatelessComponent {
   const Button({
     required this.label,
+    this.icon,
     this.disabled = false,
     this.onClick,
     this.tooltip,
@@ -19,6 +21,9 @@ class Button extends StatelessComponent {
 
   /// The text label displayed on the button.
   final String label;
+
+  /// Optional Material Symbol name displayed before the label.
+  final String? icon;
 
   /// Whether the button is disabled.
   final bool disabled;
@@ -39,7 +44,10 @@ class Button extends StatelessComponent {
         if (disabled) 'disabled': '',
       },
       onClick: disabled ? null : onClick,
-      [.text(label)],
+      [
+        if (icon case final icon?) Icon(icon, size: 16, attributes: const {'aria-hidden': 'true'}),
+        .text(label),
+      ],
     );
   }
 
@@ -57,6 +65,7 @@ class Button extends StatelessComponent {
         cursor: .pointer,
         justifyContent: .center,
         alignItems: .center,
+        gap: Gap.all(6.px),
         color: _buttonForeground,
         fontSize: 12.px,
         fontWeight: FontWeight.w500,

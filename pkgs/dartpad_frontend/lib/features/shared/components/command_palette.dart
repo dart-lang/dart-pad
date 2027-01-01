@@ -40,6 +40,7 @@ final class CommandPalette extends StatefulComponent {
     context: CommandContext(
       session: session,
       projectDir: projectDir,
+      projectRoot: projectDir,
     ),
     actions: actions,
     onClose: onClose,
@@ -184,6 +185,10 @@ class _CommandPaletteState extends State<CommandPalette> {
   }
 
   void _executeAction(CommandPaletteAction action) {
+    if (!action.isEnabled(component.context)) {
+      return;
+    }
+
     component.onClose();
     unawaited(Future.microtask(() => action.onExecute(component.context)));
   }

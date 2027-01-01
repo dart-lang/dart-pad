@@ -1000,10 +1000,9 @@ final class _AppState extends State<App> {
       if (activeTab case final tab? when !tab.origin.isReadOnly) ...[
         PubspecEditorActions(
           activeFile: session.tabs.activeFile,
-          saveAllFiles: session.tabs.saveAllTabs,
-          events: session.events,
-          onPubGet: (workspacePath) => session.repository.pubGet(
-            path: workspacePath,
+          context: CommandContext(
+            session: session,
+            projectDir: parentWorkspacePath(session.tabs.activeFile),
             projectRoot: _projectDir,
           ),
         ),

@@ -8,7 +8,9 @@ import 'package:logging/logging.dart';
 
 import '../../editor/codemirror/code_mirror_tab.dart';
 import '../../workspace/workspace_session.dart';
+import '../app_event_bus.dart';
 import '../events/log_event.dart';
+import '../events/open_console_event.dart';
 import 'shortcut_definitions.dart';
 
 /// Execution context provided to commands executed from the command palette.
@@ -18,6 +20,7 @@ final class CommandContext {
   const CommandContext({
     this.session,
     this.projectDir = '',
+    this.projectRoot,
   });
 
   /// The active [WorkspaceSession], or `null` in headless/test environments where
@@ -26,6 +29,11 @@ final class CommandContext {
 
   /// The relative directory of the active project within the workspace.
   final String projectDir;
+
+  /// The workspace root used when a command targets a nested [projectDir].
+  ///
+  /// Defaults to [projectDir] when omitted.
+  final String? projectRoot;
 }
 
 /// An executable command shown in the command palette.
@@ -38,8 +46,10 @@ final class CommandPaletteAction {
     required this.label,
     this.description = '',
     this.aliases = const [],
+    this.icon,
     this.shortcut,
     this.category,
+    this.isEnabled = _alwaysEnabled,
     required this.onExecute,
   });
 
@@ -52,11 +62,17 @@ final class CommandPaletteAction {
   /// Aliases for consideration in auto-complete and search matching.
   final List<String> aliases;
 
+  /// Optional Material Symbol name displayed alongside the action label.
+  final String? icon;
+
   /// Optional keyboard shortcut associated with this command.
   final ShortcutDefinition? shortcut;
 
   /// Optional category used for grouping and search matching.
   final ShortcutCategory? category;
+
+  /// Whether this action can currently be executed in a [CommandContext].
+  final bool Function(CommandContext context) isEnabled;
 
   /// Callback executed when this command is selected.
   final FutureOr<void> Function(CommandContext context) onExecute;
@@ -65,6 +81,8 @@ final class CommandPaletteAction {
   /// or an empty string if this command has no shortcut.
   String get resolvedDisplayKey => shortcut?.resolvedDisplayKey ?? '';
 }
+
+bool _alwaysEnabled(CommandContext context) => true;
 
 const pubGetAction = CommandPaletteAction(
   label: 'Pub get',
@@ -144,25 +162,44 @@ Future<void> _executePubGet(CommandContext context) async {
   if (session == null) {
     return;
   }
+  await executePubGetCommand(
+    context: context,
+    events: session.events,
+    saveAllTabs: session.tabs.saveAllTabs,
+    onPubGet: (path, projectRoot) => session.repository.pubGet(path: path, projectRoot: projectRoot),
+  );
+}
+
+/// Runs Pub get with the same save, console, and error handling used by the
+/// Pubspec editor action.
+Future<void> executePubGetCommand({
+  required CommandContext context,
+  required AppEventBus events,
+  required Future<void> Function() saveAllTabs,
+  required Future<void> Function(String path, String projectRoot) onPubGet,
+}) async {
+  events.dispatch(const OpenConsoleEvent());
   try {
-    await session.tabs.saveAllTabs();
+    await saveAllTabs();
   } catch (_) {
+    // The editor reports save failures to the user.
     return;
   }
   try {
-    await session.repository.pubGet(
-      path: context.projectDir,
-      projectRoot: context.projectDir,
+    await onPubGet(
+      context.projectDir,
+      context.projectRoot ?? context.projectDir,
     );
   } catch (error, stackTrace) {
-    session.events.dispatch(
-      LogEvent(
-        'Pub get failed.',
-        level: Level.SEVERE,
-        error: error,
-        stackTrace: stackTrace,
-      ),
+    final log = LogEvent(
+      'Pub get failed.',
+      level: Level.SEVERE,
+      error: error,
+      stackTrace: stackTrace,
     );
+    events
+      ..dispatch(log)
+      ..dispatch(OpenConsoleEvent(reveal: log));
   }
 }
 

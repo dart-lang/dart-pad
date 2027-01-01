@@ -262,6 +262,34 @@ void main() {
     expect(formatExecuted, isTrue);
   });
 
+  testClient('does not execute a disabled command on item click', (tester) async {
+    var executed = false;
+    var closed = false;
+
+    final actions = [
+      CommandPaletteAction(
+        label: 'Disabled command',
+        isEnabled: (_) => false,
+        onExecute: (_) => executed = true,
+      ),
+    ];
+
+    tester.pumpComponent(
+      CommandPalette(
+        actions: actions,
+        onClose: () => closed = true,
+      ),
+    );
+    await pumpEventQueue();
+
+    final item = web.document.querySelector('.command-palette-item') as web.HTMLElement?;
+    item?.click();
+    await pumpEventQueue();
+
+    expect(executed, isFalse);
+    expect(closed, isFalse);
+  });
+
   testClient('closes on Escape key without executing actions', (tester) async {
     var closed = false;
     var executed = false;
