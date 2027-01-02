@@ -52,10 +52,10 @@ For example, to embed the example of a pub.dev package use:
 | Query                         | Effect                                                                       |
 | ----------------------------- | ---------------------------------------------------------------------------- |
 | `embed=true`                  | Hide the app bar, footer, and file navigation. The embed waits for Run.      |
-| `theme=dark` or `theme=light` | Initial theme. Without it, DartPad uses the system theme.                    |
+| `theme=dark` or `theme=light` | Initial theme. Without it, DartPad uses the saved theme, otherwise dark.     |
 | `panels=<panel-list>`         | Initial panel layout, for example `panels=+console,-preview`.                |
 
-`panels` takes a comma-separated list of `console`, `problems`, `preview`, `tabs`, `filetree`, `statusbar`, and `appbar`. Prefix each name with `+` to expand the panel, or `-` to hide it in an embed. The user can still change the layout after the page loads.
+`panels` takes a comma-separated list of `console`, `problems`, `preview`, and `filetree`. Prefix each name with `+` to expand the panel, or `-` to hide it in an embed. The user can still change the layout after the page loads.
 
 The [DartPad README](../README.md#link-or-embed) has the full list of query parameters, defaults, and panel rules.
 

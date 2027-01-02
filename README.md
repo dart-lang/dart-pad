@@ -59,7 +59,7 @@ without a source uses `counter`.
 | ----------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | `embed=true`                  | Hide the app bar, footer, and file navigation; wait for Run before runtime startup            | Standalone layout; Run the preview automatically |
 | `panels=<panel-list>`         | Initial panel configuration; `+` expands, `-` collapses in standalone mode or hides in embeds | Inferred from context; see below                 |
-| `theme=dark` or `theme=light` | Initial theme                                                                                 | Saved preference, otherwise system theme         |
+| `theme=dark` or `theme=light` | Initial theme                                                                                 | Saved preference, otherwise dark                 |
 
 ### Panel configuration
 
